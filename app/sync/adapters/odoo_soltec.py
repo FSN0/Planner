@@ -14,6 +14,29 @@ from app.services.odoo_employee_metadata import (
 
 logger = logging.getLogger(__name__)
 
+# Sin timeout, una conexión que Odoo/la red corta en silencio deja la llamada
+# colgada para siempre y bloquea el worker de Celery (concurrency=1).
+ODOO_RPC_TIMEOUT = float(os.environ.get('ODOO_RPC_TIMEOUT', '180'))
+
+
+class _TimeoutTransport(xmlrpc.client.Transport):
+    def make_connection(self, host):
+        conn = super().make_connection(host)
+        conn.timeout = ODOO_RPC_TIMEOUT
+        return conn
+
+
+class _TimeoutSafeTransport(xmlrpc.client.SafeTransport):
+    def make_connection(self, host):
+        conn = super().make_connection(host)
+        conn.timeout = ODOO_RPC_TIMEOUT
+        return conn
+
+
+def _server_proxy(url):
+    transport = _TimeoutSafeTransport() if url.lower().startswith('https') else _TimeoutTransport()
+    return xmlrpc.client.ServerProxy(url, transport=transport)
+
 
 def _omitido_import_context(local_user):
     ctx = import_fields_for_user(local_user)
@@ -43,11 +66,11 @@ class Adapter(BaseSyncAdapter):
             )
             
         try:
-            self.common = xmlrpc.client.ServerProxy(f'{self.url}/xmlrpc/2/common')
+            self.common = _server_proxy(f'{self.url}/xmlrpc/2/common')
             self.uid = self.common.authenticate(self.db_name, self.user, self.pwd, {})
             if not self.uid:
                 raise ValueError("Credenciales de Odoo incorrectas para este inquilino.")
-            self.models = xmlrpc.client.ServerProxy(f'{self.url}/xmlrpc/2/object')
+            self.models = _server_proxy(f'{self.url}/xmlrpc/2/object')
             self._emp_resolve_cache = {}
         except Exception as e:
             if "Credenciales de Odoo" in str(e):

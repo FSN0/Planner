@@ -133,6 +133,11 @@ def _for_each_tenant(callback, *, solo_odoo=True):
 
 
 # --- CONFIGURACIÓN DE TAREAS PROGRAMADAS AUTOMÁTICAS ---
+# Límite para tareas que hablan con Odoo: si algo se cuelga, Celery la corta
+# en vez de bloquear el único worker (concurrency=1) durante horas.
+ODOO_TASK_SOFT_LIMIT = 15 * 60
+ODOO_TASK_HARD_LIMIT = 17 * 60
+
 celery.conf.beat_schedule = {
     'sync-scheduler': {
         'task': 'app.celery_worker.sync_scheduler',
@@ -239,7 +244,7 @@ def flush_notification_queues():
             _cleanup_db_session()
 
 
-@celery.task
+@celery.task(soft_time_limit=ODOO_TASK_SOFT_LIMIT, time_limit=ODOO_TASK_HARD_LIMIT)
 def verificar_hora_corte():
     with app.app_context():
         from app.models import ConfiguracionGlobal
@@ -301,7 +306,7 @@ def verificar_hora_corte():
             _cleanup_db_session()
 
 
-@celery.task
+@celery.task(soft_time_limit=ODOO_TASK_SOFT_LIMIT, time_limit=ODOO_TASK_HARD_LIMIT)
 def fichajes_en_vivo():
     with app.app_context():
         from app.services.sync_service import procesar_fichajes_diarios
@@ -354,7 +359,7 @@ def fichajes_en_vivo():
             _cleanup_db_session()
 
 
-@celery.task
+@celery.task(soft_time_limit=ODOO_TASK_SOFT_LIMIT, time_limit=ODOO_TASK_HARD_LIMIT)
 def fichajes_retroactivos():
     with app.app_context():
         from app.services.sync_runner_service import run_fichajes_retro_sync
@@ -374,7 +379,7 @@ def fichajes_retroactivos():
             _cleanup_db_session()
 
 
-@celery.task
+@celery.task(soft_time_limit=ODOO_TASK_SOFT_LIMIT, time_limit=ODOO_TASK_HARD_LIMIT)
 def vehiculos_en_vivo():
     with app.app_context():
         from app.services.vehicle_sync_service import run_vehiculos_en_vivo
@@ -416,7 +421,7 @@ def vehiculos_en_vivo():
             _cleanup_db_session()
 
 
-@celery.task
+@celery.task(soft_time_limit=ODOO_TASK_SOFT_LIMIT, time_limit=ODOO_TASK_HARD_LIMIT)
 def vehiculos_retroactivos():
     with app.app_context():
         from app.services.vehicle_sync_service import run_vehiculos_retro
@@ -438,7 +443,7 @@ def vehiculos_retroactivos():
             _cleanup_db_session()
 
 
-@celery.task
+@celery.task(soft_time_limit=ODOO_TASK_SOFT_LIMIT, time_limit=ODOO_TASK_HARD_LIMIT)
 def auto_sync_obras():
     with app.app_context():
         from app.services.sync_runner_service import run_auto_sync_obras
@@ -454,7 +459,7 @@ def auto_sync_obras():
             _cleanup_db_session()
 
 
-@celery.task
+@celery.task(soft_time_limit=ODOO_TASK_SOFT_LIMIT, time_limit=ODOO_TASK_HARD_LIMIT)
 def auto_sync_empleados():
     with app.app_context():
         from app.services.sync_runner_service import run_auto_sync_empleados
@@ -470,7 +475,7 @@ def auto_sync_empleados():
             _cleanup_db_session()
 
 
-@celery.task
+@celery.task(soft_time_limit=ODOO_TASK_SOFT_LIMIT, time_limit=ODOO_TASK_HARD_LIMIT)
 def auto_sync_subcontratas():
     with app.app_context():
         from app.services.sync_runner_service import run_auto_sync_subcontratas
@@ -486,7 +491,7 @@ def auto_sync_subcontratas():
             _cleanup_db_session()
 
 
-@celery.task
+@celery.task(soft_time_limit=ODOO_TASK_SOFT_LIMIT, time_limit=ODOO_TASK_HARD_LIMIT)
 def auto_sync_ausencias():
     with app.app_context():
         from app.services.sync_runner_service import run_auto_sync_ausencias
@@ -502,7 +507,7 @@ def auto_sync_ausencias():
             _cleanup_db_session()
 
 
-@celery.task
+@celery.task(soft_time_limit=ODOO_TASK_SOFT_LIMIT, time_limit=ODOO_TASK_HARD_LIMIT)
 def auto_sync_odoo():
     with app.app_context():
         from app.services.sync_config_service import SyncConfigService
