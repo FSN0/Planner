@@ -35,6 +35,8 @@ services:
       - ODOO_DB=${ODOO_DB:-}
       - ODOO_USER=${ODOO_USER:-}
       - ODOO_PASSWORD=${ODOO_PASSWORD:-}
+      - ODOO_API_URL=${ODOO_API_URL:-}
+      - ODOO_API_TOKEN=${ODOO_API_TOKEN:-}
       - SSO_SECRET_KEY=${SSO_SECRET_KEY:-dev-sso-key}
       - ODOO_ALTA_APP_URL=${ODOO_ALTA_APP_URL:-}
       - ODOO_ALTA_TENANT_SLUG=${ODOO_ALTA_TENANT_SLUG:-soltec}
@@ -107,6 +109,8 @@ services:
       - ODOO_DB=${ODOO_DB:-}
       - ODOO_USER=${ODOO_USER:-}
       - ODOO_PASSWORD=${ODOO_PASSWORD:-}
+      - ODOO_API_URL=${ODOO_API_URL:-}
+      - ODOO_API_TOKEN=${ODOO_API_TOKEN:-}
       - SSO_SECRET_KEY=${SSO_SECRET_KEY:-dev-sso-key}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - NOTA_AUDIO_MAX_BYTES=${NOTA_AUDIO_MAX_BYTES:-536870912}

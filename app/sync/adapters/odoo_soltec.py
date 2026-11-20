@@ -5,6 +5,7 @@ import re
 from app import db
 from app.models import Obra, User, Company, Vehiculo
 from app.sync.adapters.base import BaseSyncAdapter
+from app.sync.odoo_rest_client import OdooApiError, OdooRestClient
 from app.services.config_service import get_tenant_config
 from app.services.odoo_employee_metadata import (
     department_label_from_odoo_m2o,
@@ -59,12 +60,25 @@ class Adapter(BaseSyncAdapter):
         self.user = (get_tenant_config('odoo_user', default=os.environ.get('ODOO_USER', '')) or '').strip()
         self.pwd = (get_tenant_config('odoo_password', desencriptar=True, default=os.environ.get('ODOO_PASSWORD', '')) or '').strip()
 
+        self._emp_resolve_cache = {}
+
+        # Conexión preferente: API REST con token (módulo ai_tools de Odoo).
+        # Si no hay token configurado, se mantiene XML-RPC con usuario/contraseña.
+        api_token = (
+            get_tenant_config('odoo_api_token', desencriptar=True,
+                              default=os.environ.get('ODOO_API_TOKEN', '')) or ''
+        ).strip()
+        if api_token:
+            self._init_rest_api(api_token)
+            return
+
         if not self.url or not self.url.startswith('http'):
             raise ValueError(
                 "No hay ODOO_URL configurada para este inquilino. "
                 "Guarda la URL en Integración Odoo (debe empezar por https://)."
             )
-            
+
+        self.connection_mode = 'xmlrpc'
         try:
             self.common = _server_proxy(f'{self.url}/xmlrpc/2/common')
             self.uid = self.common.authenticate(self.db_name, self.user, self.pwd, {})
@@ -76,6 +90,38 @@ class Adapter(BaseSyncAdapter):
             if "Credenciales de Odoo" in str(e):
                 raise e
             raise ValueError(f"No se pudo establecer conexión XML-RPC: {str(e)}")
+
+    def _init_rest_api(self, api_token):
+        api_url = (
+            get_tenant_config('odoo_api_url', default=os.environ.get('ODOO_API_URL', '')) or ''
+        ).strip().rstrip('/')
+        if not api_url and self.url.startswith('http'):
+            api_url = f"{self.url.rstrip('/')}/ai_tools/api/v1"
+        if not api_url.startswith('http'):
+            raise ValueError(
+                "Hay token de la API de Odoo pero no hay URL. "
+                "Configura ODOO_API_URL (https://.../ai_tools/api/v1)."
+            )
+        if api_url.startswith('http://'):
+            # El servidor redirige http→https (301) y la redirección perdería el POST.
+            api_url = 'https://' + api_url[len('http://'):]
+
+        self.connection_mode = 'rest_api'
+        self.models = OdooRestClient(api_url, api_token, timeout=ODOO_RPC_TIMEOUT)
+        self.common = None
+        self.pwd = ''
+        try:
+            info = self.models.ping() or {}
+        except OdooApiError as e:
+            if e.status_code in (401, 403):
+                raise ValueError("Token de la API de Odoo incorrecto o revocado para este inquilino.")
+            raise ValueError(f"No se pudo establecer conexión con la API de Odoo: {e}")
+        user = info.get('user') or {}
+        self.uid = user.get('id') or 0
+        logger.info(
+            "[Odoo Adapter - Tenant %s] Conectado por API REST (%s) como %s, acceso=%s",
+            self.tenant_id, api_url, user.get('login') or user.get('name'), info.get('access_mode'),
+        )
 
     def get_fichajes_diarios(self, fecha_str=None) -> list:
         import logging
