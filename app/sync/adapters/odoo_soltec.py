@@ -51,6 +51,28 @@ def _omitido_import_context(local_user):
     }
 
 
+def get_odoo_api_token():
+    return (
+        get_tenant_config('odoo_api_token', desencriptar=True,
+                          default=os.environ.get('ODOO_API_TOKEN', '')) or ''
+    ).strip()
+
+
+def get_odoo_connection_mode():
+    """'api' (token, por defecto) o 'xmlrpc' (usuario/contraseña, respaldo)."""
+    mode = (get_tenant_config('odoo_connection_mode', default='api') or 'api').strip()
+    return 'xmlrpc' if mode == 'xmlrpc' else 'api'
+
+
+def get_odoo_api_url(base_url=''):
+    api_url = (
+        get_tenant_config('odoo_api_url', default=os.environ.get('ODOO_API_URL', '')) or ''
+    ).strip().rstrip('/')
+    if not api_url and (base_url or '').startswith('http'):
+        api_url = f"{base_url.rstrip('/')}/ai_tools/api/v1"
+    return api_url
+
+
 class Adapter(BaseSyncAdapter):
     def __init__(self, tenant_id: int):
         super().__init__(tenant_id)
@@ -63,12 +85,9 @@ class Adapter(BaseSyncAdapter):
         self._emp_resolve_cache = {}
 
         # Conexión preferente: API REST con token (módulo ai_tools de Odoo).
-        # Si no hay token configurado, se mantiene XML-RPC con usuario/contraseña.
-        api_token = (
-            get_tenant_config('odoo_api_token', desencriptar=True,
-                              default=os.environ.get('ODOO_API_TOKEN', '')) or ''
-        ).strip()
-        if api_token:
+        # Si no hay token, o el tenant fuerza 'xmlrpc', se usa usuario/contraseña.
+        api_token = get_odoo_api_token()
+        if api_token and get_odoo_connection_mode() != 'xmlrpc':
             self._init_rest_api(api_token)
             return
 
@@ -92,11 +111,7 @@ class Adapter(BaseSyncAdapter):
             raise ValueError(f"No se pudo establecer conexión XML-RPC: {str(e)}")
 
     def _init_rest_api(self, api_token):
-        api_url = (
-            get_tenant_config('odoo_api_url', default=os.environ.get('ODOO_API_URL', '')) or ''
-        ).strip().rstrip('/')
-        if not api_url and self.url.startswith('http'):
-            api_url = f"{self.url.rstrip('/')}/ai_tools/api/v1"
+        api_url = get_odoo_api_url(self.url)
         if not api_url.startswith('http'):
             raise ValueError(
                 "Hay token de la API de Odoo pero no hay URL. "
