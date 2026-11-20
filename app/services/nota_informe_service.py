@@ -7,6 +7,8 @@ import re
 
 from flask import current_app
 
+from sqlalchemy import text
+
 from app import db
 from app.models import Nota, User
 from app.services.email_service import send_email
@@ -216,10 +218,24 @@ def _safe_pdf_filename(nota: Nota) -> str:
 
 
 def get_informe_uploads_dir() -> str:
-    base = os.path.join(current_app.root_path, '..', 'uploads', 'notas_informes')
+    """Carpeta de PDFs del tenant activo (uploads/notas_informes/<schema>).
+
+    Antes era una carpeta común: dos tenants con la misma nota.id y título
+    escribían el mismo fichero y uno podía descargar el informe del otro.
+    """
+    schema = db.session.execute(text('SELECT current_schema()')).scalar() or 'tenant'
+    safe = ''.join(ch for ch in str(schema) if ch.isalnum() or ch == '_') or 'tenant'
+    base = os.path.join(current_app.root_path, '..', 'uploads', 'notas_informes', safe)
     base = os.path.abspath(base)
     os.makedirs(base, exist_ok=True)
     return base
+
+
+def _is_in_tenant_dir(path: str) -> bool:
+    if not path:
+        return False
+    base = get_informe_uploads_dir()
+    return os.path.commonpath([os.path.abspath(path), base]) == base
 
 
 def persist_informe_pdf(nota: Nota, pdf_bytes: bytes) -> str | None:
@@ -236,7 +252,8 @@ def persist_informe_pdf(nota: Nota, pdf_bytes: bytes) -> str | None:
         nota.informe_pdf_nombre = filename
         db.session.add(nota)
         db.session.commit()
-        if old_path and old_path != dest and os.path.isfile(old_path):
+        if (old_path and old_path != dest and os.path.isfile(old_path)
+                and _is_in_tenant_dir(old_path)):
             try:
                 os.remove(old_path)
             except OSError:
@@ -254,7 +271,7 @@ def persist_informe_pdf(nota: Nota, pdf_bytes: bytes) -> str | None:
 def clear_informe_pdf_file(nota: Nota) -> None:
     """Borra el fichero en disco (no toca la BD). Usar antes de eliminar la nota."""
     path = (getattr(nota, 'informe_pdf_path', None) or '').strip()
-    if path and os.path.isfile(path):
+    if path and os.path.isfile(path) and _is_in_tenant_dir(path):
         try:
             os.remove(path)
         except OSError:
@@ -267,7 +284,7 @@ def ensure_informe_pdf(nota: Nota, *, schema_name: str | None = None) -> str | N
     (reuniones antiguas o regeneración bajo demanda).
     """
     path = (nota.informe_pdf_path or '').strip()
-    if path and os.path.isfile(path):
+    if path and os.path.isfile(path) and _is_in_tenant_dir(path):
         return path
     try:
         pdf_bytes = render_informe_pdf_bytes(nota, schema_name=schema_name)

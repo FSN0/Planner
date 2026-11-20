@@ -92,8 +92,11 @@ class Config:
     GOOGLE_ANALYTICS_ID = (os.environ.get('GOOGLE_ANALYTICS_ID') or '').strip() or None
 
     SQLALCHEMY_ENGINE_OPTIONS = {
-        'pool_size': 20,
-        'max_overflow': 40,
+        # Por proceso. Gunicorn usa workers sync (1 petición a la vez) y Celery
+        # concurrency=1: con 20+40 por proceso se podían pedir ~300 conexiones
+        # frente a max_connections=100 de Postgres.
+        'pool_size': int(os.environ.get('DB_POOL_SIZE', 5)),
+        'max_overflow': int(os.environ.get('DB_MAX_OVERFLOW', 5)),
         'pool_recycle': 1800,
         'pool_pre_ping': True  # Verifica que la conexión está viva antes de usarla
     }
@@ -101,4 +104,7 @@ class Config:
     # OpenAI: transcripción Whisper + resumen de notas por voz
     OPENAI_API_KEY = (os.environ.get('OPENAI_API_KEY') or '').strip() or None
     NOTA_AUDIO_MAX_BYTES = int(os.environ.get('NOTA_AUDIO_MAX_BYTES', 512 * 1024 * 1024))
+    # Tope global del cuerpo de cualquier petición: el audio de notas es la
+    # subida legítima más grande; sin tope, Flask aceptaba cuerpos ilimitados.
+    MAX_CONTENT_LENGTH = NOTA_AUDIO_MAX_BYTES + 8 * 1024 * 1024
     NOTA_AUDIO_MAX_SECONDS = int(os.environ.get('NOTA_AUDIO_MAX_SECONDS', 3 * 3600))

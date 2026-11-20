@@ -144,6 +144,9 @@ echo ""
 echo -e "${GREEN}✓ agent_readonly = SELECT total sobre tenant_soltec (${N_STREAMS} streams)${NC}"
 echo -e "${GREEN}  Conector: ${OUT_FILE}${NC}"
 echo -e "${GREEN}  Streams:  ${STREAMS_OUT}${NC}"
+# Que desde fuera solo pueda entrar agent_readonly (nunca postgres).
+bash scripts/harden_pg_hba.sh
+
 echo ""
 echo "--- resumen conector ---"
 echo "host=${CONNECTOR_HOST} port=${AGENT_READONLY_DB_PORT} db=gestion_obra_saas user=agent_readonly"

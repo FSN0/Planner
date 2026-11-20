@@ -66,4 +66,5 @@ class TestImpersonationHttp:
 
         with authenticated_client.session_transaction() as sess:
             assert sess.get(SESSION_IMPERSONATOR_KEY)
-            assert sess.get('_user_id') == str(user_operario.id)
+            # El id de Flask-Login lleva el tenant: "<tenant_id>:<user_id>".
+            assert sess.get('_user_id') == f'{tenant_soltec.id}:{user_operario.id}'

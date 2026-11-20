@@ -81,9 +81,17 @@ def provision_new_tenant(
         # 6.4. create_all no aplica triggers: el libro de fichajes debe ser
         # inmutable también en tenants nuevos (no solo en los que pasaron
         # por la migración Alembic del ledger).
-        from app.ddl import proteger_libro_fichajes
+        from app.ddl import asegurar_indices_tenant, proteger_libro_fichajes
         proteger_libro_fichajes(
             lambda sql: connection.execute(text(sql)),
+            schema_name,
+        )
+        # 6.45. Índices que create_all no crea (parciales / solo en migraciones).
+        asegurar_indices_tenant(
+            lambda sql: connection.execute(text(sql)),
+            lambda tabla: connection.execute(
+                text('SELECT to_regclass(:n)'), {'n': f'{schema_name}.{tabla}'}
+            ).scalar() is not None,
             schema_name,
         )
 

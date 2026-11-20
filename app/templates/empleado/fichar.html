@@ -143,7 +143,7 @@
        data-obra-preseleccionada="{{ obra_preseleccionada_id or '' }}"
        data-ultima-obra="{{ ultima_obra_entrada_id or '' }}"
        data-estado="{{ estado }}">
-    <script type="application/json" id="obras-geo-data">{{ obras_geo_json | safe }}</script>
+    <script type="application/json" id="obras-geo-data">{{ obras_geo | tojson }}</script>
 
     <div class="reloj">
         <div class="reloj__hora" id="reloj-hora">--:--</div>

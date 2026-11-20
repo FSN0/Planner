@@ -5,7 +5,7 @@ from app.models import Tenant
 from app.services.tenant_service import provision_new_tenant
 from app.services.tenant_domain_service import validate_custom_domain, assert_custom_domain_available
 from app.services.config_service import set_tenant_config
-from app import db, csrf
+from app import db, csrf, limiter
 from sqlalchemy import text
 
 # ==========================================
@@ -57,6 +57,13 @@ def authenticate():
         'Acceso denegado. Área exclusiva de infraestructura SaaS.\n', 401,
         {'WWW-Authenticate': 'Basic realm="Superadmin Login"'}
     )
+
+# Fuerza bruta contra el Basic Auth: solo cuentan los intentos fallidos (401).
+limiter.limit(
+    '10 per minute; 50 per hour',
+    deduct_when=lambda response: response.status_code == 401,
+)(superadmin_bp)
+
 
 @superadmin_bp.before_request
 def require_basic_auth():
