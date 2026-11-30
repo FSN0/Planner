@@ -3,7 +3,7 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20260828f">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
 <style>
     /* Estilos específicos para esta vista de peligro */
     .danger-header {
@@ -74,7 +74,7 @@
                 </div>
                 <h2 class="h4 font-weight-bold text-dark mb-2">{{ _('¿Eliminar Empresa?') }}</h2>
                 <p class="text-muted mb-4">
-                    {{ _('Estás a punto de eliminar') }} <strong>{{ company.nombre }}</strong> <span class="badge badge-light border">{{ company.code }}</span>
+                    {{ _('Estás a punto de eliminar') }} <strong>{{ company.nombre }}</strong> <span class="badge badge-light border">{{ company.code or '' }}</span>
                 </p>
 
                 {# CASO A: TIENE TRABAJADORES (CONFLICTO) #}

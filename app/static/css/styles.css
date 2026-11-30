@@ -275,3 +275,15 @@ body:not(.layout-admin):not(.layout-auth) .card-title {
     padding: 12px;
     font-size: 0.85rem;
 }
+/* v2.0 — Pila de avisos (flash): esquina superior derecha, debajo de los banners */
+.sp-flash-stack {
+    position: fixed; top: 12px; right: 16px; z-index: 10050;
+    width: min(420px, calc(100vw - 32px)); pointer-events: none;
+}
+.sp-flash-stack .row, .sp-flash-stack .col-12 { margin: 0; padding: 0; }
+.sp-flash-stack .sp-flash {
+    pointer-events: auto; margin-bottom: .5rem; border-radius: 10px;
+    font-size: .88rem; box-shadow: 0 8px 24px rgba(15, 23, 42, .14) !important;
+    transition: opacity .25s ease, transform .25s ease;
+}
+.sp-flash-stack .sp-flash.sp-flash--out { opacity: 0; transform: translateY(-6px); }

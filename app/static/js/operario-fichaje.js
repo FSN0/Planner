@@ -267,6 +267,25 @@
         return etiqueta ? etiqueta.content : '';
     }
 
+    // Si la sesión ha caducado el servidor devuelve la página de login (HTML),
+    // no JSON: no es «sin conexión», es que hay que volver a entrar.
+    function leerJson(respuesta) {
+        var tipo = (respuesta.headers.get('Content-Type') || '').toLowerCase();
+        var aLogin = respuesta.redirected && /\/(auth\/)?login/.test(respuesta.url || '');
+        if (respuesta.status === 401 || aLogin || tipo.indexOf('application/json') === -1) {
+            var e = new Error('sesion');
+            throw e;
+        }
+        return respuesta.json().then(function (datos) {
+            return { ok: respuesta.ok, datos: datos };
+        });
+    }
+
+    function avisoSesion() {
+        mostrar(t('Tu sesión ha caducado. Vuelve a entrar para fichar; no se ha registrado nada.'), 'error');
+        setTimeout(function () { window.location.reload(); }, 2500);
+    }
+
     function postFichaje(cuerpo) {
         return fetch(urlFichar, {
             method: 'POST',
@@ -277,11 +296,7 @@
             },
             credentials: 'same-origin',
             body: JSON.stringify(cuerpo)
-        }).then(function (respuesta) {
-            return respuesta.json().then(function (datos) {
-                return { ok: respuesta.ok, datos: datos };
-            });
-        });
+        }).then(leerJson);
     }
 
     function enviar(tipo) {
@@ -343,6 +358,11 @@
             if (err && (err.message === 'cancelado' || err.message === 'geo_requerida')) {
                 return;
             }
+            if (err && err.message === 'sesion') {
+                avisoSesion();
+                bloquear(false);
+                return;
+            }
             mostrar(
                 t('Sin conexión: el fichaje NO ha quedado registrado. Busca cobertura y vuelve a intentarlo.'),
                 'error'
@@ -377,11 +397,7 @@
                 },
                 credentials: 'same-origin',
                 body: '{}'
-            }).then(function (respuesta) {
-                return respuesta.json().then(function (datos) {
-                    return { ok: respuesta.ok, datos: datos };
-                });
-            }).then(function (resultado) {
+            }).then(leerJson).then(function (resultado) {
                 if (!resultado.ok || !resultado.datos.ok) {
                     mostrar(resultado.datos.error || t('No se ha podido firmar.'), 'error');
                     bloquear(false);
@@ -391,7 +407,13 @@
                 mostrar(t('Jornada firmada.'), 'ok');
                 if (navigator.vibrate) { navigator.vibrate(60); }
                 window.location.reload();
-            }).catch(function () {
+            }).catch(function (err) {
+                if (err && err.message === 'sesion') {
+                    avisoSesion();
+                    bloquear(false);
+                    if (btnConformar) { btnConformar.disabled = false; }
+                    return;
+                }
                 mostrar(
                     t('Sin conexión: la firma NO ha quedado registrada. Busca cobertura y vuelve a intentarlo.'),
                     'error'

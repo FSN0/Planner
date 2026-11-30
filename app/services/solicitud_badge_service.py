@@ -11,10 +11,6 @@ from app.services.panel_scope_service import (
     user_panel_mode,
 )
 from app.services.permission_service import user_can
-from app.services.assign_mode_service import (
-    user_assigns_via_solicitud,
-    user_assigns_vehicles_via_solicitud,
-)
 
 _OPEN = ('PENDIENTE', 'EN_PROCESO')
 
@@ -44,8 +40,9 @@ def count_open_solicitud_badges(user) -> dict:
                 SolicitudVehiculo.estado.in_(_OPEN)
             ).count()
     else:
-        # Quien pide vía solicitud ve las suyas / de su custodia (como el listado).
-        if can_pers_w and user_assigns_via_solicitud(user):
+        # Mismo alcance que el listado (suyas / de su custodia), sin depender del
+        # modo de asignación: si la lista las enseña, el badge las cuenta.
+        if can_pers_w:
             q = Solicitud.query
             custody = user_custody_jefe_ids(user, PANEL_SOLICITUDES)
             if custody:
@@ -62,7 +59,7 @@ def count_open_solicitud_badges(user) -> dict:
                     Solicitud.estado.in_(_OPEN),
                 )
             personal = q.count()
-        if can_veh_w and user_assigns_vehicles_via_solicitud(user):
+        if can_veh_w:
             vehiculos = SolicitudVehiculo.query.filter(
                 SolicitudVehiculo.requested_by_id == user.id,
                 SolicitudVehiculo.estado.in_(_OPEN),

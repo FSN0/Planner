@@ -3,7 +3,7 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20260907m">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/person_day_timeline.css') }}">
 {% endblock %}
 
@@ -61,31 +61,31 @@
 
     {# —— KPIs principales —— #}
     <section class="dashboard-kpi-grid">
-      <article class="dashboard-kpi dashboard-kpi--primary">
+      <a class="dashboard-kpi dashboard-kpi--primary dashboard-kpi--link" href="{{ url_for('admin.obras_detailed') }}" title="{{ _('Ir al tablero') }}">
         <div class="dashboard-kpi-icon"><i class="fas fa-hard-hat"></i></div>
         <div>
           <span class="dashboard-kpi-label">{{ _('Operarios activos') }}</span>
           <span class="dashboard-kpi-value">{{ operarios_activos }}</span>
           <span class="dashboard-kpi-meta">{{ planificados_hoy }} {{ _('planificados hoy') }} · {{ libres_hoy }} {{ _('libres') }}</span>
         </div>
-      </article>
-      <article class="dashboard-kpi">
+      </a>
+      <a class="dashboard-kpi dashboard-kpi--link" href="{{ url_for('admin.obras_list') }}" title="{{ _('Ver obras') }}">
         <div class="dashboard-kpi-icon dashboard-kpi-icon--blue"><i class="fas fa-building"></i></div>
         <div>
           <span class="dashboard-kpi-label">{{ _('Obras en curso') }}</span>
           <span class="dashboard-kpi-value">{{ obras_en_curso }}</span>
           <span class="dashboard-kpi-meta">{{ total_obras }} {{ _('totales') }}{% if obras_sin_jefe %} · <span class="text-warning">{{ obras_sin_jefe }} {{ _('sin jefe') }}</span>{% endif %}</span>
         </div>
-      </article>
+      </a>
       {% if not jefe_obra_assigns_direct %}
-      <article class="dashboard-kpi">
+      <a class="dashboard-kpi dashboard-kpi--link" href="{{ url_for('admin.solicitudes_list') }}" title="{{ _('Ver solicitudes abiertas') }}">
         <div class="dashboard-kpi-icon dashboard-kpi-icon--amber"><i class="fas fa-clipboard-list"></i></div>
         <div>
           <span class="dashboard-kpi-label">{{ _('Solicitudes abiertas') }}</span>
           <span class="dashboard-kpi-value">{{ solicitudes_abiertas }}</span>
           <span class="dashboard-kpi-meta">{{ solicitudes_por_estado.get('PENDIENTE', 0) }} {{ _('pendientes') }} · {{ solicitudes_por_estado.get('EN_PROCESO', 0) }} {{ _('en proceso') }}</span>
         </div>
-      </article>
+      </a>
       {% endif %}
       {% if muestra_auditoria_fichajes %}
       <article class="dashboard-kpi dashboard-kpi--clickable {% if audit_pendientes_total %}dashboard-kpi--alert{% endif %}"
@@ -138,7 +138,9 @@
         </div>
       </section>
 
-      {% if not jefe_obra_assigns_direct %}
+      {% if flota_hoy %}
+      {% include "components/_flota_hoy_panel.html" %}
+      {% elif not jefe_obra_assigns_direct %}
       <section class="admin-panel dashboard-panel">
         <div class="dashboard-panel-head">
           <h2 class="admin-panel-title">{{ _('Solicitudes por estado') }}</h2>
@@ -423,7 +425,7 @@
 
 {% block extra_js %}
 <script src="{{ url_for('static', filename='js/person_day_timeline.js') }}"></script>
-<script src="{{ url_for('static', filename='js/panel_kpi_detail.js') }}?v=20260907m"></script>
+<script src="{{ url_for('static', filename='js/panel_kpi_detail.js') }}?v=20261130a"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
 function dashboardResolverFichaje(id, accion) {
@@ -572,7 +574,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   }
 
-  const solCtx = document.getElementById('chartSolicitudes');
+  const solCtx = document.getElementById('chartSolicitudes');  // puede no existir (bloque Flota hoy)
   if (solCtx && typeof Chart !== 'undefined' && solValues.length) {
     const estadoColors = {
       'PENDIENTE': chartColors.amber,

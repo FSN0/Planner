@@ -3,7 +3,7 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20260828f">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
 <style>
   .config-page .config-nav {
     display: flex;
@@ -445,10 +445,13 @@
                   <td class="font-weight-bold">{{ f.fecha.strftime('%d/%m/%Y') }}</td>
                   <td>{{ f.descripcion }}</td>
                   <td class="text-right">
-                    <a href="{{ url_for('admin.delete_festivo', id=f.id) }}" class="btn-table-action btn-table-action--danger"
-                       onclick="return confirm({{ _('¿Eliminar este festivo?')|tojson }});" title="{{ _('Eliminar') }}">
-                      <i class="fas fa-trash-alt"></i>
-                    </a>
+                    <form method="POST" action="{{ url_for('admin.delete_festivo', id=f.id) }}" class="d-inline"
+                          onsubmit="return spConfirm(this, {{ _('¿Eliminar este festivo?')|tojson|forceescape }});">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="btn-table-action btn-table-action--danger" title="{{ _('Eliminar') }}">
+                        <i class="fas fa-trash-alt"></i>
+                      </button>
+                    </form>
                   </td>
                 </tr>
                 {% else %}
@@ -489,14 +492,14 @@
                          value="{{ notif_matrix.debounce_minutes }}">
                 </div>
                 <div>
-                  <label class="admin-form-label" for="notif_digest_hour">{{ _('Hora digest diario') }}</label>
+                  <label class="admin-form-label" for="notif_digest_hour">{{ _('Hora del resumen diario') }}</label>
                   <input type="time" class="admin-form-control" style="width:8rem;"
                          id="notif_digest_hour" name="notif_digest_hour"
                          value="{{ notif_matrix.digest_hour }}">
                 </div>
               </div>
               <p class="admin-form-switch-hint mb-0 mt-2">
-                {{ _('Agrupar: espera N minutos sin eventos nuevos. Digest: envía a la hora indicada. La hora límite de entrada (ausencias del día e informe del día cerrado) se configura en Fichajes.') }}
+                {{ _('Agrupar: espera N minutos sin eventos nuevos y manda un solo correo. Resumen diario: un correo al día a partir de la hora indicada (si el servidor está ocupado a esa hora, sale en cuanto pueda). La hora límite de entrada (ausencias del día e informe del día cerrado) se configura en Fichajes.') }}
               </p>
             </div>
 

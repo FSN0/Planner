@@ -4,7 +4,7 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20260828f">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
 <style>
   .solicitudes-start {
     padding: 2.25rem 1.5rem !important;
@@ -87,6 +87,25 @@
       </a>
     </div>
 
+    {% if seccion == 'personal' and resumen_estados is defined %}
+    {% set _re = resumen_estados %}
+    {% set _q = {'seccion': 'personal', 'obra_id': obra_filtro.id if obra_filtro else none} %}
+    <div class="list-kpis">
+      {% for est, lab, ico, tono in [
+          ('PENDIENTE', _('Pendientes'), 'fa-hourglass-half', 'amber'),
+          ('EN_PROCESO', _('En proceso'), 'fa-spinner', 'blue'),
+          ('CUMPLIDA', _('Cumplidas · 30 días'), 'fa-check', 'green'),
+          ('DENEGADA', _('Denegadas · 30 días'), 'fa-times', 'red')] %}
+      {% set n = _re.get(est, 0) %}
+      <a class="list-kpi{% if estado_filtro == est %} is-active{% endif %}"
+         href="{{ url_for('admin.solicitudes_list', seccion='personal', estado=('abiertas' if estado_filtro == est else est), obra_id=(obra_filtro.id if obra_filtro else None)) }}">
+        <span class="list-kpi-ico {{ ('list-kpi-ico--' ~ tono) if n else '' }}"><i class="fas {{ ico }}"></i></span>
+        <span><span class="list-kpi-val">{{ n }}</span><br><span class="list-kpi-lab">{{ lab }}</span></span>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+
     <section class="admin-panel admin-panel-flush admin-panel--no-header">
 
       {% if obra_filtro or date_filtro %}
@@ -114,7 +133,8 @@
           <select id="estado" name="estado" class="form-control custom-select" onchange="this.form.submit()">
             {% for e in estados_posibles %}
               <option value="{{ e }}" {% if e == estado_filtro %}selected{% endif %}>
-                {% if e == "todas" %}{{ _('Todos') }}
+                {% if e == "abiertas" %}{{ _('Abiertas') }}
+                {% elif e == "todas" %}{{ _('Todos') }}
                 {% elif e == 'PENDIENTE' %}{{ _('Pendiente') }}
                 {% elif e == 'EN_PROCESO' %}{{ _('En proceso') }}
                 {% elif e == 'CUMPLIDA' %}{{ _('Cumplida') }}
@@ -252,16 +272,16 @@
               <th class="sortable-col" data-col-index="9" data-sort="none" onclick="sortAdminTable(this)"><span class="sortable-label">{{ _('Estado') }}</span><i class="fas fa-sort sort-icon"></i></th>
             </tr>
             <tr class="filter-row">
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('solicitudesTable', 0, this.value)" placeholder="…"></th>
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('solicitudesTable', 1, this.value)" placeholder="…"></th>
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('solicitudesTable', 2, this.value)" placeholder="…"></th>
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('solicitudesTable', 3, this.value)" placeholder="…"></th>
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('solicitudesTable', 4, this.value)" placeholder="…"></th>
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('solicitudesTable', 5, this.value)" placeholder="…"></th>
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('solicitudesTable', 6, this.value)" placeholder="…"></th>
+              <th><input type="text" class="table-filter-input" onkeyup="filterTable('solicitudesTable', 0, this.value)" placeholder="{{ _('Filtrar') }}"></th>
+              <th><input type="text" class="table-filter-input" onkeyup="filterTable('solicitudesTable', 1, this.value)" placeholder="{{ _('Filtrar') }}"></th>
+              <th><input type="text" class="table-filter-input" onkeyup="filterTable('solicitudesTable', 2, this.value)" placeholder="{{ _('Filtrar') }}"></th>
+              <th><input type="text" class="table-filter-input" onkeyup="filterTable('solicitudesTable', 3, this.value)" placeholder="{{ _('Filtrar') }}"></th>
+              <th><input type="text" class="table-filter-input" onkeyup="filterTable('solicitudesTable', 4, this.value)" placeholder="{{ _('Filtrar') }}"></th>
+              <th><input type="text" class="table-filter-input" onkeyup="filterTable('solicitudesTable', 5, this.value)" placeholder="{{ _('Filtrar') }}"></th>
+              <th><input type="text" class="table-filter-input" onkeyup="filterTable('solicitudesTable', 6, this.value)" placeholder="{{ _('Filtrar') }}"></th>
               <th></th>
               <th></th>
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('solicitudesTable', 9, this.value)" placeholder="…"></th>
+              <th><input type="text" class="table-filter-input" onkeyup="filterTable('solicitudesTable', 9, this.value)" placeholder="{{ _('Filtrar') }}"></th>
             </tr>
           </thead>
           <tbody>
@@ -330,13 +350,13 @@
                     </div>
                   {% else %}
                     {% if s.estado == 'CUMPLIDA' %}
-                      <i class="fas fa-check-circle text-success"></i>
+                      <i class="fas fa-check-circle text-success" title="{{ _('Cumplida') }}"></i>
                     {% elif s.estado == 'DENEGADA' %}
-                      <i class="fas fa-times-circle text-danger"></i>
+                      <i class="fas fa-times-circle text-danger" title="{{ _('Denegada') }}"></i>
                     {% elif s.estado == 'CANCELADA' %}
-                      <i class="fas fa-times-circle text-muted"></i>
+                      <i class="fas fa-times-circle text-muted" title="{{ _('Cancelada') }}"></i>
                     {% else %}
-                      <i class="far fa-clock text-muted"></i>
+                      <i class="far fa-clock text-muted" title="{{ _('Pendiente de asignar') }}"></i>
                     {% endif %}
                   {% endif %}
                 </td>

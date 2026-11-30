@@ -256,7 +256,7 @@ def certificacion_avisos_quitar():
         dismiss_aviso(scope, anio, mes)
         flash(translate('Avisos de este mes ocultos en este alcance.'), 'success')
     nxt = (request.form.get('next') or '').strip()
-    if nxt.startswith('/'):
+    if nxt.startswith('/') and not nxt.startswith('//') and '\\' not in nxt:
         return redirect(nxt)
     return redirect(url_for('subcontrata.certificacion', anio=anio or None, mes=mes or None))
 
@@ -296,6 +296,14 @@ def certificacion_obra(obra_id):
     company = _company()
     anio, mes, _desde, _hasta = _periodo()
     obra = Obra.query.get_or_404(obra_id)
+    # Solo obras en las que la empresa tiene algo que certificar ese mes (o ya
+    # tiene propuesta). Antes se podía abrir cualquier obra del cliente.
+    from app.models import CertificacionPropuesta
+    from app.services.certificacion_service import obras_ids_certificacion
+    if obra_id not in set(obras_ids_certificacion(company.id, anio, mes)) and not (
+        CertificacionPropuesta.query.filter_by(company_id=company.id, obra_id=obra_id).first()
+    ):
+        abort(404)
     if request.method == 'POST':
         if not user_can(current_user, 'certificacion', 'w'):
             abort(403)

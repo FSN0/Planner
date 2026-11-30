@@ -32,6 +32,8 @@
     var mapReady = false;
     var reverseTimer = null;
     var UBICACION_MAX = 100;
+    // Cambios del usuario en el mapa aún no guardados (modo edición con guardado propio).
+    var pendiente = false;
 
     function truncarUbicacion(texto) {
         if (!texto) { return ''; }
@@ -72,6 +74,7 @@
         }).addTo(map);
 
         map.on('click', function (e) {
+            pendiente = true;
             fijarPin(e.latlng, false, true);
         });
 
@@ -123,6 +126,7 @@
         if (marker) { map.removeLayer(marker); }
         marker = L.marker(latlng, { draggable: true }).addTo(map);
         marker.on('dragend', function () {
+            pendiente = true;
             var pos = marker.getLatLng();
             guardarCoords(pos.lat, pos.lng, false, true);
         });
@@ -181,6 +185,7 @@
                 return;
             }
             var hit = resultados[0];
+            pendiente = true;
             fijarPin(L.latLng(parseFloat(hit.lat), parseFloat(hit.lon)), true, false);
             if (inputDir && hit.display_name) {
                 inputDir.value = truncarUbicacion(hit.display_name);
@@ -205,14 +210,14 @@
     }
 
     function guardarUbicacionServidor(limpiar) {
-        if (!saveUrl) { return; }
+        if (!saveUrl) { return Promise.resolve(); }
         if (!limpiar && !hasPin) {
             setStatus('Marca un punto en el mapa antes de guardar.', 'error');
-            return;
+            return Promise.resolve();
         }
         if (btnGuardar) { btnGuardar.disabled = true; }
         setStatus('Guardando…');
-        fetch(saveUrl, {
+        return fetch(saveUrl, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -231,6 +236,7 @@
                 inputDir.value = data.ubicacion || '';
             }
             updatePreview((data.ubicacion && data.ubicacion.trim()) || (limpiar ? 'Sin ubicación fijada' : 'Pin fijado (sin dirección)'));
+            pendiente = false;
             setStatus('Ubicación guardada', 'ok');
         }).catch(function (err) {
             setStatus(err.message || 'Error al guardar', 'error');
@@ -253,7 +259,28 @@
         });
     }
 
+    // Si se pulsa «Guardar» del formulario con un pin movido y sin guardar,
+    // se guarda primero la ubicación para que no se pierda.
+    var formPadre = block.closest('form');
+    if (saveUrl && formPadre) {
+        formPadre.addEventListener('submit', function (ev) {
+            if (!pendiente || !hasPin) { return; }
+            ev.preventDefault();
+            var submitter = ev.submitter || null;
+            guardarUbicacionServidor(false).then(function () {
+                // Si el guardado falló, «pendiente» sigue a true: no enviar y dejar el aviso.
+                if (pendiente) { return; }
+                if (typeof formPadre.requestSubmit === 'function') {
+                    formPadre.requestSubmit(submitter || undefined);
+                } else {
+                    formPadre.submit();
+                }
+            });
+        });
+    }
+
     if (inputDir) {
+        inputDir.addEventListener('input', function () { if (hasPin) { pendiente = true; } });
         inputDir.addEventListener('change', syncHiddenDir);
         inputDir.addEventListener('blur', syncHiddenDir);
     }

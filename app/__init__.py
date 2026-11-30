@@ -374,6 +374,36 @@ def create_app():
     app.jinja_env.filters['tlog_action'] = translate_log_action
     app.jinja_env.filters['tlog_detail'] = translate_log_detail
 
+    def _limpio(valor, vacio='—'):
+        """Texto para pantalla: None/«None»/«null»/vacío → guion (datos importados con «None»)."""
+        if valor is None:
+            return vacio
+        txt = str(valor).strip()
+        return vacio if txt.lower() in ('', 'none', 'null') else txt
+    app.jinja_env.filters['limpio'] = _limpio
+
+    def _miles(valor):
+        """28440.0 → «28.440» (separador de miles español)."""
+        try:
+            return '{:,.0f}'.format(float(valor)).replace(',', '.')
+        except (TypeError, ValueError):
+            return valor
+    app.jinja_env.filters['miles'] = _miles
+
+    def _texto_plano(value, largo=None):
+        """v2.0 — Markdown/texto con marcas → texto corrido para vistas previas."""
+        import re as _re
+        txt = str(value or '')
+        txt = _re.sub(r'`{1,3}', '', txt)
+        txt = _re.sub(r'^\s{0,3}(#{1,6}|>|[-*+]|\d+[.)])\s+', '', txt, flags=_re.M)
+        txt = _re.sub(r'(\*\*|__|\*|_)(\S.*?\S|\S)\1', r'\2', txt)
+        txt = _re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', txt)
+        txt = _re.sub(r'\s+', ' ', txt).strip()
+        if largo and len(txt) > largo:
+            txt = txt[:largo].rsplit(' ', 1)[0] + '…'
+        return txt
+    app.jinja_env.filters['texto_plano'] = _texto_plano
+
     # Importación local de constantes para evitar referencias circulares
     from app.models import ROLE_ADMIN, ROLE_JEFE, ROLE_OPERARIO, ROLE_RRHH, ROLE_LABORAL
 
@@ -833,19 +863,42 @@ def create_app():
     @app.context_processor
     def inject_valoracion_helpers():
         """Media/count de reputación respetando el alcance de valoraciones del viewer."""
+        def _reputacion(worker):
+            # Caché por petición: antes cada tarjeta del tablero lanzaba su propia
+            # consulta de valoraciones (300+ por página) y además dos veces.
+            from flask import g
+            from app.models import Rating
+            from app.services.rating_service import ratings_visible_to_viewer
+            cache = getattr(g, '_sp_reputacion', None)
+            if cache is None:
+                cache = {}
+                g._sp_reputacion = cache
+                por_usuario = {}
+                for r in Rating.query.all():
+                    por_usuario.setdefault(r.user_id, []).append(r)
+                g._sp_ratings_por_usuario = por_usuario
+            wid = getattr(worker, 'id', None)
+            if wid not in cache:
+                visibles = ratings_visible_to_viewer(
+                    g._sp_ratings_por_usuario.get(wid, []), current_user
+                )
+                if visibles:
+                    from app.services.rating_service import rating_display_score
+                    total = sum(rating_display_score(r) for r in visibles)
+                    cache[wid] = (round(total / len(visibles), 1), len(visibles))
+                else:
+                    cache[wid] = (0.0, 0)
+            return cache[wid]
+
         def valoracion_media(worker):
             if not worker or not current_user.is_authenticated:
                 return 0.0
-            from app.services.rating_service import reputation_for_viewer
-            score, _ = reputation_for_viewer(worker, current_user)
-            return score
+            return _reputacion(worker)[0]
 
         def valoracion_count(worker):
             if not worker or not current_user.is_authenticated:
                 return 0
-            from app.services.rating_service import reputation_for_viewer
-            _, count = reputation_for_viewer(worker, current_user)
-            return count
+            return _reputacion(worker)[1]
 
         return dict(valoracion_media=valoracion_media, valoracion_count=valoracion_count)
 
@@ -878,6 +931,38 @@ def create_app():
         if current_user.is_authenticated:
             return redirect_by_role(current_user)
         return redirect(url_for('auth.login'))
+
+    def _pagina_error(codigo, titulo, mensaje):
+        """v2.0 — Error legible para personas (JSON para llamadas de API/fetch)."""
+        from flask import jsonify, render_template, request as _rq
+        from app.services.i18n_service import translate as _t
+        quiere_json = (_rq.path.startswith(('/api/', '/admin/api/', '/sync/api/'))
+                       or _rq.is_json
+                       or _rq.accept_mimetypes.best == 'application/json'
+                       or _rq.headers.get('X-Requested-With') == 'XMLHttpRequest')
+        if quiere_json:
+            return jsonify({'ok': False, 'error': _t(mensaje)}), codigo
+        try:
+            html = render_template('error_page.html', codigo=codigo, titulo=_t(titulo), mensaje=_t(mensaje),
+                                   volver=_t('Volver'), inicio=_t('Ir al inicio'))
+        except Exception:
+            html = f'<h1>{codigo}</h1><p><a href="/">Inicio</a></p>'
+        return html, codigo
+
+    @app.errorhandler(404)
+    def handle_not_found(e):
+        return _pagina_error(404, 'No encontramos esta página',
+                             'Puede que el enlace sea antiguo o que lo que buscas se haya borrado.')
+
+    @app.errorhandler(500)
+    def handle_server_error(e):
+        try:
+            db.session.rollback()
+        except Exception:
+            pass
+        return _pagina_error(500, 'Algo ha fallado',
+                             'Ha habido un error al procesar la petición. '
+                             'Vuelve a intentarlo y, si se repite, avisa a soporte.')
 
     @app.errorhandler(403)
     def handle_forbidden(e):

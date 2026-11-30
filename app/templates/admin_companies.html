@@ -3,7 +3,7 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261005pick">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
 {% endblock %}
 
 {% block wrapper %}
@@ -39,6 +39,36 @@
       </div>
     </div>
 
+    {% if resumen_emp is defined %}
+    {% set _ext = companies|rejectattr('is_internal')|selectattr('active')|list %}
+    {% set _ns = namespace(hoy=0, err=0, trab=0) %}
+    {% for c in _ext %}{% set r = resumen_emp.get(c.id) %}{% if r %}
+      {% if r.hoy %}{% set _ns.hoy = _ns.hoy + 1 %}{% endif %}
+      {% if r.doc_err %}{% set _ns.err = _ns.err + 1 %}{% endif %}
+      {% set _ns.trab = _ns.trab + r.trab %}
+    {% endif %}{% endfor %}
+    <div class="list-kpis">
+      <div class="list-kpi">
+        <span class="list-kpi-ico list-kpi-ico--blue"><i class="fas fa-industry"></i></span>
+        <span><span class="list-kpi-val">{{ _ext|length }}</span><br><span class="list-kpi-lab">{{ _('Subcontratas activas') }}</span></span>
+      </div>
+      <div class="list-kpi">
+        <span class="list-kpi-ico list-kpi-ico--green"><i class="fas fa-hard-hat"></i></span>
+        <span><span class="list-kpi-val">{{ _ns.hoy }}</span><br><span class="list-kpi-lab">{{ _('Con gente en obra hoy') }}</span></span>
+      </div>
+      <a class="list-kpi" href="{{ url_for('admin.personal') }}#operarios">
+        <span class="list-kpi-ico list-kpi-ico--violet"><i class="fas fa-users"></i></span>
+        <span><span class="list-kpi-val">{{ _ns.trab }}</span><br><span class="list-kpi-lab">{{ _('Trabajadores externos') }}</span></span>
+      </a>
+      {% if doc_activa|default(false) %}
+      <a class="list-kpi" href="{{ url_for('compliance.documentacion') }}">
+        <span class="list-kpi-ico {{ 'list-kpi-ico--red' if _ns.err else '' }}"><i class="fas fa-folder-open"></i></span>
+        <span><span class="list-kpi-val">{{ _ns.err }}</span><br><span class="list-kpi-lab">{{ _('Con documentación pendiente') }}</span></span>
+      </a>
+      {% endif %}
+    </div>
+    {% endif %}
+
     <section class="admin-panel admin-panel-flush admin-panel--no-header">
       <div class="admin-table-scroll" data-tour="import-list-dest">
         <table class="filterable-table admin-data-table mb-0" id="companiesTable">
@@ -73,15 +103,15 @@
             </tr>
             <tr class="filter-row">
               <th></th>
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('companiesTable', 1, this.value)" placeholder="…" title="{{ _('Filtrar código') }}"></th>
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('companiesTable', 2, this.value)" placeholder="…" title="{{ _('Filtrar nombre') }}"></th>
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('companiesTable', 3, this.value)" placeholder="…" title="{{ _('Filtrar NIF') }}"></th>
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('companiesTable', 4, this.value)" placeholder="…" title="{{ _('Filtrar gremio') }}"></th>
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('companiesTable', 5, this.value)" placeholder="…" title="{{ _('Filtrar etiquetas') }}"></th>
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('companiesTable', 6, this.value)" placeholder="…" title="{{ _('Filtrar email') }}"></th>
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('companiesTable', 7, this.value)" placeholder="…" title="{{ _('Filtrar tipo') }}"></th>
+              <th><input type="text" class="table-filter-input" onkeyup="filterTable('companiesTable', 1, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar código') }}"></th>
+              <th><input type="text" class="table-filter-input" onkeyup="filterTable('companiesTable', 2, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar nombre') }}"></th>
+              <th><input type="text" class="table-filter-input" onkeyup="filterTable('companiesTable', 3, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar NIF') }}"></th>
+              <th><input type="text" class="table-filter-input" onkeyup="filterTable('companiesTable', 4, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar gremio') }}"></th>
+              <th><input type="text" class="table-filter-input" onkeyup="filterTable('companiesTable', 5, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar etiquetas') }}"></th>
+              <th><input type="text" class="table-filter-input" onkeyup="filterTable('companiesTable', 6, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar email') }}"></th>
+              <th><input type="text" class="table-filter-input" onkeyup="filterTable('companiesTable', 7, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar tipo') }}"></th>
               {% if show_valoraciones %}
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('companiesTable', 8, this.value)" placeholder="…" title="{{ _('Filtrar valoración') }}"></th>
+              <th><input type="text" class="table-filter-input" onkeyup="filterTable('companiesTable', 8, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar valoración') }}"></th>
               {% endif %}
               <th></th>
             </tr>
@@ -90,14 +120,23 @@
             {% for c in companies %}
             <tr class="data-row" data-row-href="{{ url_for('admin.company_panel', company_id=c.id) }}">
               <td class="col-check text-center"><input type="checkbox" class="company-checkbox" value="{{ c.id }}"></td>
-              <td data-sort-value="{{ c.code }}"><span class="cell-code">{{ c.code }}</span></td>
+              <td data-sort-value="{{ c.code or '' }}"><span class="cell-code">{{ c.codigo_visible or '—' }}</span></td>
                 <td class="col-identity" data-sort-value="{{ c.nombre|lower }}">
                 <span class="status-dot" style="background-color: {{ c.color }};"></span>
                 <span class="font-weight-bold">{{ c.nombre }}</span>
+                {% set r = resumen_emp.get(c.id) if resumen_emp is defined else none %}
+                {% if r %}
+                <span class="text-muted d-block company-sub">
+                  {{ r.trab }} {{ _('trab.') }}
+                  {% if r.hoy %} · <span class="company-sub-hoy">{{ r.hoy }} {{ _('en obra hoy') }}</span>{% endif %}
+                  {% if r.doc_err %} · <span class="company-sub-err"><i class="fas fa-exclamation-circle"></i> {{ r.doc_err }} {{ _('docs') }}</span>
+                  {% elif r.doc_aviso %} · <span class="company-sub-aviso">{{ r.doc_aviso }} {{ _('por caducar') }}</span>{% endif %}
+                </span>
+                {% endif %}
               </td>
-              <td class="col-mobile-hide" data-sort-value="{{ c.nif or '' }}">{{ c.nif or '—' }}</td>
+              <td class="col-mobile-hide" data-sort-value="{{ c.nif or '' }}">{{ c.nif|limpio }}</td>
               <td class="col-mobile-hide" data-sort-value="{{ (c.gremio or '')|lower }}">
-                {{ c.gremio or '—' }}
+                {{ c.gremio|limpio }}
               </td>
               <td class="col-mobile-hide" data-sort-value="{{ company_search_tag_text(c)|lower }}">
                 {% from "macros/etiquetas.html" import etiqueta_chips %}
@@ -148,7 +187,6 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{{ url_for('static', filename='js/common.js') }}?v=20260817a"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {

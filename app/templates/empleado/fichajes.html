@@ -2,37 +2,84 @@
 {% block empleado_title %}{{ _('Mis horas') }}{% endblock %}
 
 {% block empleado_content %}
+{% set meses = [_('Enero'), _('Febrero'), _('Marzo'), _('Abril'), _('Mayo'), _('Junio'), _('Julio'),
+                _('Agosto'), _('Septiembre'), _('Octubre'), _('Noviembre'), _('Diciembre')] %}
+{% set tipo_label = {
+  'entrada': _('Entrada'), 'salida': _('Salida'),
+  'pausa_inicio': _('Inicio de pausa'), 'pausa_fin': _('Fin de pausa'),
+  'conforme_jornada': _('Jornada firmada'), 'reasignacion_obra': _('Cambio de obra'),
+  'anulacion': _('Corrección'),
+} %}
+<style>
+  .mh-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; margin-bottom:1rem; }
+  .mh-nav { display:flex; align-items:center; gap:.4rem; }
+  .mh-nav h2 { margin:0 .35rem; font-size:1.15rem; min-width:9.5rem; text-align:center; }
+  .mh-nav .btn-admin[aria-disabled="true"] { opacity:.35; pointer-events:none; }
+  .mh-total { display:flex; gap:1rem; margin-bottom:1rem; }
+  .mh-total div { flex:1; padding:.7rem .9rem; border-radius:10px; background:#f8fafc; border:1px solid #e2e8f0; }
+  .mh-total strong { display:block; font-size:1.3rem; color:#0f172a; }
+  .mh-total span { font-size:.72rem; font-weight:600; color:#64748b; text-transform:uppercase; letter-spacing:.03em; }
+  .mh-day { border:1px solid #e2e8f0; border-radius:10px; margin-bottom:.5rem; background:#fff; }
+  .mh-day summary { display:grid; grid-template-columns: 6.5rem 1fr auto; gap:.75rem; align-items:center;
+    padding:.6rem .85rem; cursor:pointer; list-style:none; }
+  .mh-day summary::-webkit-details-marker { display:none; }
+  .mh-date { font-weight:700; color:#0f172a; font-size:.9rem; }
+  .mh-date small { display:block; font-weight:500; color:#94a3b8; font-size:.72rem; }
+  .mh-mid { min-width:0; font-size:.82rem; color:#334155; }
+  .mh-mid .mh-obra { display:block; color:#64748b; font-size:.75rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mh-time { font-variant-numeric:tabular-nums; font-weight:700; color:#0f172a; text-align:right; }
+  .mh-flag { display:inline-block; margin-left:.35rem; padding:0 6px; border-radius:999px; font-size:.66rem; font-weight:700; }
+  .mh-flag--warn { background:#ffedd5; color:#9a3412; }
+  .mh-flag--ok { background:#dcfce7; color:#166534; }
+  .mh-events { margin:0; padding:.25rem .85rem .75rem 7.25rem; list-style:none; font-size:.8rem; color:#475569; }
+  .mh-events li { padding:.15rem 0; }
+  .mh-events b { display:inline-block; min-width:3.2rem; font-variant-numeric:tabular-nums; color:#0f172a; }
+  @media (max-width: 560px) {
+    .mh-day summary { grid-template-columns: 4.8rem 1fr auto; }
+    .mh-events { padding-left: .85rem; }
+  }
+</style>
+
 <section class="admin-panel">
-  <h2>{{ _('Mis fichajes') }}</h2>
-  <p class="empleado-muted mb-3">
-    {{ _('Del') }} {{ desde.strftime('%d/%m/%Y') }} {{ _('al') }} {{ hasta.strftime('%d/%m/%Y') }}
-    · {{ (minutos_totales // 60) }}h {{ (minutos_totales % 60) }}min
-  </p>
-  {% if dias %}
-  <div class="table-responsive">
-    <table class="table table-sm mb-0">
-      <thead>
-        <tr>
-          <th>{{ _('Fecha') }}</th>
-          <th>{{ _('Entrada') }}</th>
-          <th>{{ _('Salida') }}</th>
-          <th>{{ _('Obra') }}</th>
-          <th>{{ _('Tiempo') }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for d in dias %}
-        <tr>
-          <td>{{ d.fecha.strftime('%d/%m/%Y') }}</td>
-          <td>{% if d.entrada %}{{ d.entrada|format_time }}{% else %}—{% endif %}</td>
-          <td>{% if d.salida %}{{ d.salida|format_time }}{% else %}—{% endif %}</td>
-          <td>{% if d.obra %}{{ d.obra.nombre }}{% else %}—{% endif %}</td>
-          <td>{{ (d.minutos // 60) }}h {{ (d.minutos % 60) }}min</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  <div class="mh-head">
+    <div class="mh-nav">
+      <a class="btn-admin btn-admin-ghost btn-sm" href="{{ url_for('empleado.fichajes', mes=mes_anterior) }}" title="{{ _('Mes anterior') }}"><i class="fas fa-chevron-left"></i></a>
+      <h2>{{ meses[mes.month - 1] }} {{ mes.year }}</h2>
+      <a class="btn-admin btn-admin-ghost btn-sm" href="{{ url_for('empleado.fichajes', mes=mes_siguiente) if mes_siguiente else '#' }}"
+         {% if not mes_siguiente %}aria-disabled="true"{% endif %} title="{{ _('Mes siguiente') }}"><i class="fas fa-chevron-right"></i></a>
+    </div>
+    <a class="btn-admin btn-admin-ghost btn-sm" href="{{ url_for('empleado.fichajes_csv', desde=desde.isoformat(), hasta=hasta.isoformat()) }}">
+      <i class="fas fa-download"></i> {{ _('Descargar CSV') }}
+    </a>
   </div>
+
+  <div class="mh-total">
+    <div><strong>{{ (minutos_totales // 60) }}h {{ '%02d'|format(minutos_totales % 60) }}m</strong><span>{{ _('Total del mes') }}</span></div>
+    <div><strong>{{ dias|length }}</strong><span>{{ _('Días con fichaje') }}</span></div>
+  </div>
+
+  {% if dias %}
+    {% for d in dias %}
+    {% set sin_salida = d.entrada and not d.salida %}
+    <details class="mh-day">
+      <summary>
+        <span class="mh-date" title="{{ d.fecha.strftime('%d/%m/%Y') }}">{{ d.fecha.strftime('%d/%m') }}<small>{{ [_('Lunes'), _('Martes'), _('Miércoles'), _('Jueves'), _('Viernes'), _('Sábado'), _('Domingo')][d.fecha.weekday()] }}</small></span>
+        <span class="mh-mid">
+          {% if d.entrada %}{{ d.entrada|format_time }}{% else %}—{% endif %}
+          → {% if d.salida %}{{ d.salida|format_time }}{% else %}—{% endif %}
+          {% if sin_salida %}<span class="mh-flag mh-flag--warn">{{ _('Sin salida') }}</span>{% endif %}
+          {% if d.conforme %}<span class="mh-flag mh-flag--ok">{{ _('Firmada') }}</span>{% endif %}
+          {% if d.obra %}<span class="mh-obra">{{ d.obra.nombre }}</span>{% endif %}
+        </span>
+        <span class="mh-time">{{ (d.minutos // 60) }}h {{ '%02d'|format(d.minutos % 60) }}m</span>
+      </summary>
+      <ul class="mh-events">
+        {% for e in d.eventos %}
+        <li><b>{{ e.ocurrido_en|format_time }}</b> {{ tipo_label.get(e.tipo, e.tipo) }}{% if e.obra and e.tipo == 'entrada' %} · {{ e.obra.nombre }}{% endif %}{% if e.origen == 'admin' %} <span class="text-muted">({{ _('añadido por administración') }})</span>{% endif %}</li>
+        {% endfor %}
+      </ul>
+    </details>
+    {% endfor %}
   {% else %}
   <p class="empleado-muted mb-0">{{ _('No hay registros en este periodo.') }}</p>
   {% endif %}

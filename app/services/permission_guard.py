@@ -339,6 +339,12 @@ def enforce_admin_permissions():
     method = (request.method or 'GET').upper()
     if path == '/admin/configuracion' and method == 'GET':
         return None
+    # Cancelar la propia solicitud de vehículo: basta con poder verlas (la vista
+    # comprueba que el usuario sea el solicitante), igual que en personal.
+    if (method == 'POST' and path.startswith('/admin/solicitudes-vehiculo/')
+            and path.endswith('/cancelar') and current_user.is_authenticated
+            and user_can(current_user, 'solicitudes_vehiculos', 'r')):
+        return None
     return enforce_rules(_ADMIN_RULES)
 
 

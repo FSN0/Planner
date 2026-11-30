@@ -4,7 +4,7 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261005pick">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
 <style>
   .sv-detail-page .sv-resumen-compact {
     padding: 0.85rem 1rem;
@@ -209,7 +209,12 @@
               </button>
             </div>
           </div>
-          <p class="text-muted small mb-2">{{ _('Clic para seleccionar y ver el calendario.') }}</p>
+          <p class="text-muted small mb-2">
+            {{ _('Clic para seleccionar y ver el calendario.') }}
+            {% if dias_laborables_req %}
+              · <strong>{{ dias_laborables_req|length }}</strong> {{ _('día(s) a asignar (laborables, sin festivos)') }}
+            {% endif %}
+          </p>
           {% if vehicle_candidates %}
           <div class="sv-candidates-scroll">
             <table class="filterable-table admin-data-table mb-0" id="svCandidatesTable">
@@ -230,6 +235,8 @@
                     data-vehiculo-label="{{ v.label() }}"
                     data-vehiculo-url="{{ url_for('admin.vehicle_panel', vehiculo_id=v.id) }}"
                     data-status="{{ status }}"
+                    data-days-busy="{{ st.get('days_busy', 0) }}"
+                    data-ocupantes="{% for uid, n in (st.get('ocupante_ids') or {}).items() %}{{ ocupantes.get(uid, '—') }} ({{ n }} d){% if not loop.last %}, {% endif %}{% endfor %}"
                     style="{% if status == 'PARTIAL' %}background:#fffbeb;{% elif status == 'BUSY' %}background:#fef2f2;{% endif %}">
                   <td class="text-center no-row-nav">
                     <input type="radio" name="sv_vehiculo_pick" value="{{ v.id }}" class="sv-veh-radio"
@@ -247,7 +254,10 @@
                     {% endif %}
                   </td>
                   <td class="text-muted small">
-                    {% if st.get('ocupante_id') %}{{ ocupantes.get(st.ocupante_id, '—') }}{% else %}—{% endif %}
+                    {% set occ = st.get('ocupante_ids') or {} %}
+                    {% if occ %}
+                      {% for uid, n in occ.items() %}{{ ocupantes.get(uid, '—') }}{% if occ|length > 1 %} <span class="text-muted">({{ n }}d)</span>{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}
+                    {% elif st.get('ocupante_id') %}{{ ocupantes.get(st.ocupante_id, '—') }}{% else %}—{% endif %}
                   </td>
                 </tr>
                 {% endfor %}
@@ -285,6 +295,19 @@
       </div>
     </section>
 
+    {% if solicitud.requested_by_id == current_user.id and solicitud.estado in ('PENDIENTE', 'EN_PROCESO') and not can_resolve_vehiculo %}
+    <div class="admin-actions-bar mt-3">
+      <div class="admin-actions-text"><span class="text-muted small">{{ _('Esta solicitud es tuya y aún no se ha resuelto.') }}</span></div>
+      <div class="admin-actions-buttons">
+        <form method="post" action="{{ url_for('admin.cancelar_solicitud_vehiculo', solicitud_id=solicitud.id) }}" class="d-inline"
+              onsubmit="return spConfirm(this, {{ _('¿Cancelar tu solicitud de vehículo?')|tojson|forceescape }});">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn-admin btn-admin-ghost"><i class="fas fa-undo"></i> {{ _('Cancelar solicitud') }}</button>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+
     {% if can_resolve_vehiculo and solicitud.estado in ('PENDIENTE', 'EN_PROCESO') %}
     <div class="admin-actions-bar mt-3">
       <div class="admin-actions-text">
@@ -313,7 +336,7 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="decision" value="denegar">
           <button type="submit" class="btn-admin btn-admin-danger"
-                  onclick="return confirm({{ _('¿Denegar esta solicitud?')|tojson }});">
+                  onclick="return spConfirm(this, {{ _('¿Denegar esta solicitud?')|tojson|forceescape }});">
             <i class="fas fa-ban"></i> {{ _('Denegar') }}
           </button>
         </form>
@@ -326,11 +349,8 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.js'></script>
-<script src="https://unpkg.com/@popperjs/core@2"></script>
-<script src="https://unpkg.com/tippy.js@6"></script>
 <script src="{{ url_for('static', filename='js/select2_fixed_dropdown.js') }}"></script>
-<script src="{{ url_for('static', filename='js/universal_calendar.js') }}?v=20261022sv2"></script>
+<script src="{{ url_for('static', filename='js/universal_calendar.js') }}?v=20261130b"></script>
 <script>
 (function () {
   var t = window.SP_T || function (key) { return key; };
@@ -435,7 +455,29 @@
       alert(t('Elige un vehículo en la lista.'));
       return false;
     }
-    return confirm(t('¿Aprobar y crear las asignaciones con este vehículo?'));
+    var row = document.querySelector('.sv-candidate-row[data-vehiculo-id="' + hid.value + '"]');
+    var busy = row ? parseInt(row.getAttribute('data-days-busy') || '0', 10) : 0;
+    var quien = row ? (row.getAttribute('data-ocupantes') || '') : '';
+    var form = document.getElementById('svApproveForm');
+    if (!busy || typeof Swal === 'undefined') {
+      return confirm(busy
+        ? t('Este vehículo está ocupado algunos días. Se le quitará a quien lo tenga. ¿Aprobar?')
+        : t('¿Aprobar y crear las asignaciones con este vehículo?'));
+    }
+    var esc = function (x) { var d = document.createElement('div'); d.textContent = x; return d.innerHTML; };
+    Swal.fire({
+      icon: 'warning',
+      title: t('Este coche ya está asignado'),
+      html: '<p style="margin-bottom:.5rem">' + esc(t('Al aprobar, se le quitará el coche a:')) + '</p>' +
+            '<p style="font-weight:600">' + esc(quien || '—') + '</p>' +
+            '<p class="text-muted small mb-0">' + esc(t('Quedará registrado en el historial.')) + '</p>',
+      showCancelButton: true,
+      confirmButtonText: t('Aprobar igualmente'),
+      cancelButtonText: t('Elegir otro vehículo'),
+      confirmButtonColor: '#d97706',
+      reverseButtons: true
+    }).then(function (r) { if (r.isConfirmed && form) form.submit(); });
+    return false;
   };
 
   window.toggleSvRowVisibility = function (type) {

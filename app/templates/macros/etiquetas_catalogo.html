@@ -55,7 +55,7 @@
       <details>
         <summary class="btn-admin btn-admin-ghost btn-sm" style="cursor:pointer;list-style:none;">{{ _('Absorber en…') }}</summary>
         <form action="{{ url_for('admin.update_etiquetas_catalogo') }}" method="POST" class="mt-2 p-2 border rounded bg-white"
-              onsubmit="return confirm({{ _('Se moverán todas las asignaciones a la etiqueta destino y se borrará esta. ¿Continuar?')|tojson }});">
+              onsubmit="return spConfirm(this, {{ _('Se moverán todas las asignaciones a la etiqueta destino y se borrará esta. ¿Continuar?')|tojson|forceescape }});">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="etiqueta_action" value="absorb">
           <input type="hidden" name="tipo" value="{{ tipo }}">
@@ -72,7 +72,7 @@
       </details>
       {% endif %}
       <form action="{{ url_for('admin.update_etiquetas_catalogo') }}" method="POST" class="d-inline"
-            onsubmit="return confirm({{ _('Se eliminará del catálogo y de todas las fichas. ¿Continuar?')|tojson }});">
+            onsubmit="return spConfirm(this, {{ _('Se eliminará del catálogo y de todas las fichas. ¿Continuar?')|tojson|forceescape }});">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="etiqueta_action" value="delete">
         <input type="hidden" name="tipo" value="{{ tipo }}">

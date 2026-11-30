@@ -3,8 +3,8 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261005etq">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/entity_panel.css') }}?v=20261005docs">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/entity_panel.css') }}?v=20261130d">
 {% endblock %}
 
 {% block wrapper %}
@@ -47,7 +47,7 @@
       <div class="entity-hero-accent" aria-hidden="true"></div>
       <div class="entity-hero-body entity-hero-body--full">
         <div class="entity-hero-main">
-          {% set nif_val = (company.nif or '')|string|trim %}
+          {% set nif_val = (company.nif|limpio('')) %}
           {% set nif_ok = nif_val and nif_val|lower not in ['none', 'null', 'nan'] %}
           <div class="entity-hero-title-row">
             <div class="entity-hero-icon-wrap">
@@ -58,7 +58,7 @@
             <div class="entity-hero-title-text">
               <h1 class="entity-hero-name">{{ company.nombre }}</h1>
               <p class="entity-hero-subtitle">
-                <span class="entity-code-badge">{{ company.code }}</span>
+                {% if company.codigo_visible %}<span class="entity-code-badge">{{ company.codigo_visible }}</span>{% endif %}
                 {% if nif_ok %}
                   <span>{{ nif_val }}</span>
                 {% else %}
@@ -74,7 +74,7 @@
           <div class="entity-meta-grid">
             <div class="entity-meta-item">
               <span class="entity-meta-item-label">{{ _('Código') }}</span>
-              <span class="entity-meta-item-value">{{ company.code }}</span>
+              <span class="entity-meta-item-value">{{ company.codigo_visible or '—' }}</span>
             </div>
             <div class="entity-meta-item">
               <span class="entity-meta-item-label">{{ _('NIF') }}</span>
@@ -124,7 +124,7 @@
 
 {% block extra_js %}
 <script src="{{ url_for('static', filename='js/select2_fixed_dropdown.js') }}"></script>
-<script src="{{ url_for('static', filename='js/universal_calendar.js') }}?v=20260921past"></script>
+<script src="{{ url_for('static', filename='js/universal_calendar.js') }}?v=20261130b"></script>
 <script>
 let companyCalendarInstance = null;
 

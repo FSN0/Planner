@@ -3,7 +3,7 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20260828f">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
 <style>
   .import-steps { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
   .import-step {
@@ -157,7 +157,7 @@
         </div>
 
         <form action="{{ url_for(cfg.confirm_endpoint) }}" method="post" id="confirm-form"
-              onsubmit="return confirm({{ _('Se crearán {n} registros. ¿Continuar?', n=summary.get('new', 0))|tojson }});">
+              onsubmit="return spConfirm(this, {{ _('Se crearán {n} registros. ¿Continuar?', n=summary.get('new', 0))|tojson|forceescape }});">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           {% for field in fields %}
           <input type="hidden" name="map_{{ field.key }}" value="{{ column_map.get(field.key) or '__none__' }}" class="confirm-map">

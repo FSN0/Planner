@@ -3,7 +3,7 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20260828f">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_features.css') }}?v=20260930a">
 <style>
   .sync-module-result-pre {
@@ -18,6 +18,44 @@
     margin: 0;
   }
   .sync-log-detail details summary { cursor: pointer; color: #64748b; }
+
+  /* ===== v2.0 — Centro de sincronización renovado ===== */
+  .sync-hero { display: flex; align-items: center; gap: 1.2rem; flex-wrap: wrap; padding: 1rem 1.2rem; margin-bottom: 1rem;
+    border-radius: 14px; border: 1px solid #e5e9f0; background: #fff; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+  .sync-hero.is-ok { border-left: 5px solid #22c55e; }
+  .sync-hero.is-bad { border-left: 5px solid #ef4444; background: linear-gradient(90deg, #fef2f2 0, #fff 45%); }
+  .sync-hero-main { display: flex; align-items: center; gap: .8rem; flex: 1 1 18rem; min-width: 0; }
+  .sync-hero-ico { flex: 0 0 2.6rem; height: 2.6rem; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.05rem; }
+  .sync-hero.is-ok .sync-hero-ico { background: #dcfce7; color: #15803d; }
+  .sync-hero.is-bad .sync-hero-ico { background: #fee2e2; color: #b91c1c; }
+  .sync-hero-title { font-size: 1rem; font-weight: 750; color: #0f172a; }
+  .sync-hero-sub { font-size: .76rem; color: #64748b; overflow: hidden; text-overflow: ellipsis; }
+  .sync-hero-facts { display: flex; gap: 1.4rem; margin: 0; flex-wrap: wrap; }
+  .sync-hero-facts dt { font-size: .6rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #94a3b8; }
+  .sync-hero-facts dd { margin: 0; font-size: .86rem; font-weight: 650; color: #0f172a; font-variant-numeric: tabular-nums; }
+  .sync-hero-btn { white-space: nowrap; }
+
+  .sync-kpi-grid { gap: .5rem !important; }
+  .sync-kpi-card { border-radius: 12px !important; border: 1px solid #e5e9f0 !important; box-shadow: none !important; padding: .65rem .8rem !important; }
+  .sync-kpi-label { font-size: .6rem !important; letter-spacing: .05em; color: #64748b !important; }
+  .sync-kpi-value { font-size: 1.35rem !important; font-weight: 750 !important; }
+
+  .sync-module-card { border-radius: 14px !important; border: 1px solid #e5e9f0 !important; border-top: 4px solid #cbd5e1 !important; box-shadow: none !important; }
+  .sync-module-card--st-ok { border-top-color: #22c55e !important; }
+  .sync-module-card--st-parcial { border-top-color: #f59e0b !important; }
+  .sync-module-card--st-error { border-top-color: #ef4444 !important; }
+  .sync-module-desc { font-size: .72rem !important; color: #94a3b8 !important; }
+  .sync-module-meta { display: grid; grid-template-columns: 1fr; gap: .2rem; font-size: .74rem; }
+  .sync-module-meta > div { display: flex; justify-content: space-between; gap: .6rem; border-bottom: 1px dashed #eef2f6; padding: .15rem 0; }
+  .sync-module-meta dt { font-weight: 600; color: #64748b; }
+  .sync-module-meta dd { margin: 0; text-align: right; color: #0f172a; }
+
+  .sync-hist-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; margin-bottom: .75rem; }
+  .sync-hist-filters { display: inline-flex; background: #f1f5f9; border-radius: 10px; padding: .2rem; gap: .15rem; }
+  .sync-hist-filters button { border: 0; background: transparent; font-size: .72rem; font-weight: 650; color: #475569; padding: .3rem .7rem; border-radius: 8px; }
+  .sync-hist-filters button.is-active { background: #fff; color: #0f172a; box-shadow: 0 1px 2px rgba(15,23,42,.08); }
+  .sync-hist-more { text-align: center; padding-top: .6rem; }
+  @media (max-width: 768px) { .sync-hero-facts { gap: .9rem; } }
 </style>
 {% endblock %}
 
@@ -65,6 +103,7 @@
       </div>
     </header>
 
+{% set _bloque_conexion %}
     <details class="sync-credentials-card card-modern card mb-4" {% if not connection.connected %}open{% endif %}>
       <summary class="card-body d-flex flex-wrap align-items-center justify-content-between" style="cursor:pointer; gap:0.75rem; list-style:none;">
         <div class="d-flex flex-wrap align-items-center" style="gap:0.75rem;">
@@ -80,7 +119,6 @@
       <div class="card-body">
         <div class="d-flex flex-wrap align-items-start justify-content-between mb-3" style="gap:0.75rem;">
           <div>
-            <h2 class="sync-section-title mb-1" style="margin:0;"><i class="fas fa-key text-primary mr-1"></i> {{ _('Conexión con Odoo') }}</h2>
             <p class="text-muted small mb-0">
               {% if can_write_sync %}
               {{ _('Credenciales XML-RPC del tenant. Se guardan cifradas en la configuración del cliente.') }}
@@ -297,7 +335,7 @@
             </div>
             {% if can_write_sync %}
             <form action="{{ url_for('sync.odoo_rotate_hook_key') }}" method="POST" class="mt-2"
-                  onsubmit="return confirm({{ _('¿Regenerar la clave? Odoo dejará de poder avisar hasta que copies la nueva.')|tojson }});">
+                  onsubmit="return spConfirm(this, {{ _('¿Regenerar la clave? Odoo dejará de poder avisar hasta que copies la nueva.')|tojson|forceescape }});">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button type="submit" class="btn-admin btn-admin-ghost btn-sm">
                 <i class="fas fa-sync-alt"></i> {{ _('Regenerar clave') }}
@@ -352,6 +390,39 @@ Content-Type: application/json
     }
     </script>
     {% endif %}
+
+{% endset %}
+    {# v2.0 — Cabecera de estado: lo primero que hay que saber al entrar. #}
+    {% set _ok = connection.connected %}
+    <section class="sync-hero {{ 'is-ok' if _ok else 'is-bad' }}">
+      <div class="sync-hero-main">
+        <span class="sync-hero-ico"><i class="fas {{ 'fa-check' if _ok else 'fa-plug' }}"></i></span>
+        <div>
+          <div class="sync-hero-title">{{ _('Conectado con Odoo') if _ok else _('Sin conexión con Odoo') }}</div>
+          <div class="sync-hero-sub">
+            {% if _ok %}{{ connection.url }} · {{ _('BD') }}: {{ connection.db }}
+            {% else %}{{ connection.message or _('Revisa las credenciales.') }}{% endif %}
+          </div>
+        </div>
+      </div>
+      <dl class="sync-hero-facts">
+        <div><dt>{{ _('Última ejecución') }}</dt>
+          <dd>{% if ultima_sync %}{{ ultima_sync.fecha|format_dt('%d/%m %H:%M') }}
+            <span class="sync-log-estado sync-log-estado--{{ ultima_sync.estado or 'ok' }}">{{ ultima_sync.estado or 'ok' }}</span>{% else %}—{% endif %}</dd></div>
+        <div><dt>{{ _('Última correcta') }}</dt>
+          <dd>{{ ultima_sync_ok.fecha|format_dt('%d/%m %H:%M') if ultima_sync_ok else _('Nunca') }}</dd></div>
+        <div><dt>{{ _('Errores 24 h') }}</dt>
+          <dd class="{{ 'text-danger' if errores_24h else '' }}">{{ errores_24h|default(0) }}</dd></div>
+        <div><dt>{{ _('Próxima') }}</dt>
+          <dd>{{ proxima_sync.strftime('%d/%m %H:%M') if proxima_sync else '—' }}</dd></div>
+      </dl>
+      {% if not _ok and can_write_sync %}
+      <a href="#syncCredenciales" class="btn-admin btn-admin-primary sync-hero-btn" onclick="var d=document.querySelector('.sync-credentials-card'); if(d){d.open=true;}">
+        <i class="fas fa-key"></i> {{ _('Revisar credenciales') }}</a>
+      {% endif %}
+    </section>
+
+    {% if not _ok %}<div id="syncCredenciales"></div>{{ _bloque_conexion }}{% endif %}
 
     <div class="sync-kpi-grid">
       <div class="sync-kpi-card">
@@ -424,7 +495,8 @@ Content-Type: application/json
     <h2 class="sync-section-title">{{ _('Módulos de importación') }}</h2>
     <div class="sync-modules-grid">
       {% for mod in modules %}
-      <article class="sync-module-card sync-module-card--{{ mod.color }}">
+      {% set _est = (mod.last_log.estado or 'ok') if mod.last_log else 'none' %}
+      <article class="sync-module-card sync-module-card--{{ mod.color }} sync-module-card--st-{{ _est }}">
         <div class="sync-module-card-head">
           <div class="sync-module-icon"><i class="fas {{ mod.icon }}"></i></div>
           <div>
@@ -487,7 +559,7 @@ Content-Type: application/json
             <i class="fas fa-exclamation-circle"></i> {{ _('Ver pendientes') }} ({{ pend }})
           </a>
           {% endif %}
-          <a href="{{ url_for('sync.preview_obras') }}" class="btn-admin btn-admin-ghost btn-sm" onclick="showSyncLoader({{ _('Obras')|tojson }})">
+          <a href="{{ url_for('sync.preview_obras') }}" class="btn-admin btn-admin-ghost btn-sm" onclick="showSyncLoader({{ _('Obras')|tojson|forceescape }})">
             <i class="fas fa-search"></i> {{ _('Preview manual') }}
           </a>
           <button type="button" class="btn-admin btn-admin-primary btn-sm" onclick="runSyncNow('obras')">
@@ -500,7 +572,7 @@ Content-Type: application/json
             <i class="fas fa-exclamation-circle"></i> {{ _('Ver pendientes') }} ({{ pend }})
           </a>
           {% endif %}
-          <a href="{{ url_for('sync.preview_empleados') }}" class="btn-admin btn-admin-ghost btn-sm" onclick="showSyncLoader({{ _('Empleados')|tojson }})">
+          <a href="{{ url_for('sync.preview_empleados') }}" class="btn-admin btn-admin-ghost btn-sm" onclick="showSyncLoader({{ _('Empleados')|tojson|forceescape }})">
             <i class="fas fa-search"></i> {{ _('Preview manual') }}
           </a>
           <button type="button" class="btn-admin btn-admin-primary btn-sm" onclick="runSyncNow('empleados')">
@@ -513,7 +585,7 @@ Content-Type: application/json
             <i class="fas fa-exclamation-circle"></i> {{ _('Ver pendientes') }} ({{ pend }})
           </a>
           {% endif %}
-          <a href="{{ url_for('sync.preview_subcontratas') }}" class="btn-admin btn-admin-ghost btn-sm" onclick="showSyncLoader({{ _('Subcontratas')|tojson }})">
+          <a href="{{ url_for('sync.preview_subcontratas') }}" class="btn-admin btn-admin-ghost btn-sm" onclick="showSyncLoader({{ _('Subcontratas')|tojson|forceescape }})">
             <i class="fas fa-search"></i> {{ _('Preview manual') }}
           </a>
           <a href="{{ url_for('sync.conciliacion_personal') }}" class="btn-admin btn-admin-ghost btn-sm">
@@ -539,7 +611,7 @@ Content-Type: application/json
             <i class="fas fa-robot"></i> {{ _('En vivo ahora') }}
           </button>
           {% elif mod.key == 'vehiculos' %}
-          <a href="{{ url_for('sync.preview_vehiculos') }}" class="btn-admin btn-admin-ghost btn-sm" onclick="showSyncLoader({{ _('Vehículos')|tojson }})">
+          <a href="{{ url_for('sync.preview_vehiculos') }}" class="btn-admin btn-admin-ghost btn-sm" onclick="showSyncLoader({{ _('Vehículos')|tojson|forceescape }})">
             <i class="fas fa-search"></i> {{ _('Preview') }}
           </a>
           {% if tenant_has_auditoria_vehiculos %}
@@ -616,7 +688,15 @@ Content-Type: application/json
       </section>
 
       <section class="sync-card sync-card--wide">
-        <h2 class="sync-section-title mb-3"><i class="fas fa-history"></i> {{ _('Historial de sincronizaciones') }}</h2>
+        <div class="sync-hist-head">
+          <h2 class="sync-section-title mb-0"><i class="fas fa-history"></i> {{ _('Historial de sincronizaciones') }}</h2>
+          <div class="sync-hist-filters" role="group">
+            <button type="button" class="is-active" data-hist-filtro="">{{ _('Todos') }}</button>
+            <button type="button" data-hist-filtro="error">{{ _('Errores') }}</button>
+            <button type="button" data-hist-filtro="parcial">{{ _('Parciales') }}</button>
+            <button type="button" data-hist-filtro="ok">{{ _('Correctas') }}</button>
+          </div>
+        </div>
         <p class="small text-muted mb-2">{{ _('Pulsa una fila para ver el resumen de lo importado, quién la lanzó y las fechas de Odoo.') }}</p>
         <div class="sync-log-table-wrap">
           <table class="sync-log-table">
@@ -637,7 +717,7 @@ Content-Type: application/json
             </thead>
             <tbody>
               {% for log in logs %}
-              <tr data-sync-log-id="{{ log.id }}"
+              <tr data-sync-log-id="{{ log.id }}" data-estado="{{ log.estado or 'ok' }}"
                   class="sync-log-row--clickable {% if log.estado == 'error' or (log.errores or 0) > 0 %}sync-log-row--alert{% endif %}"
                   data-href="{{ url_for('sync.sync_log_detail', log_id=log.id) }}"
                   tabindex="0"
@@ -682,8 +762,52 @@ Content-Type: application/json
             </tbody>
           </table>
         </div>
+        <div class="sync-hist-more" hidden>
+          <button type="button" class="btn-admin btn-admin-ghost btn-sm" id="syncHistMas"></button>
+        </div>
       </section>
     </div>
+    <script>
+    /* v2.0 — Historial: filtros por estado y 15 filas cada vez (antes cientos seguidas). */
+    (function () {
+      var PASO = 15, visibles = PASO, filtro = '';
+      var filas = Array.prototype.slice.call(document.querySelectorAll('.sync-log-table tbody tr[data-estado]'));
+      var mas = document.getElementById('syncHistMas');
+      var caja = mas && mas.parentElement;
+      function pintar() {
+        var coinciden = filas.filter(function (tr) { return !filtro || tr.getAttribute('data-estado') === filtro; });
+        filas.forEach(function (tr) { tr.hidden = true; });
+        coinciden.slice(0, visibles).forEach(function (tr) { tr.hidden = false; });
+        var vacio = document.getElementById('syncHistVacio');
+        if (!vacio && filas.length) {
+          vacio = document.createElement('tr'); vacio.id = 'syncHistVacio';
+          vacio.innerHTML = '<td colspan="11" class="text-center text-muted py-4"></td>';
+          vacio.firstChild.textContent = {{ _('No hay ejecuciones con este estado entre las últimas.')|tojson }};
+          filas[0].parentNode.appendChild(vacio);
+        }
+        if (vacio) vacio.hidden = coinciden.length > 0;
+        var quedan = coinciden.length - visibles;
+        if (caja) {
+          caja.hidden = quedan <= 0;
+          mas.textContent = {{ _('Mostrar más')|tojson }} + ' (' + quedan + ')';
+        }
+      }
+      document.querySelectorAll('[data-hist-filtro]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          document.querySelectorAll('[data-hist-filtro]').forEach(function (x) { x.classList.remove('is-active'); });
+          b.classList.add('is-active');
+          filtro = b.getAttribute('data-hist-filtro'); visibles = PASO; pintar();
+        });
+      });
+      if (mas) mas.addEventListener('click', function () { visibles += PASO * 2; pintar(); });
+      pintar();
+    })();
+    </script>
+
+    {% if connection.connected %}
+    <h2 class="sync-section-title mt-4" id="syncCredenciales">{{ _('Conexión y avisos de Odoo') }}</h2>
+    {{ _bloque_conexion }}
+    {% endif %}
 
   </main>
 </div>

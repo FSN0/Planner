@@ -570,3 +570,39 @@ class TestMisHoras:
 
 def respuesta_contiene_fecha_de_hoy(html):
     return date.today().strftime('%d/%m/%Y') in html
+
+
+# ---------------------------------------------------------------------------
+# v2.0 — Turno de noche: la salida tras medianoche cierra la jornada de ayer
+# ---------------------------------------------------------------------------
+
+def test_turno_de_noche_salida_tras_medianoche_cierra_ayer(
+    operario_conectado, session, tenant_soltec, user_operario, obra_activa
+):
+    from app.services.fichaje_ledger_service import registrar_evento
+    from app.utils.timezone_utils import today_local, utc_now
+    from datetime import timedelta as _td
+
+    session.execute(text(f"SET search_path TO {tenant_soltec.schema_name}"))
+    ayer = today_local() - _td(days=1)
+    # Entró «ayer» hace 3 horas (p. ej. 22:00) y no ha salido.
+    registrar_evento(
+        user_id=user_operario.id, tipo=EVENTO_ENTRADA, origen=ORIGEN_PWA,
+        ocurrido_en=utc_now() - _td(hours=3), fecha_laboral=ayer,
+        obra_id=obra_activa.id,
+    )
+    session.commit()
+
+    r = _fichar(operario_conectado, EVENTO_SALIDA)
+    assert r.status_code == 200, r.get_data(as_text=True)
+
+    session.expire_all()
+    session.execute(text(f"SET search_path TO {tenant_soltec.schema_name}"))
+    salida = (
+        session.query(FichajeEvento)
+        .filter_by(user_id=user_operario.id, tipo=EVENTO_SALIDA)
+        .order_by(FichajeEvento.id.desc())
+        .first()
+    )
+    assert salida is not None
+    assert salida.fecha_laboral == ayer

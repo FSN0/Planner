@@ -73,7 +73,7 @@ def run_auto_sync_obras(modo='Automático'):
             db.session.add(Obra(
                 external_ids={'odoo': str(obj['odoo_id'])},
                 codigo=obj['codigo'], nombre=obj['nombre'],
-                descripcion=obj.get('cliente', ''), fecha_inicio=f_inicio, estado=estado,
+                descripcion=obj.get('cliente', ''), cliente=((obj.get('cliente') or '').strip()[:100] or None), fecha_inicio=f_inicio, estado=estado,
                 jefe_obra_id=obj.get('jefe_obra_id'), encargado_id=obj.get('encargado_id'),
                 fecha_importacion=ahora,
             ))
@@ -85,6 +85,7 @@ def run_auto_sync_obras(modo='Automático'):
                 obra.codigo = obj['codigo']
                 obra.nombre = obj['nombre']
                 obra.descripcion = obj.get('cliente', '')
+                obra.cliente = (obj.get('cliente') or '').strip()[:100] or None
                 obra.fecha_importacion = ahora
                 if obj.get('fecha_inicio'):
                     obra.fecha_inicio = datetime.strptime(obj['fecha_inicio'], "%Y-%m-%d").date()

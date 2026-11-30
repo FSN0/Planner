@@ -488,3 +488,37 @@ body.aud-hoy-drawer-resizing * { cursor: ns-resize !important; }
   .aud-hoy-drawer-timeline { max-height: 45%; }
   .aud-hoy-drawer-right { border-left: 0; border-top: 1px solid var(--aud-line); }
 }
+
+/* v2.0: cabecera que deja claro que UD/HH/MOD/MOE vienen de Odoo */
+.aud-th-group th { padding-bottom: 0 !important; border-bottom: 0 !important; text-align: center;
+  font-size: .65rem; letter-spacing: .04em; text-transform: uppercase; color: #64748b; }
+.aud-th-group th[colspan="4"] { border-bottom: 2px solid #e2e8f0 !important; cursor: help; }
+
+/* v2.0 — Cola «Por resolver» en móvil: cada caso como tarjeta legible */
+@media (max-width: 640px) {
+  #audCases thead { display: none; }
+  #audCases, #audCases tbody { display: block; width: 100%; }
+  #audCases tr.aud-case {
+    display: grid; grid-template-columns: auto 1fr auto; grid-template-areas:
+      "dia persona persona" "caso caso accion" "plan plan plan";
+    gap: .2rem .5rem; padding: .55rem .6rem; border-bottom: 1px solid #eef2f7;
+  }
+  #audCases tr.aud-case > td { display: block; padding: 0 !important; border: 0 !important; max-width: none !important; background: transparent !important; }
+  #audCases tr.aud-case.is-selected { background: var(--aud-sel); }
+  #audCases tr.aud-case > td:nth-child(1) { grid-area: dia; }
+  #audCases tr.aud-case > td:nth-child(2) { grid-area: persona; white-space: normal; overflow: visible; }
+  #audCases tr.aud-case > td:nth-child(3) { grid-area: caso; }
+  #audCases tr.aud-case > td:nth-child(4) { grid-area: plan; font-size: .75rem; color: #64748b; }
+  #audCases tr.aud-case > td:nth-child(4)::before { content: "→ "; }
+  #audCases tr.aud-case > td:nth-child(5),
+  #audCases tr.aud-case > td:nth-child(6) { display: none; }
+  #audCases tr.aud-case > td:nth-child(7) { grid-area: accion; text-align: right; }
+}
+
+/* v2.0 — En portátiles la cola recortaba «Planificado» y «Fichó» a 3 letras.
+   El responsable ya aparece en el panel de detalle: su columna cede el sitio. */
+@media (min-width: 769px) and (max-width: 1600px) {
+  .aud-grid th:nth-child(6), .aud-grid td:nth-child(6) { display: none; }
+  .aud-grid th:nth-child(2) { width: 24%; }
+  .aud-grid th:nth-child(7) { width: 138px; }
+}

@@ -3,7 +3,7 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261005etq">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
 {% if puede_ver_estado_fichaje %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/person_day_timeline.css') }}">
 {% endif %}
@@ -160,7 +160,7 @@
           </a>
           {% endif %}
           {% if puede_impersonar %}
-          <form action="{{ url_for('admin.impersonate_user', user_id=worker.id) }}" method="post" class="d-inline mb-0" onsubmit="return confirm({{ _('¿Entrar en la aplicación como este usuario?')|tojson }});">
+          <form action="{{ url_for('admin.impersonate_user', user_id=worker.id) }}" method="post" class="d-inline mb-0" onsubmit="return spConfirm(this, {{ _('¿Entrar en la aplicación como este usuario?')|tojson|forceescape }});">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn-admin btn-admin-ghost">
               <i class="fas fa-user-secret"></i> {{ _('Entrar como') }}
@@ -268,7 +268,7 @@
             {% if tenant_has_valoraciones and worker.role != 'jefe_obra' and can_read_valoraciones|default(false) %}
             <div class="entity-meta-item">
               <span class="entity-meta-item-label">{{ _('Reputación') }}</span>
-              <span class="entity-meta-item-value">{% if score > 0 %}+{% endif %}{{ score }}</span>
+              <span class="entity-meta-item-value">{% if rcount > 0 %}<i class="fas fa-star text-warning" style="font-size:.7rem;"></i> {{ score }} <span class="text-muted">({{ rcount }})</span>{% else %}<span class="text-muted">{{ _('Sin valoraciones') }}</span>{% endif %}</span>
             </div>
             {% endif %}
           </div>
@@ -291,7 +291,7 @@
             {% endif %}
             {% if tenant_has_valoraciones and worker.role != 'jefe_obra' and can_reset_valoraciones|default(false) and rcount > 0 %}
             <form action="{{ url_for('admin.reset_worker_ratings', user_id=worker.id) }}" method="POST" class="d-inline"
-                  onsubmit="return confirm({{ _('¿Resetear contador a 0? Las valoraciones antiguas se guardarán en el historial.')|tojson }});">
+                  onsubmit="return spConfirm(this, {{ _('¿Resetear contador a 0? Las valoraciones antiguas se guardarán en el historial.')|tojson|forceescape }});">
               <button type="submit" class="btn-admin btn-admin-ghost"
                       title="{{ _('Pone la reputación a 0; las notas antiguas siguen en el historial') }}">
                 <i class="fas fa-undo-alt"></i> {{ _('Resetear puntuación') }}
@@ -311,7 +311,7 @@
             {% endif %}
             {% if puede_admin_subcontrata|default(false) %}
             <form action="{{ url_for('admin.admin_subcontrata_rol', user_id=worker.id) }}" method="post" class="d-inline mb-0"
-                  onsubmit="return confirm({% if worker.role == 'admin_subcontrata' %}{{ _('¿Quitar el rol de admin de la subcontrata? También se quitará la etiqueta en Odoo.')|tojson }}{% else %}{{ _('¿Hacer admin de esta subcontrata? Se escribirá la etiqueta en Odoo para que pueda entrar al portal.')|tojson }}{% endif %});">
+                  onsubmit="return spConfirm(this, {% if worker.role == 'admin_subcontrata' %}{{ _('¿Quitar el rol de admin de la subcontrata? También se quitará la etiqueta en Odoo.')|tojson|forceescape }}{% else %}{{ _('¿Hacer admin de esta subcontrata? Se escribirá la etiqueta en Odoo para que pueda entrar al portal.')|tojson|forceescape }}{% endif %});">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="make_admin" value="{{ '0' if worker.role == 'admin_subcontrata' else '1' }}">
               <button type="submit" class="btn-admin {% if worker.role == 'admin_subcontrata' %}btn-admin-ghost{% endif %}"
@@ -336,14 +336,17 @@
         {% if vehicle_today %}
           <div class="vehicle-today-value">
             {% if vehicle_today.vehiculo_id %}
-            <a href="{{ url_for('admin.vehicle_panel', vehiculo_id=vehicle_today.vehiculo_id) }}" class="table-link-primary">{{ vehicle_today.vehiculo_label }}</a>
+            <a href="{{ url_for('admin.vehicle_panel', vehiculo_id=vehicle_today.vehiculo_id) }}" class="table-link-primary">{% if vehicle_today.matricula %}{{ vehicle_today.matricula }}{% if vehicle_today.modelo %} <span style="font-weight:500;color:#64748b;">· {{ vehicle_today.modelo }}</span>{% endif %}{% else %}{{ vehicle_today.vehiculo_label }}{% endif %}</a>
             {% else %}
               {{ vehicle_today.vehiculo_label }}
             {% endif %}
           </div>
           <div class="vehicle-today-meta">
-            {% if vehicle_today.km is not none %}{{ _('Km Odoo') }}: {{ '%.0f'|format(vehicle_today.km) }}{% endif %}
-            {% if vehicle_today.conductor %} · {{ _('Conductor') }}: {{ vehicle_today.conductor }}{% endif %}
+            {% if vehicle_today.km is not none %}{{ '{:,.0f}'.format(vehicle_today.km).replace(',', '.') }} km{% endif %}
+            {% if vehicle_today.conductor %} · {{ _('Conductor en Odoo') }}: {{ vehicle_today.conductor }}{% endif %}
+            {% for et, fe, niv in vehicle_today.avisos or [] %}
+              · <span style="color:{{ '#b91c1c' if niv == 'vencido' else '#b45309' }};font-weight:600;"><i class="fas fa-exclamation-circle"></i> {{ _(et) }} {{ fe.strftime('%d/%m/%Y') }}</span>
+            {% endfor %}
           </div>
         {% else %}
           <div class="vehicle-today-value text-muted" style="font-weight:500;">{{ _('Sin vehículo asignado hoy') }}</div>
@@ -448,10 +451,8 @@
 <script src="{{ url_for('static', filename='js/person_day_timeline.js') }}"></script>
 {% endif %}
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script src="https://unpkg.com/@popperjs/core@2"></script>
-<script src="https://unpkg.com/tippy.js@6"></script>
 <script src="{{ url_for('static', filename='js/select2_fixed_dropdown.js') }}"></script>
-<script src="{{ url_for('static', filename='js/universal_calendar.js') }}?v=20261002vehUnassign"></script>
+<script src="{{ url_for('static', filename='js/universal_calendar.js') }}?v=20261130b"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     var workerId = {{ worker.id }};

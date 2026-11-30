@@ -238,6 +238,40 @@ def obras_seleccionables(user_id, fecha=None):
     return planificadas, otras
 
 
+# Un turno que cruza la medianoche sigue siendo del día en que se entró, siempre
+# que la entrada no sea demasiado antigua (si no, es un olvido de salida).
+MAX_HORAS_TURNO_ABIERTO = 16
+
+
+def fecha_laboral_en_curso(user_id):
+    """
+    Día laboral al que pertenece «ahora» el trabajador.
+
+    Normalmente hoy. Pero si ayer entró y sigue dentro (turno de noche: entra a
+    las 22:00 y sale a la 01:00) y hoy aún no ha fichado nada, la jornada en
+    curso es la de ayer: así puede fichar la salida y las horas cuentan.
+    """
+    hoy = today_local()
+    if eventos_del_dia(user_id, hoy):
+        return hoy
+    ayer = hoy - timedelta(days=1)
+    estado = jornada_abierta(user_id, ayer)
+    if estado['estado'] in ('dentro', 'pausa') and estado.get('desde'):
+        if utc_now() - estado['desde'] <= timedelta(hours=MAX_HORAS_TURNO_ABIERTO):
+            return ayer
+    return hoy
+
+
+def jornadas_sin_cerrar(user_id, fecha_actual, dias=7):
+    """Días recientes (antes de `fecha_actual`) con entrada pero sin salida."""
+    out = []
+    for i in range(1, dias + 1):
+        d = fecha_actual - timedelta(days=i)
+        if jornada_abierta(user_id, d)['estado'] in ('dentro', 'pausa'):
+            out.append(d)
+    return out
+
+
 def estado_para_pantalla(user, fecha=None):
     """Todo lo que necesita la pantalla de fichaje en una sola llamada."""
     import json
@@ -249,7 +283,7 @@ def estado_para_pantalla(user, fecha=None):
         ultima_obra_entrada_id,
     )
 
-    fecha = fecha or today_local()
+    fecha = fecha or fecha_laboral_en_curso(user.id)
     estado = jornada_abierta(user.id, fecha)
     planificadas, otras = obras_seleccionables(user.id, fecha)
 
@@ -280,6 +314,8 @@ def estado_para_pantalla(user, fecha=None):
         'eventos': eventos_del_dia(user.id, fecha),
         'conforme': dia_tiene_conforme(user.id, fecha),
         'puede_conformar': puede_conformar_jornada(user.id, fecha),
+        # Aviso al trabajador: salidas olvidadas (antes no se enteraba nadie).
+        'jornadas_sin_cerrar': jornadas_sin_cerrar(user.id, fecha),
     }
 
 
@@ -354,7 +390,8 @@ def fichar(user, tipo, obra_id=None, latitud=None, longitud=None,
     if tipo not in _TRANSICIONES:
         raise FichajeLedgerError('Acción de fichaje no reconocida.')
 
-    fecha = today_local()
+    # Salidas/pausas de un turno de noche se imputan al día en que se entró.
+    fecha = fecha_laboral_en_curso(user.id) if tipo != EVENTO_ENTRADA else today_local()
     _validar_transicion(user.id, tipo, fecha)
 
     latitud, longitud, guardar_geo = _validar_geo(latitud, longitud)

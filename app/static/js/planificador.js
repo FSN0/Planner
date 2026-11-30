@@ -1944,6 +1944,8 @@ document.addEventListener('DOMContentLoaded', function() {
             titleEl.href = '/admin/obra_panel/' + group.id; 
             titleEl.target = '_blank'; 
             titleEl.textContent = group.title || '';
+            // Nombre completo al pasar el ratón (en la columna se corta).
+            titleEl.title = (group.title || '') + (group.codigo ? ' · ' + group.codigo : '');
             titleEl.style.display = 'block';
             titleEl.style.fontSize = '12px'; 
             titleEl.style.fontWeight = 'bold';
@@ -1966,7 +1968,7 @@ document.addEventListener('DOMContentLoaded', function() {
             let htmlStr = group.codigo || '';
             if (group.fecha_fin) {
                 if (htmlStr) htmlStr += ' | ';
-                htmlStr += '<span style="color:#64748b; font-weight:bold;"><i class="fas fa-flag-checkered mr-1"></i> Fin: ' + group.fecha_fin + '</span>';
+                htmlStr += '<span style="color:#64748b; font-weight:bold;"><i class="fas fa-flag-checkered mr-1"></i> ' + t('Fin') + ': ' + group.fecha_fin + '</span>';
             }
             codeEl.innerHTML = htmlStr;
 
@@ -2016,7 +2018,31 @@ document.addEventListener('DOMContentLoaded', function() {
             // Estilo para Operarios normales (tooltip vía itemover)
             const emp = formatEmpresaLabel(item.empresa_nombre);
             const icon = item.inercia ? 'fa-ghost' : (item.es_falta ? 'fa-user-slash' : 'fa-user');
-            return `<div class="operario-micro" data-empresa="${emp.replace(/"/g, '&quot;')}"><i class="fas ${icon}"></i>${item.title}</div>`;
+            const vehs = item.vehiculos || [];
+            // Elemento DOM (no string): el filtro XSS de vis-timeline quitaba los
+            // atributos class del HTML y los iconos/etiquetas no se veían.
+            const root = document.createElement('div');
+            root.className = 'operario-micro';
+            if (planifEsClaro(item.color)) root.classList.add('operario-micro--dark');
+            root.setAttribute('data-empresa', emp);
+            const ic = document.createElement('i');
+            ic.className = 'fas ' + icon;
+            root.appendChild(ic);
+            const nm = document.createElement('span');
+            nm.className = 'operario-name';
+            nm.textContent = item.title || '';
+            root.appendChild(nm);
+            if (vehs.length) {
+                const car = document.createElement('span');
+                car.className = 'operario-car';
+                car.title = vehs.join(', ');
+                const ci = document.createElement('i');
+                ci.className = 'fas fa-car';
+                car.appendChild(ci);
+                car.appendChild(document.createTextNode(vehs[0] + (vehs.length > 1 ? ' +' + (vehs.length - 1) : '')));
+                root.appendChild(car);
+            }
+            return root;
         },
         onUpdate: function (item, callback) {
             if (isPlanificadorGhost(item)) {
@@ -2190,9 +2216,12 @@ document.addEventListener('DOMContentLoaded', function() {
             } else if (item.inercia) {
                 extra = '<span class="planificador-tt-empresa"><i class="fas fa-ghost"></i> ' + t('Inercia') + '</span>';
             }
+            if (item.vehiculos && item.vehiculos.length) {
+                extra += '<span class="planificador-tt-empresa"><i class="fas fa-car"></i> ' + planifEsc(item.vehiculos.join(', ')) + '</span>';
+            }
             tooltipEl.innerHTML =
-                '<strong>' + item.title + '</strong>' +
-                '<span class="planificador-tt-empresa"><i class="fas fa-building"></i> ' + emp + '</span>' +
+                '<strong>' + planifEsc(item.title) + '</strong>' +
+                '<span class="planificador-tt-empresa"><i class="fas fa-building"></i> ' + planifEsc(emp) + '</span>' +
                 extra;
             tooltipEl.classList.remove('d-none');
             tooltipEl.setAttribute('aria-hidden', 'false');
@@ -2499,6 +2528,7 @@ document.addEventListener('DOMContentLoaded', function() {
             base.categoria = e.categoria;
             base.especialidad = e.especialidad;
             base.nota = e.nota;
+            base.vehiculos = e.vehiculos || [];
             if (e.inercia) {
                 base.inercia = true;
                 base.editable = false;
@@ -2665,11 +2695,38 @@ document.addEventListener('DOMContentLoaded', function() {
     window._planifReloadQueued = false;
     window._planifExtending = false;
 
+    function planifEsc(v) {
+        return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+    window.planifEsc = planifEsc;
+
+    // ¿Color de fondo claro? → texto oscuro (contraste legible con cualquier color de empresa).
+    function planifEsClaro(color) {
+        var m = /^#?([0-9a-f]{6})$/i.exec(String(color || '').trim());
+        if (!m) return false;
+        var n = parseInt(m[1], 16);
+        var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+        return (0.299 * r + 0.587 * g + 0.114 * b) > 165;
+    }
+
     function planifInitialRange() {
-        return {
-            start: moment().subtract(12, 'months').startOf('day'),
-            end: moment().add(6, 'months').endOf('day'),
-        };
+        // Antes: siempre 12 meses atrás + 6 adelante (~3 MB tras CADA acción).
+        // Ahora: lo que se ve ±2 meses; al desplazarse se carga el resto
+        // (planifExtendIfNeeded), igual que antes.
+        var start = moment().subtract(2, 'months').startOf('day');
+        var end = moment().add(4, 'months').endOf('day');
+        try {
+            if (window.AppTimeline) {
+                var w = window.AppTimeline.getWindow();
+                var ws = moment(w.start).subtract(2, 'months').startOf('day');
+                var we = moment(w.end).add(2, 'months').endOf('day');
+                if (ws.isBefore(start)) start = ws;
+                if (we.isAfter(end)) end = we;
+            }
+        } catch (e) { /* timeline aún no creado */ }
+        return { start: start, end: end };
     }
 
     function planifFetchSlice(start, end, withInercia) {
@@ -2734,10 +2791,26 @@ document.addEventListener('DOMContentLoaded', function() {
         }).catch(function () {
             if (goingPast) loaded.start = start.clone();
             else loaded.end = end.clone();
+            planifAvisoErrorCarga();
         }).finally(function () {
             window._planifExtending = false;
             planifExtendIfNeeded();
         });
+    }
+
+    function planifAvisoErrorCarga() {
+        var tt = window.SP_T || function (k) { return k; };
+        if (typeof Swal === 'undefined') {
+            alert(tt('No se pudo cargar el planificador. Revisa la conexión y recarga la página.'));
+            return;
+        }
+        Swal.fire({
+            toast: true, position: 'top-end', icon: 'error',
+            title: tt('No se pudo cargar el planificador'),
+            text: tt('Puede ser la conexión. Los datos en pantalla pueden no estar al día.'),
+            showConfirmButton: true, confirmButtonText: tt('Reintentar'),
+            showCloseButton: true, timer: 15000,
+        }).then(function (r) { if (r.isConfirmed) window.loadTimelineData(); });
     }
 
     window.loadTimelineData = function() {
@@ -2757,10 +2830,16 @@ document.addEventListener('DOMContentLoaded', function() {
             };
             applyPlanificadorPayload(results[0], results[1]);
         }).catch(function () {
-            window.allGroupsMaster = [];
-            window.AppGroups.clear();
-            window.allEventsMaster = [];
-            window.renderItems();
+            // Antes se vaciaba el planificador sin decir nada. Ahora: si ya había
+            // datos, se mantienen; y siempre se avisa con opción de reintentar.
+            var habiaDatos = window.allGroupsMaster && window.allGroupsMaster.length;
+            if (!habiaDatos) {
+                window.allGroupsMaster = [];
+                window.AppGroups.clear();
+                window.allEventsMaster = [];
+                window.renderItems();
+            }
+            planifAvisoErrorCarga();
         }).finally(function () {
             window.planificadorLoading = false;
             if (window._planifReloadQueued) {

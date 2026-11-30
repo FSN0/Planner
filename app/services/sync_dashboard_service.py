@@ -52,10 +52,18 @@ def test_odoo_connection():
             'message': 'Conexión XML-RPC establecida correctamente.',
         }
     except Exception as e:
+        # Mostrar la URL/BD configuradas en la empresa (antes las de entorno, y salía
+        # «ODOO_URL no configurada» aunque estuviese puesta más abajo).
+        try:
+            from app.services.config_service import get_tenant_config
+            url = get_tenant_config('odoo_url') or os.environ.get('ODOO_URL', '')
+            db_name = get_tenant_config('odoo_db') or os.environ.get('ODOO_DB', '')
+        except Exception:
+            url, db_name = os.environ.get('ODOO_URL', ''), os.environ.get('ODOO_DB', '')
         return {
             'connected': False,
-            'url': os.environ.get('ODOO_URL', ''),
-            'db': os.environ.get('ODOO_DB', ''),
+            'url': url,
+            'db': db_name,
             'uid': None,
             'message': str(e),
         }

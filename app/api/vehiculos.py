@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta
 
 from flask import Blueprint, request, jsonify
+from app.utils.errores import mensaje_error_usuario
 from flask_login import login_required, current_user
 
 from app import db
@@ -178,7 +179,7 @@ def api_planificador_vehicle_action():
         )
     except Exception as e:
         db.session.rollback()
-        return jsonify({'success': False, 'error': str(e)}), 500
+        return jsonify({'success': False, 'error': mensaje_error_usuario(e, request.path)}), 500
 
     status = 200 if result.get('success') or result.get('conflict') else 400
     return jsonify(result), status

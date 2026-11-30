@@ -50,6 +50,8 @@ _RESERVED_KEYS = frozenset(ROLES_BUILTIN) | frozenset({
 def _clear_cache():
     if has_request_context() and hasattr(g, _CACHE_ATTR):
         delattr(g, _CACHE_ATTR)
+    if has_request_context() and hasattr(g, '_sp_tenant_roles_by_key'):
+        delattr(g, '_sp_tenant_roles_by_key')
 
 
 def _clear_inspector_cache():
@@ -132,8 +134,15 @@ def _ensure_table() -> bool:
         return False
 
 
+_ROLES_SEEDED_ATTR = '_sp_tenant_roles_seeded'
+_ROLES_BY_KEY_ATTR = '_sp_tenant_roles_by_key'
+
+
 def ensure_tenant_roles() -> int:
     """Siembra roles de fábrica si faltan. Devuelve filas creadas."""
+    # Una vez por petición basta (antes: una comprobación por cada fila pintada).
+    if has_request_context() and getattr(g, _ROLES_SEEDED_ATTR, False):
+        return 0
     if not _ensure_table():
         return 0
     created = 0
@@ -153,6 +162,8 @@ def ensure_tenant_roles() -> int:
     if created:
         db.session.commit()
         _clear_cache()
+    if has_request_context():
+        setattr(g, _ROLES_SEEDED_ATTR, True)
     return created
 
 
@@ -184,6 +195,12 @@ def get_role(key: str) -> TenantRole | None:
     if not key or not _ensure_table():
         return None
     ensure_tenant_roles()
+    if has_request_context():
+        cache = getattr(g, _ROLES_BY_KEY_ATTR, None)
+        if cache is None:
+            cache = {r.key: r for r in TenantRole.query.all()}
+            setattr(g, _ROLES_BY_KEY_ATTR, cache)
+        return cache.get(key)
     return TenantRole.query.filter_by(key=key).first()
 
 

@@ -3,7 +3,7 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261005pick">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
 <style>
   .user-form-advanced {
     margin-top: 1rem;
@@ -341,7 +341,7 @@
                         onclick="this.form.nuevo_pin.required=false;">{{ _('Generar aleatorio') }}</button>
                 <button type="submit" name="accion" value="quitar" class="btn-admin btn-admin-ghost"
                         formnovalidate style="color:#b91c1c;"
-                        onclick="this.form.nuevo_pin.required=false;return confirm({{ _('¿Quitar el PIN?')|tojson }});">{{ _('Quitar') }}</button>
+                        onclick="this.form.nuevo_pin.required=false;return confirm({{ _('¿Quitar el PIN?')|tojson|forceescape }});">{{ _('Quitar') }}</button>
               </div>
             </form>
           </div>

@@ -1,8 +1,9 @@
 # app/admin/routes.py
 from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, current_app, g, session
+from app.utils.errores import mensaje_error_usuario
 from app.services.i18n_service import translate
 from flask_login import login_required, current_user
-from sqlalchemy import or_, and_, func
+from sqlalchemy import or_, and_, func, distinct
 from app.models import (
     User,
     Obra,
@@ -27,6 +28,7 @@ from app.services.solicitud_service import (
     update_solicitudes_for_assignment,
     get_solicitud_notas,
     get_solicitud_auto_cierre_texto,
+    get_solicitud_resolucion_info,
     solicitud_cerrada_desde_solicitud,
     compute_generica_coverage,
     get_solicitud_valid_dates,
@@ -59,6 +61,7 @@ from app.services.entity_panel_service import (
     get_worker_vehicle_rows,
     get_worker_vehicle_today,
     get_obra_vehicle_rows,
+    agrupar_tramos_vehiculo,
     get_vehicle_panel_stats,
     get_vehicle_history_rows,
 )
@@ -691,14 +694,18 @@ def solicitudes_list():
     elif seccion == 'personal' and not can_personal and can_flota:
         seccion = 'vehiculos'
 
-    estado = request.args.get('estado', 'todas')
+    # Por defecto el buzón muestra lo que hay que atender (igual que el badge del menú).
+    estado = request.args.get('estado', 'abiertas')
     tipo = request.args.get('tipo', 'todas')
     obra_id = request.args.get('obra_id')
     date_filter_str = request.args.get('date_filter')
     estados_posibles = [
-        'todas', 'PENDIENTE', 'EN_PROCESO', 'CUMPLIDA', 'CERRADA_PARCIAL',
+        'abiertas', 'todas', 'PENDIENTE', 'EN_PROCESO', 'CUMPLIDA', 'CERRADA_PARCIAL',
         'DENEGADA', 'CANCELADA',
     ]
+    if estado not in estados_posibles:
+        estado = 'abiertas'
+    _ABIERTAS = ('PENDIENTE', 'EN_PROCESO')
     tipos_posibles = ['todas', 'generica', 'concreta']
     target_date = parse_date(date_filter_str) if date_filter_str else None
     obra_seleccionada = Obra.query.get(int(obra_id)) if obra_id and obra_id.isdigit() else None
@@ -711,7 +718,9 @@ def solicitudes_list():
         if user_panel_mode(current_user, PANEL_SOLICITUDES) != 'office':
             v_query = v_query.filter(SolicitudVehiculo.requested_by_id == current_user.id)
 
-        if estado != 'todas':
+        if estado == 'abiertas':
+            v_query = v_query.filter(SolicitudVehiculo.estado.in_(_ABIERTAS))
+        elif estado != 'todas':
             v_query = v_query.filter(SolicitudVehiculo.estado == estado)
 
         if target_date:
@@ -757,7 +766,24 @@ def solicitudes_list():
             query = query.filter(Solicitud.obra_id == int(obra_id))
         except ValueError: pass
 
-    if estado != 'todas':
+    # v2.0: resumen por estado (mismo alcance que el listado, sin el filtro de estado).
+    resumen_estados = {}
+    try:
+        from app.utils.timezone_utils import today_local as _hoy
+        desde_30 = _hoy() - timedelta(days=30)
+        for est, n_ in (
+            query.with_entities(Solicitud.estado, func.count(Solicitud.id))
+            .filter(or_(Solicitud.estado.in_(_ABIERTAS), Solicitud.created_at >= desde_30))
+            .group_by(Solicitud.estado).all()
+        ):
+            resumen_estados[est] = n_
+    except Exception:
+        current_app.logger.exception('Solicitudes: no se pudo calcular el resumen')
+        db.session.rollback()
+
+    if estado == 'abiertas':
+        query = query.filter(Solicitud.estado.in_(_ABIERTAS))
+    elif estado != 'todas':
         # 🛠️ CORRECCIÓN: Forzar que el filtro se aplique a Solicitud, no a Obra
         query = query.filter(Solicitud.estado == estado)
 
@@ -821,6 +847,7 @@ def solicitudes_list():
     return render_template(
         'admin_solicitudes_list.html',
         seccion=seccion,
+        resumen_estados=resumen_estados,
         solicitudes=solicitudes,
         solicitudes_vehiculo=[],
         stats=stats, 
@@ -856,13 +883,20 @@ def solicitud_vehiculo_detail(solicitud_id):
     fecha_fin = solicitud.fecha_fin
     cal_initial_date = fecha_inicio or fecha_fin or date.today()
 
+    from app.services.vehicle_solicitud_service import VehicleSolicitudService
+    abierta = solicitud.estado in ('PENDIENTE', 'EN_PROCESO')
+    # Días que de verdad se asignarán al aprobar (laborables, sin festivos ni pasado).
+    dias_req = VehicleSolicitudService.dias_efectivos(solicitud) if abierta else None
     vehicle_candidates, candidate_states = vehicle_candidate_states(
         fecha_inicio, fecha_fin, empleado_id=solicitud.empleado_id,
+        dias=dias_req or None,
     )
     # Nombres de ocupantes para la tabla
-    ocupante_ids = {
-        st['ocupante_id'] for st in candidate_states.values() if st.get('ocupante_id')
-    }
+    ocupante_ids = set()
+    for st in candidate_states.values():
+        ocupante_ids.update((st.get('ocupante_ids') or {}).keys())
+        if st.get('ocupante_id'):
+            ocupante_ids.add(st['ocupante_id'])
     ocupantes = {}
     if ocupante_ids:
         for u in User.query.filter(User.id.in_(ocupante_ids)).all():
@@ -881,10 +915,29 @@ def solicitud_vehiculo_detail(solicitud_id):
         candidate_states=candidate_states,
         ocupantes=ocupantes,
         total_days_req=(
-            (fecha_fin - fecha_inicio).days + 1
-            if fecha_inicio and fecha_fin else 1
+            len(dias_req) if dias_req else (
+                (fecha_fin - fecha_inicio).days + 1
+                if fecha_inicio and fecha_fin else 1
+            )
         ),
+        dias_laborables_req=dias_req,
     )
+
+
+@admin_bp.route('/solicitudes-vehiculo/<int:solicitud_id>/cancelar', methods=['POST'])
+@login_required
+@permission_required('solicitudes_vehiculos', 'r')
+def cancelar_solicitud_vehiculo(solicitud_id):
+    """El solicitante retira su propia solicitud de vehículo abierta."""
+    from app.services.vehicle_solicitud_service import VehicleSolicitudService
+    solicitud = SolicitudVehiculo.query.get_or_404(solicitud_id)
+    try:
+        flash(translate(VehicleSolicitudService.cancelar_por_autor(solicitud, current_user)), 'success')
+    except ValueError as e:
+        db.session.rollback()
+        flash(translate(str(e)), 'danger')
+        return redirect(url_for('admin.solicitud_vehiculo_detail', solicitud_id=solicitud_id))
+    return redirect(url_for('admin.solicitudes_list', seccion='vehiculos'))
 
 
 @admin_bp.route('/solicitudes-vehiculo/<int:solicitud_id>/resolver', methods=['POST'])
@@ -914,7 +967,7 @@ def resolver_solicitud_vehiculo(solicitud_id):
     return redirect(url_for(
         'admin.solicitudes_list',
         seccion='vehiculos',
-        estado=request.args.get('estado', 'todas'),
+        estado=request.args.get('estado', 'abiertas'),
     ))
 
     
@@ -1007,10 +1060,22 @@ def worker_panel(user_id):
         from app.services.rating_service import obras_participadas_usuario
         obras_valoracion = obras_participadas_usuario(worker.id)
     from app.services.admin_subcontrata_role_service import puede_gestionar_admin_subcontrata
+    # v2.0: agenda de los próximos 14 días (dónde está cada día).
+    _agenda_ctx = {}
+    try:
+        from app.services.mini_agenda_service import agenda_personas, celdas_agenda, dias_cabecera
+        _d = dias_cabecera(n=14)
+        _agenda_ctx = {
+            'agenda_celdas': celdas_agenda(_d, persona=agenda_personas([worker.id], _d).get(worker.id, {})),
+            'agenda_titulo': translate('Próximos 14 días'), 'agenda_modo': 'persona',
+        }
+    except Exception:
+        current_app.logger.exception('Ficha trabajador: agenda')
     return render_template(
         "admin_worker_panel.html",
         worker=worker,
         back_url=back_url,
+        **_agenda_ctx,
         stats=panel_stats["stats"],
         chart_14d=panel_stats["chart_14d"],
         chart_14d_max=panel_stats["chart_14d_max"],
@@ -1213,10 +1278,22 @@ def company_panel(company_id):
 
     from app.utils.nav_back import resolve_back_url
     back_url = resolve_back_url('admin.companies')
+    # v2.0: agenda de los próximos 14 días (personas de la empresa en obra).
+    _agenda_ctx = {}
+    try:
+        from app.services.mini_agenda_service import celdas_agenda, dias_cabecera, ocupacion_empresa
+        _d = dias_cabecera(n=14)
+        _agenda_ctx = {
+            'agenda_celdas': celdas_agenda(_d, conteo=ocupacion_empresa(company.id, _d)),
+            'agenda_titulo': translate('Próximos 14 días'), 'agenda_modo': 'conteo',
+        }
+    except Exception:
+        current_app.logger.exception('Ficha empresa: agenda')
     return render_template(
         "admin_company_panel.html",
         company=company,
         back_url=back_url,
+        **_agenda_ctx,
         stats=panel_stats["stats"],
         chart_14d=panel_stats["chart_14d"],
         chart_14d_max=panel_stats["chart_14d_max"],
@@ -1257,7 +1334,7 @@ def solicitud_detail(solicitud_id):
         ):
             _mark_auto_cumplida(
                 solicitud,
-                resolved_by_id=current_user.id,
+                resolved_by_id=None,  # cierre automático: quien solo abre la ficha no la «resuelve»
                 automatico=True,
             )
         db.session.commit()
@@ -1388,6 +1465,7 @@ def solicitud_detail(solicitud_id):
         solicitud_notas=get_solicitud_notas(solicitud),
         auto_cierre_texto=get_solicitud_auto_cierre_texto(solicitud),
         cierre_desde_solicitud=solicitud_cerrada_desde_solicitud(solicitud),
+        resolucion_info=get_solicitud_resolucion_info(solicitud),
         cobertura_texto=cobertura_texto,
         es_admin=es_admin,
         puede_cancelar=puede_cancelar,
@@ -1433,7 +1511,7 @@ def api_update_obra_staff():
         
     except Exception as e:
         db.session.rollback()
-        return jsonify({"success": False, "error": str(e)}), 500
+        return jsonify({"success": False, "error": mensaje_error_usuario(e, request.path)}), 500
 
 
 
@@ -1469,58 +1547,10 @@ def schedule_status(user_id):
 @login_required
 @roles_required(ROLE_ADMIN)
 def buscar_obras():
-    start_date_str = request.args.get("start_date", "")
-    end_date_str = request.args.get("end_date", "")
-    jefe_id = request.args.get("jefe_id", "")
-    operario_id = request.args.get("operario_id", "")
+    """Búsqueda antigua sin pantalla (su plantilla ya no existe): el listado de
+    Obras tiene buscador y filtros. Se mantiene la URL para no romper enlaces."""
+    return redirect(url_for('admin.obras_list'))
 
-    start_date = parse_date(start_date_str, default=None)
-    end_date = parse_date(end_date_str, default=None)
-    query = Obra.query
-
-    if start_date and end_date:
-        query = query.filter(
-            or_(
-                Obra.fecha_inicio.between(start_date, end_date),
-                Obra.fecha_fin.between(start_date, end_date),
-            )
-        )
-    else:
-        flash(translate("Formato de fechas inválido"), "danger")
-
-    if jefe_id:
-        try:
-            jefe_id_int = int(jefe_id)
-            query = query.filter(Obra.jefe_obra_id == jefe_id_int)
-        except ValueError:
-            pass
-
-    if operario_id:
-        try:
-            operario_id_int = int(operario_id)
-            query = query.join(Asignacion).filter(Asignacion.user_id == operario_id_int).distinct()
-        except ValueError:
-            pass
-
-    obras = query.order_by(Obra.fecha_inicio.desc()).all()
-
-    jefes = User.query.filter(User.role.in_([ROLE_JEFE, ROLE_ADMIN])).all()
-    operarios = User.query.filter_by(role=ROLE_OPERARIO).all()
-
-    return render_template(
-        "admin_busqueda_obras.html",
-        obras=obras,
-        start_date=start_date_str,
-        end_date=end_date_str,
-        jefe_id=jefe_id,
-        operario_id=operario_id,
-        jefes=jefes,
-        operarios=operarios,
-    )
-
-
-# --- AÑADIR EN app/admin/routes.py ---
-# --- EN app/admin/routes.py ---
 @admin_bp.route("/obra_panel/<int:obra_id>", methods=["GET"])
 @login_required
 @roles_required(ROLE_ADMIN, ROLE_JEFE, ROLE_LABORAL)
@@ -1560,10 +1590,22 @@ def obra_panel(obra_id):
     else:
         back_url = resolve_back_url('admin.obras_detailed')
 
+    # v2.0: agenda de los próximos 14 días (personas por día).
+    _agenda_ctx = {}
+    try:
+        from app.services.mini_agenda_service import celdas_agenda, dias_cabecera, ocupacion_obras
+        _d = dias_cabecera(n=14)
+        _agenda_ctx = {
+            'agenda_celdas': celdas_agenda(_d, conteo=ocupacion_obras([obra.id], _d).get(obra.id, {})),
+            'agenda_titulo': translate('Próximos 14 días'), 'agenda_modo': 'conteo',
+        }
+    except Exception:
+        current_app.logger.exception('Ficha obra: agenda')
     return render_template(
         "admin_obra_panel.html",
         obra=obra,
         back_url=back_url,
+        **_agenda_ctx,
         jefes=jefes,
         today=date.today(),
         stats=panel_stats["stats"],
@@ -1572,6 +1614,7 @@ def obra_panel(obra_id):
         operarios_hoy=panel_stats["operarios_hoy"],
         ocupacion_pct=panel_stats["ocupacion_pct"],
         vehicle_rows=get_obra_vehicle_rows(obra),
+        agrupar_tramos_vehiculo=agrupar_tramos_vehiculo,
         can_edit_calendar=can_edit_planning_calendar(current_user),
         can_edit_obra=user_can(current_user, 'directorio', 'w'),
     )
@@ -1586,7 +1629,37 @@ def companies():
     if filter_nombre:
         query = query.filter(Company.nombre.ilike(f"%{filter_nombre}%"))
     companies_list = query.all()
-    return render_template("admin_companies.html", companies=companies_list, filter_nombre=filter_nombre)
+
+    # v2.0: datos de un vistazo por empresa (trabajadores, en obra hoy, documentación).
+    resumen_emp = {}
+    doc_activa = False
+    try:
+        from app.services.panel_service import estado_personal_hoy
+        ocupados = estado_personal_hoy()['ocupados']
+        filas = (
+            db.session.query(User.company_id, User.id)
+            .filter(User.is_deleted.is_(False), User.active.is_(True), User.company_id.isnot(None))
+            .all()
+        )
+        for cid, uid in filas:
+            r = resumen_emp.setdefault(cid, {'trab': 0, 'hoy': 0, 'doc_err': 0, 'doc_aviso': 0})
+            r['trab'] += 1
+            if uid in ocupados:
+                r['hoy'] += 1
+        from app.services.tenant_modules import has_documentacion
+        if has_documentacion() and user_can(current_user, 'documentacion', 'r'):
+            doc_activa = True
+            from app.services.documentacion_service import panel_documentacion_oficina
+            for srow in panel_documentacion_oficina().get('subcontratas', []):
+                r = resumen_emp.setdefault(srow['company'].id, {'trab': 0, 'hoy': 0, 'doc_err': 0, 'doc_aviso': 0})
+                r['doc_err'] = srow['empresa_errores'] + srow['empleados_con_error']
+                r['doc_aviso'] = srow['empresa_avisos'] + srow['empleados_con_aviso']
+    except Exception:
+        current_app.logger.exception('Subcontratas: no se pudo calcular el resumen')
+        db.session.rollback()
+
+    return render_template("admin_companies.html", companies=companies_list, filter_nombre=filter_nombre,
+                           resumen_emp=resumen_emp, doc_activa=doc_activa)
 
 
 @admin_bp.route("/vehiculos", methods=["GET"])
@@ -1603,11 +1676,56 @@ def vehiculos():
         .order_by(Vehiculo.active.desc(), Vehiculo.matricula.asc().nullslast(), Vehiculo.nombre.asc())
         .all()
     )
+    vista = 'parrilla' if request.args.get('vista') == 'parrilla' else 'listado'
+    from app.services.fleet_overview_service import fleet_overview
+    from app.utils.timezone_utils import today_local
+    hoy = today_local()
+    try:
+        desde = datetime.strptime(request.args.get('desde') or '', '%Y-%m-%d').date()
+    except ValueError:
+        desde = hoy
+    dias = 14 if vista == 'parrilla' else 10
+    dias_cab, flota, resumen = fleet_overview(
+        [v for v in vehicles if v.active], desde=desde if vista == 'parrilla' else hoy, dias=dias,
+    )
     return render_template(
         "admin_vehiculos.html",
         vehicles=vehicles,
         show_inactive=show_inactive,
+        vista=vista,
+        dias_cab=dias_cab,
+        flota=flota,
+        resumen=resumen,
+        hoy=hoy,
+        desde=desde,
+        desde_prev=(desde - timedelta(days=7)).isoformat(),
+        desde_next=(desde + timedelta(days=7)).isoformat(),
+        n_inactivos=Vehiculo.query.filter(Vehiculo.active.is_(False)).count(),
     )
+
+
+def _aplicar_ficha_vehiculo(v, form):
+    """Campos ampliados de la ficha (todos opcionales). Solo si vienen en el form."""
+    if form.get('ficha_ampliada') != '1':
+        return
+    def _txt(k, n):
+        val = (form.get(k) or '').strip()
+        return val[:n] if val else None
+    def _fecha(k):
+        val = (form.get(k) or '').strip()
+        try:
+            return datetime.strptime(val, '%Y-%m-%d').date() if val else None
+        except ValueError:
+            return None
+    plazas = (form.get('plazas') or '').strip()
+    v.plazas = int(plazas) if plazas.isdigit() and 0 < int(plazas) < 100 else None
+    v.tipo = _txt('tipo', 40)
+    v.combustible = _txt('combustible', 30)
+    v.itv_hasta = _fecha('itv_hasta')
+    v.seguro_hasta = _fecha('seguro_hasta')
+    v.proxima_revision = _fecha('proxima_revision')
+    v.ubicacion_habitual = _txt('ubicacion_habitual', 120)
+    v.notas = (form.get('notas') or '').strip() or None
 
 
 def _render_vehiculo_form(*, vehiculo=None, form_data=None):
@@ -1662,6 +1780,7 @@ def vehiculos_crear():
         modelo=modelo[:80] if modelo else None,
         active=True,
     )
+    _aplicar_ficha_vehiculo(v, request.form)
     db.session.add(v)
     db.session.commit()
     flash(translate('Vehículo «{label}» dado de alta.', label=v.label()), 'success')
@@ -1678,6 +1797,8 @@ def vehiculos_editar(vehiculo_id):
             "admin_vehiculo_form.html",
             vehiculo=v,
             form_data={},
+            # «Cancelar» volvía a la misma página (no había destino).
+            cancel_url=url_for('admin.vehicle_panel', vehiculo_id=v.id),
         )
 
     nombre = (request.form.get('nombre') or '').strip()
@@ -1693,6 +1814,7 @@ def vehiculos_editar(vehiculo_id):
                 "admin_vehiculo_form.html",
                 vehiculo=v,
                 form_data=request.form,
+                cancel_url=url_for('admin.vehicle_panel', vehiculo_id=v.id),
             )
         return redirect(url_for('admin.vehiculos_editar', vehiculo_id=v.id))
 
@@ -1708,6 +1830,7 @@ def vehiculos_editar(vehiculo_id):
                     "admin_vehiculo_form.html",
                     vehiculo=v,
                     form_data=request.form,
+                    cancel_url=url_for('admin.vehicle_panel', vehiculo_id=v.id),
                 )
             return redirect(url_for('admin.vehiculos_editar', vehiculo_id=v.id))
 
@@ -1715,6 +1838,7 @@ def vehiculos_editar(vehiculo_id):
     v.matricula = matricula[:40] if matricula else None
     v.marca = marca[:80] if marca else None
     v.modelo = modelo[:80] if modelo else None
+    _aplicar_ficha_vehiculo(v, request.form)
     if from_form:
         from app.utils.timezone_utils import utc_now
         want_active = request.form.get('active') in ('1', 'on', 'true', 'yes')
@@ -1790,7 +1914,12 @@ def vehiculos_libres():
 
     today = today_local()
     hasta = horizon_end(today, months)
-    stretches = list_free_vehicle_stretches(fecha_desde=today, fecha_hasta=hasta)
+    # Por defecto solo laborables (sin ruido de fines de semana/festivos); ?todos=1 los incluye.
+    incluir_no_laborables = request.args.get('todos') in ('1', 'true', 'on')
+    stretches = list_free_vehicle_stretches(
+        fecha_desde=today, fecha_hasta=hasta,
+        solo_laborables=not incluir_no_laborables,
+    )
     if motivo_filtro:
         stretches = [s for s in stretches if s['motivo'] == motivo_filtro]
     if q:
@@ -1813,6 +1942,7 @@ def vehiculos_libres():
         fecha_desde=today,
         fecha_hasta=hasta,
         flota_vacia=flota_vacia,
+        incluir_no_laborables=incluir_no_laborables,
     )
 
 
@@ -2078,7 +2208,7 @@ def rate_worker():
         return jsonify({'success': True})
     except Exception as e:
         db.session.rollback()
-        return jsonify({'success': False, 'message': str(e)}), 500
+        return jsonify({'success': False, 'message': mensaje_error_usuario(e, request.path)}), 500
 
 
 def _can_manage_rating(rating):
@@ -2127,7 +2257,7 @@ def update_rating(rating_id):
         return jsonify({'success': True})
     except Exception as e:
         db.session.rollback()
-        return jsonify({'success': False, 'message': str(e)}), 500
+        return jsonify({'success': False, 'message': mensaje_error_usuario(e, request.path)}), 500
 
 
 @admin_bp.route("/api/rating/<int:rating_id>", methods=["DELETE"])
@@ -2156,7 +2286,7 @@ def delete_rating(rating_id):
         return jsonify({'success': True})
     except Exception as e:
         db.session.rollback()
-        return jsonify({'success': False, 'message': str(e)}), 500
+        return jsonify({'success': False, 'message': mensaje_error_usuario(e, request.path)}), 500
 
 @admin_bp.route("/worker/<int:user_id>/reset_ratings", methods=["POST"])
 @login_required
@@ -2249,10 +2379,29 @@ def obras_list():
         User.is_deleted == False
     ).order_by(User.name).all()
 
+    # v2.0: personas asignadas hoy por obra (marca junto al nombre y KPI).
+    from app.utils.timezone_utils import today_local as _hoy
+    personal_hoy = {}
+    ids = [o.id for o in obras]
+    if ids:
+        personal_hoy = dict(
+            db.session.query(Asignacion.obra_id, func.count(distinct(Asignacion.user_id)))
+            .filter(Asignacion.fecha == _hoy(), Asignacion.obra_id.in_(ids))
+            .group_by(Asignacion.obra_id).all()
+        )
+
+    # v2.0: tira «próximos 10 días» (personas por día) como en Flota.
+    from app.services.mini_agenda_service import dias_cabecera, ocupacion_obras
+    dias10 = dias_cabecera(n=10)
+    ocup10 = ocupacion_obras(ids, dias10)
+
     return render_template(
         "admin_obras_list.html",
         obras=obras,
-        jefes=jefes
+        jefes=jefes,
+        personal_hoy=personal_hoy,
+        dias10=dias10,
+        ocup10=ocup10,
     )
 
 # --- NUEVA RUTA API PARA CAMBIO RÁPIDO DE JEFE ---
@@ -2282,7 +2431,7 @@ def api_update_obra_jefe():
         
     except Exception as e:
         db.session.rollback()
-        return jsonify({"success": False, "error": str(e)}), 500
+        return jsonify({"success": False, "error": mensaje_error_usuario(e, request.path)}), 500
 
 
 @admin_bp.route("/api/obra/<int:obra_id>/ubicacion", methods=["POST"])
@@ -2304,10 +2453,10 @@ def api_obra_ubicacion(obra_id):
         })
     except ValueError as e:
         db.session.rollback()
-        return jsonify({"success": False, "error": str(e)}), 400
+        return jsonify({"success": False, "error": mensaje_error_usuario(e, request.path)}), 400
     except Exception as e:
         db.session.rollback()
-        return jsonify({"success": False, "error": str(e)}), 500
+        return jsonify({"success": False, "error": mensaje_error_usuario(e, request.path)}), 500
 
 # Asegúrate de que tienes estos imports al principio del archivo admin/routes.py
 # from sqlalchemy.orm import joinedload
@@ -2399,8 +2548,24 @@ def personal():
     from app.services.plan_service import resumen_cupo
     cupo = resumen_cupo()
 
+    # v2.0: estado de hoy por persona (mismo cálculo que Inicio y Tablero).
+    try:
+        from app.services.panel_service import estado_personal_hoy
+        hoy_sets = estado_personal_hoy()
+    except Exception:
+        current_app.logger.exception('Personal: no se pudo calcular el estado de hoy')
+        hoy_sets = {'ocupados': set(), 'ausentes': set(), 'libres': set(), 'cuadrante': set()}
+
+    # v2.0: tira «próximos 10 días» por persona (en obra / ausente / libre), como en Flota.
+    from app.services.mini_agenda_service import dias_cabecera, agenda_personas
+    dias10 = dias_cabecera(n=10)
+    agenda10 = agenda_personas([u.id for u in internos + operarios_activos + operarios_pendientes], dias10)
+
     return render_template(
         "gestion_personal_unificado.html",
+        hoy_sets=hoy_sets,
+        dias10=dias10,
+        agenda10=agenda10,
         view_mode="admin",
         internos=internos,
         operarios_activos=operarios_activos,
@@ -2620,6 +2785,9 @@ def panel():
     ctx['puede_resolver_auditoria'] = (
         can_resolve_fichajes(current_user) and tenant_muestra_auditoria_fichajes()
     )
+    # Flota hoy (en lugar de un segundo bloque de solicitudes): uso y avisos ITV/seguro.
+    from app.services.fleet_overview_service import flota_hoy_para_panel
+    ctx['flota_hoy'] = flota_hoy_para_panel(current_user)
     return render_template("admin_panel.html", **ctx)
 
 
@@ -3015,6 +3183,14 @@ def create_obra():
             except Exception:
                 fecha_fin = defaults['fecha_fin']
 
+        if fecha_inicio and fecha_fin:
+            try:
+                if parse_date(fecha_fin) < parse_date(fecha_inicio):
+                    flash(translate("La fecha de fin no puede ser anterior a la de inicio."), "danger")
+                    return _render_create(request.form)
+            except Exception:
+                pass
+
         if codigo:
             existe = Obra.query.filter_by(codigo=codigo).first()
             if existe:
@@ -3134,8 +3310,15 @@ def edit_obra(obra_id):
 
         f_inicio = (request.form.get("fecha_inicio") or "").strip()
         f_fin = (request.form.get("fecha_fin") or "").strip()
-        obra.fecha_inicio = parse_date(f_inicio) if f_inicio else None
-        obra.fecha_fin = parse_date(f_fin) if f_fin else None
+        _ini = parse_date(f_inicio) if f_inicio else None
+        _fin = parse_date(f_fin) if f_fin else None
+        if _ini and _fin and _fin < _ini:
+            db.session.rollback()
+            flash(translate("La fecha de fin no puede ser anterior a la de inicio."), "danger")
+            return render_template("edit_obra.html", obra=Obra.query.get(obra.id), jefes=jefes,
+                                   encargados=encargados, form_data=request.form, radio_default=radio_default)
+        obra.fecha_inicio = _ini
+        obra.fecha_fin = _fin
 
         enc_id = (request.form.get("encargado_id") or "").strip()
         obra.encargado_id = int(enc_id) if enc_id else None
@@ -3201,6 +3384,15 @@ def edit_obra(obra_id):
                 detail=f"Ha editado la obra '{obra_nombre}'. Estado actual: {obra.estado}"
             )
             flash(translate("Obra actualizada correctamente"), "success")
+            if obra.fecha_fin:
+                fuera = Asignacion.query.filter(
+                    Asignacion.obra_id == obra.id, Asignacion.fecha > obra.fecha_fin,
+                ).count()
+                if fuera:
+                    flash(translate(
+                        "Ojo: hay {n} asignaciones después de la fecha de fin ({fecha}). Revísalas en el planificador.",
+                        n=fuera, fecha=obra.fecha_fin.strftime('%d/%m/%Y'),
+                    ), "warning")
             from app.utils.nav_back import redirect_back_or
             return redirect_back_or("admin.obra_panel", obra_id=obra.id)
         except Exception as e:
@@ -4374,6 +4566,41 @@ def api_planificador_events():
         end_exclusive=False,
     )
     
+    # Coche de cada trabajador por día (mismo dato que el tablero), en bloque.
+    from app.models import AsignacionVehiculo
+    veh_por_dia = {}
+    try:
+        _wids = {info['worker_id'] for info in workers_info.values()}
+        if _wids:
+            for _uid, _f, _mat, _nom in (
+                AsignacionVehiculo.query
+                .join(Vehiculo, Vehiculo.id == AsignacionVehiculo.vehiculo_id)
+                .filter(
+                    AsignacionVehiculo.user_id.in_(_wids),
+                    AsignacionVehiculo.fecha >= start_date,
+                    AsignacionVehiculo.fecha <= end_date,
+                    AsignacionVehiculo.estado == 'efectiva',
+                )
+                .with_entities(AsignacionVehiculo.user_id, AsignacionVehiculo.fecha,
+                               Vehiculo.matricula, Vehiculo.nombre)
+                .all()
+            ):
+                veh_por_dia.setdefault((_uid, _f), (_mat or _nom or '').strip())
+    except Exception:
+        current_app.logger.exception('Planificador: no se pudieron cargar los vehículos')
+        veh_por_dia = {}
+
+    def _vehiculos_bloque(wid, start_d, end_d):
+        if not veh_por_dia:
+            return []
+        out, d = [], start_d
+        while d <= end_d:
+            m = veh_por_dia.get((wid, d))
+            if m and m not in out:
+                out.append(m)
+            d += timedelta(days=1)
+        return out
+
     def crear_bloque(start_d, end_d, curr_key, curr_info, leave=None, inercia=False, es_falta=False):
         base_title = curr_info["name"]
         title, overlay_color, is_overlay = apply_leave_overlay_title(
@@ -4405,6 +4632,7 @@ def api_planificador_events():
             "en_ausencia": is_overlay,
             "ausencia_tipo": leave.tipo if leave else None,
             "tooltipText": translate(TOOLTIP_FALTA) if (es_falta and not is_overlay and not inercia) else None,
+            "vehiculos": [] if inercia else _vehiculos_bloque(curr_info["worker_id"], start_d, end_d),
         })
 
     for key, fechas in events_map.items():
@@ -5520,19 +5748,20 @@ def add_festivo():
         except Exception as e:
             flash(translate("Error al añadir festivo: {error}", error=str(e)), "danger")
             db.session.rollback()
-            
-    return redirect(url_for('admin.configuracion_global'))
+
+    return redirect(url_for('admin.configuracion_global') + '#cfg-festivos')
 
 
-@admin_bp.route('/configuracion/festivos/delete/<int:id>')
+@admin_bp.route('/configuracion/festivos/delete/<int:id>', methods=['POST'])
 @login_required
 def delete_festivo(id):
+    # POST (antes GET: se borraba con un simple enlace y bastaba permiso de lectura).
     from app.models import Festivo
     f = Festivo.query.get_or_404(id)
     db.session.delete(f)
     db.session.commit()
     flash(translate("Día festivo eliminado del sistema."), "info")
-    return redirect(url_for('admin.configuracion_global'))
+    return redirect(url_for('admin.configuracion_global') + '#cfg-festivos')
 
 @admin_bp.route("/api/obras/batch_status", methods=["POST"])
 @login_required
@@ -5621,7 +5850,7 @@ def batch_update_obras_status():
 
     except Exception as e:
         db.session.rollback()
-        return jsonify({'success': False, 'message': str(e)}), 500
+        return jsonify({'success': False, 'message': mensaje_error_usuario(e, request.path)}), 500
 
 
 @admin_bp.route("/api/users/batch_delete", methods=["POST"])
@@ -6098,8 +6327,13 @@ def ausencias_borrar(leave_id):
     try:
         delete_manual_leave(leave_id, current_user)
         flash(translate('Ausencia eliminada.'), 'success')
-    except Exception as exc:
+    except ValueError as exc:
+        db.session.rollback()
         flash(translate(str(exc)), 'danger')
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception('No se pudo borrar la ausencia %s', leave_id)
+        flash(translate('No se pudo eliminar la ausencia. Inténtalo de nuevo.'), 'danger')
     return redirect(url_for('admin.ausencias_list'))
 
 

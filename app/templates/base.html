@@ -15,9 +15,9 @@
 
     <link rel="stylesheet" href="{{ url_for('static', filename='css/design-tokens.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='timeline.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}?v=20261130a">
     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/universal_calendar.css') }}?v=20261005stack">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/universal_calendar.css') }}?v=20261130a">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_features.css') }}?v=20261015reuniones">
     <style>
         .select2-container .select2-selection--multiple { border-color: #e2e8f0; border-radius: 10px; min-height: 38px; }
@@ -74,12 +74,10 @@
     <nav class="navbar navbar-expand-lg navbar-light bg-light" style="display:none !important;">
     </nav>
     
-    <div class="container-fluid mt-3" style="position: absolute; z-index: 9999; pointer-events: none;">
-        <div class="row justify-content-center">
-            <div class="col-md-8" style="pointer-events: auto;">
-                 {% include "components/_flashes.html" %}
-            </div>
-        </div>
+    {% if current_user.is_authenticated %}<script>window.SP_VIEWER_ID = {{ current_user.id|tojson }};</script>{% endif %}
+    {# Avisos: pila fija arriba a la derecha (no tapan cabeceras ni botones). #}
+    <div class="sp-flash-stack" id="spFlashStack" aria-live="polite">
+        {% include "components/_flashes.html" %}
     </div>
 
     {% include "components/_demo_data_banner.html" %}
@@ -123,7 +121,7 @@
 
     <script src="{{ url_for('static', filename='js/layout.js') }}?v=20261008pdf"></script>
     <script src="{{ url_for('static', filename='js/fichaje_estado.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/common.js') }}?v=20261013a"></script>
+    <script src="{{ url_for('static', filename='js/common.js') }}?v=20261130g"></script>
 
     {# Select2 antes de extra_js: varios admin init usan $.fn.select2 #}
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
@@ -307,7 +305,21 @@
       window.__ONB_FICHAJE_ACTIVO__ = {{ 'true' if onboarding_fichaje_activo else 'false' }};
       window.__DEMO_DATA_ACTIVA__ = {{ 'true' if demo_data_activa else 'false' }};
     </script>
-    <script src="{{ url_for('static', filename='js/onboarding_tour.js') }}?v=20260829a"></script>
+    {# Tour de bienvenida (277 KB): solo si hace falta — ?tour=…, Primeros pasos,
+       o un tour en curso guardado en la sesión del navegador. #}
+    {% set _tour_directo = request.args.get('tour') or request.endpoint == 'admin.primeros_pasos' %}
+    <script>
+      (function () {
+        var need = {{ 'true' if _tour_directo else 'false' }};
+        try {
+          need = need || !!sessionStorage.getItem('signaplan_tour_v1')
+                      || !!sessionStorage.getItem('signaplan_tour_flash');
+        } catch (e) { need = true; }
+        if (need) {
+          document.write('<script src="{{ url_for('static', filename='js/onboarding_tour.js') }}?v=20261130a"><\/script>');
+        }
+      })();
+    </script>
     {% endif %}
 </body>
 </html>

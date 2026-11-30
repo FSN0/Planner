@@ -3,7 +3,7 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20260828f">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap4.min.css">
 <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@ttskch/select2-bootstrap4-theme@1.5.2/dist/select2-bootstrap4.min.css">
@@ -109,6 +109,19 @@
       {% endif %}
     </div>
 
+    {% if resumen_notas is defined and resumen_notas.total %}
+    <div class="list-kpis">
+      <div class="list-kpi"><span class="list-kpi-ico list-kpi-ico--green"><i class="fas fa-book-open"></i></span>
+        <span><span class="list-kpi-val">{{ resumen_notas.total }}</span><br><span class="list-kpi-lab">{{ _('Reuniones') }}</span></span></div>
+      <div class="list-kpi"><span class="list-kpi-ico list-kpi-ico--blue"><i class="far fa-calendar"></i></span>
+        <span><span class="list-kpi-val">{{ resumen_notas.mes }}</span><br><span class="list-kpi-lab">{{ _('Este mes') }}</span></span></div>
+      <div class="list-kpi"><span class="list-kpi-ico list-kpi-ico--violet"><i class="fas fa-user-edit"></i></span>
+        <span><span class="list-kpi-val">{{ resumen_notas.mias }}</span><br><span class="list-kpi-lab">{{ _('Creadas por mí') }}</span></span></div>
+      <div class="list-kpi"><span class="list-kpi-ico list-kpi-ico--amber"><i class="fas fa-hard-hat"></i></span>
+        <span><span class="list-kpi-val">{{ resumen_notas.con_obra }}</span><br><span class="list-kpi-lab">{{ _('Vinculadas a obra') }}</span></span></div>
+    </div>
+    {% endif %}
+
     <div class="bitacora-card">
       <div class="bitacora-table-wrap">
         <table id="notasTable" class="table bitacora-table table-hover w-100 mb-0">
@@ -125,12 +138,12 @@
           <tbody>
             {% for nota in notas %}
             <tr class="nota-row" data-nota-id="{{ nota.id }}" style="cursor: pointer;">
-              <td data-sort="{{ nota.fecha.strftime('%Y%m%d') }}" class="font-weight-bold text-dark">
-                {{ nota.fecha.strftime('%d/%m/%Y') }}
+              <td data-sort="{{ nota.fecha.strftime('%Y%m%d') }}">
+                <div class="nota-fecha"><b>{{ nota.fecha.day }}</b><span>{{ nota.fecha.strftime('%m/%Y') }}</span></div>
               </td>
               <td>
                 <strong class="text-dark d-block">{{ nota.titulo }}</strong>
-                <div class="nota-preview">{{ nota.contenido[:180] }}{% if nota.contenido|length > 180 %}…{% endif %}</div>
+                <div class="nota-preview">{{ nota.contenido|texto_plano(170) }}</div>
               </td>
               <td>
                 {% for o in nota.obras %}
@@ -162,7 +175,7 @@
                      download>
                     <i class="fas fa-file-pdf text-danger"></i>
                   </a>
-                  {% if user_can(current_user, 'reuniones', 'w') %}
+                  {% if nota.id in (notas_editables or []) %}
                   <button type="button" class="btn btn-light border btn-icon" onclick="verNotaModal({{ nota.id }})" title="{{ _('Ver / editar') }}">
                     <i class="fas fa-edit text-success"></i>
                   </button>
@@ -171,7 +184,7 @@
                     <i class="fas fa-eye text-secondary"></i>
                   </button>
                   {% endif %}
-                  {% if user_can(current_user, 'reuniones', 'x') or (nota.autor_id == current_user.id and user_can(current_user, 'reuniones', 'w')) %}
+                  {% if nota.id in (notas_editables or []) %}
                   <button type="button" class="btn btn-light border btn-icon" onclick="eliminarNota({{ nota.id }})" title="{{ _('Eliminar') }}">
                     <i class="fas fa-trash-alt text-danger"></i>
                   </button>
@@ -437,8 +450,16 @@ $(document).ready(function() {
     var dtLang = {es:'es-ES', en:'en-GB', pt:'pt-PT', fr:'fr-FR'}[window.SP_LOCALE || 'es'] || 'es-ES';
     $('#notasTable').DataTable({
         "order": [[ 0, "desc" ]],
+        // Textos en línea: el JSON del CDN no siempre carga y la tabla salía en inglés.
         "language": {
-            "url": "//cdn.datatables.net/plug-ins/1.13.6/i18n/" + dtLang + ".json"
+            "lengthMenu": t('Mostrar _MENU_ reuniones'),
+            "search": t('Buscar:'),
+            "info": t('Mostrando _START_ a _END_ de _TOTAL_ reuniones'),
+            "infoEmpty": t('Sin reuniones'),
+            "infoFiltered": t('(filtrado de _MAX_)'),
+            "zeroRecords": t('No hay reuniones que coincidan'),
+            "emptyTable": t('Aún no hay reuniones'),
+            "paginate": { "first": "«", "last": "»", "next": t('Siguiente'), "previous": t('Anterior') }
         },
         "pageLength": 25,
         "lengthMenu": [[10, 25, 50, 100], [10, 25, 50, 100]],
@@ -630,6 +651,14 @@ function verNotaModal(notaId) {
                 renderNotaSugerencias(data.sugerencias);
 
                 document.getElementById('btnVerEliminar').setAttribute('onclick', `eliminarNota(${data.id})`);
+                // Solo autor u oficina editan/borran: el resto ve el acta en lectura.
+                var editable = data.puede_editar !== false;
+                var modalVer = document.getElementById('modalVerNota');
+                document.getElementById('btnVerEliminar').classList.toggle('d-none', !editable);
+                modalVer.querySelectorAll('button[type="submit"]').forEach(function (b) { b.classList.toggle('d-none', !editable); });
+                modalVer.querySelectorAll('input, textarea, select').forEach(function (el) {
+                    if (el.type !== 'hidden') el.disabled = !editable;
+                });
 
                 var btnPdf = document.getElementById('btnDescargarInforme');
                 if (btnPdf) {

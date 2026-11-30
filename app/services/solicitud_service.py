@@ -220,6 +220,61 @@ def get_solicitud_auto_cierre_texto(solicitud):
     return ' · '.join(parts)
 
 
+def get_solicitud_resolucion_info(solicitud):
+    """Quién resolvió la solicitud y si el cierre vino de asignación o de la ficha.
+
+    Returns:
+        dict con ``por`` (nombre), ``via`` ('solicitud'|'asignacion'|None),
+        ``cuando`` (texto) o None si aún no está cerrada / no hay rastro.
+    """
+    estado = (getattr(solicitud, 'estado', None) or '').upper()
+    if estado not in ('CUMPLIDA', 'CERRADA_PARCIAL', 'DENEGADA', 'CANCELADA'):
+        return None
+
+    kind, ac = _solicitud_cierre_marker(solicitud)
+    ac = ac if isinstance(ac, dict) else {}
+
+    por = None
+    rb = getattr(solicitud, 'resolved_by', None)
+    if rb is not None:
+        por = f'{(rb.name or "").strip()} {(rb.lastname or "").strip()}'.strip() or None
+    if not por:
+        por = (ac.get('actor_nombre') or '').strip() or None
+
+    via = None
+    if estado in ('CUMPLIDA', 'CERRADA_PARCIAL'):
+        motivo = ac.get('motivo')
+        if (
+            getattr(solicitud, 'auto_fulfilled', False)
+            or kind == 'auto_cierre'
+            or motivo == 'asignaciones_cuadrante'
+        ):
+            via = 'asignacion'
+        elif kind == 'cierre' or motivo == 'asignacion_desde_solicitud':
+            via = 'solicitud'
+
+    cuando = None
+    at = ac.get('at')
+    if at:
+        cuando = str(at).replace('T', ' ')[:16]
+    else:
+        resolved_at = getattr(solicitud, 'resolved_at', None)
+        if resolved_at is not None:
+            try:
+                cuando = resolved_at.strftime('%Y-%m-%d %H:%M')
+            except Exception:
+                cuando = str(resolved_at)[:16]
+
+    if not por and not via and not cuando:
+        return None
+    return {
+        'por': por,
+        'via': via,
+        'cuando': cuando,
+        'estado': estado,
+    }
+
+
 def get_solicitud_notas(solicitud):
     if getattr(solicitud, 'notas', None):
         text = solicitud.notas.strip()

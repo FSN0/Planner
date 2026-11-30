@@ -3,7 +3,7 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20260828f">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
 {% endblock %}
 
 {% block wrapper %}
@@ -110,7 +110,7 @@
                 {% if rating.is_active and can_manage and rating.is_v2 %}
                 <div class="ratings-row-actions">
                   <button type="button" class="btn btn-light border btn-sm btn-icon"
-                          onclick="openEditRating({{ rating.id }}, {{ rating.actitud|tojson }}, {{ rating.conocimiento|tojson }}, {{ rating.reason|tojson }})"
+                          onclick="openEditRating({{ rating.id }}, {{ rating.actitud|tojson|forceescape }}, {{ rating.conocimiento|tojson|forceescape }}, {{ rating.reason|tojson|forceescape }})"
                           title="{{ _('Editar') }}">
                     <i class="fas fa-edit text-primary"></i>
                   </button>

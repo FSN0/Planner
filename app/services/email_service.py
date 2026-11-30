@@ -25,12 +25,19 @@ def send_email(subject, recipients, text_body, html_body=None, attachments=None)
         data = att.get('data')
         if data is not None:
             msg.attach(filename, content_type, data)
+    # Flask-Mail no pone límite de tiempo al SMTP: si el servidor de correo va
+    # lento, la petición del usuario se quedaba colgada. Límite acotado al envío.
+    import socket
+    anterior = socket.getdefaulttimeout()
     try:
+        socket.setdefaulttimeout(float(current_app.config.get('MAIL_TIMEOUT_SECONDS', 20)))
         mail.send(msg)
         return True
     except Exception as e:
         current_app.logger.warning('Error enviando correo a %s: %s', recipients, e)
         return False
+    finally:
+        socket.setdefaulttimeout(anterior)
 
 def _user_locale(user, *, bulk=False):
     from app.services.i18n_service import normalize_locale, get_locale, DEFAULT_LOCALE

@@ -107,7 +107,32 @@
           </div>
           {% endif %}
 
-          {% if solicitud.auto_fulfilled and solicitud.estado in ['CUMPLIDA', 'CERRADA_PARCIAL'] %}
+          {% if resolucion_info and solicitud.estado in ['CUMPLIDA', 'CERRADA_PARCIAL', 'DENEGADA', 'CANCELADA'] %}
+          <div class="solicitud-meta-item solicitud-meta-item--full">
+            <label>{{ _('Resolución') }}</label>
+            <div class="solicitud-meta-notes">
+              {% if resolucion_info.por %}
+                {% if solicitud.estado == 'DENEGADA' %}
+                  {{ _('Denegada por {name}.').format(name=resolucion_info.por) }}
+                {% elif solicitud.estado == 'CANCELADA' %}
+                  {{ _('Cancelada por {name}.').format(name=resolucion_info.por) }}
+                {% else %}
+                  {{ _('Resuelta por {name}.').format(name=resolucion_info.por) }}
+                {% endif %}
+              {% else %}
+                {{ _('Resuelta automáticamente (sin usuario asociado).') }}
+              {% endif %}
+              {% if resolucion_info.via == 'asignacion' %}
+                {{ _('Cierre por asignación en el cuadrante, no desde esta solicitud.') }}
+              {% elif resolucion_info.via == 'solicitud' %}
+                {{ _('Cierre desde esta solicitud.') }}
+              {% endif %}
+              {% if resolucion_info.cuando %}
+                <span class="text-muted">{{ resolucion_info.cuando }}</span>
+              {% endif %}
+            </div>
+          </div>
+          {% elif solicitud.auto_fulfilled and solicitud.estado in ['CUMPLIDA', 'CERRADA_PARCIAL'] %}
           <div class="solicitud-meta-item solicitud-meta-item--full">
             <label>{{ _('Cierre') }}</label>
             <div class="solicitud-meta-notes">

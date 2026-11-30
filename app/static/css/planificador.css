@@ -1109,3 +1109,36 @@ body.layout-admin #quickCalendarModal .modal-header .close { color: #fff; opacit
         opacity: 0.92;
     }
 }
+/* Coche del bloque (mismo dato que la tarjeta del tablero) */
+.operario-car {
+    display: inline-flex; align-items: center; gap: 3px;
+    margin-left: 6px; padding: 0 4px; border-radius: 3px;
+    background: rgba(255,255,255,.75); color: #1d4ed8;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 9px; font-weight: 700; letter-spacing: .02em; line-height: 13px;
+}
+.operario-car i { font-size: 8px; margin: 0 !important; }
+.operario-micro .operario-name { overflow: hidden; text-overflow: ellipsis; }
+.operario-micro .operario-car i { background: none !important; padding: 0 !important; margin: 0 !important; }
+.operario-micro.operario-micro--dark { color: #0f172a !important; }
+.operario-micro.operario-micro--dark > i { background: rgba(15,23,42,0.08); }
+
+/* =====================================================================
+   v2.0 — Planificador: fines de semana y hoy visibles; filtros sin desbordar.
+   ===================================================================== */
+.vis-time-axis .vis-grid.vis-saturday,
+.vis-time-axis .vis-grid.vis-sunday {
+  background: repeating-linear-gradient(135deg, rgba(148,163,184,.07) 0 6px, rgba(148,163,184,.13) 6px 12px);
+}
+.vis-time-axis .vis-grid.vis-today { background: rgba(34, 197, 94, .09); }
+.vis-time-axis.vis-foreground .vis-text.vis-saturday,
+.vis-time-axis.vis-foreground .vis-text.vis-sunday { color: #94a3b8; }
+.vis-time-axis.vis-foreground .vis-text.vis-today { color: #15803d; font-weight: 800; }
+.vis-current-time { background-color: #ef4444; width: 2px !important; box-shadow: 0 0 0 3px rgba(239, 68, 68, .12); }
+
+.planificador-toolbar .planificador-filters { min-width: 0; flex: 1 1 100%; flex-wrap: wrap; }
+.planificador-toolbar .planificador-filter-control { min-width: 0; max-width: 100%; flex: 1 1 13rem; }
+
+/* Grupos (obras): fila alterna suave y nombre más legible */
+#planificador-calendar .vis-labelset .vis-label:nth-child(even),
+#planificador-calendar .vis-foreground .vis-group:nth-child(even) { background: #fbfcfe; }

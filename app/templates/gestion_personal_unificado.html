@@ -1,9 +1,25 @@
 {% extends "base.html" %}
+{% macro agenda_strip(uid) -%}
+  {%- set _ag = (agenda10|default({})).get(uid, {}) -%}
+  {%- set _n = namespace(obra=0) -%}
+  <td class="col-mobile-omit pe-strip-td" data-sort-value="{% for d in dias10|default([]) %}{% if _ag.get(d.fecha) and _ag.get(d.fecha)[0] == 'obra' %}{% set _n.obra = _n.obra + 1 %}{% endif %}{% endfor %}{{ '%02d'|format(_n.obra) }}">
+    <span class="fl-strip pe-strip">{% for d in dias10|default([]) %}{% set e = _ag.get(d.fecha) %}<span class="fl-dot pe-dot {% if e and e[0] == 'ausente' %}fl-dot--ausencia{% elif e %}fl-dot--ocupado{% elif not d.laborable %}fl-dot--no_laborable{% else %}fl-dot--libre{% endif %}{% if d.es_hoy %} is-today{% endif %}" title="{{ d.fecha.strftime('%d/%m') }}: {% if e %}{{ e[1] }}{% elif not d.laborable %}{{ _('No laborable') }}{% else %}{{ _('Libre') }}{% endif %}"></span>{% endfor %}</span>
+  </td>
+{%- endmacro %}
+{% macro hoy_chip(uid) -%}
+  {%- if hoy_sets is defined -%}
+    {%- if uid in hoy_sets.ausentes -%}<span class="hoy-chip hoy-chip--aus" title="{{ _('De ausencia hoy') }}"></span>
+    {%- elif uid in hoy_sets.ocupados -%}<span class="hoy-chip hoy-chip--obra" title="{{ _('En obra hoy') }}"></span>
+    {%- elif uid in hoy_sets.libres -%}<span class="hoy-chip hoy-chip--libre" title="{{ _('Libre hoy') }}"></span>
+    {%- endif -%}
+  {%- endif -%}
+{%- endmacro %}
 {% block title %}{{ _('Gestión de Personal') }}{% endblock %}
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261006acts2">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/flota.css') }}?v=20261130d">
 {% endblock %}
 
 {% block wrapper %}
@@ -54,7 +70,7 @@
       {% endif %}
       {% if user_can(current_user, 'entrar_como', 'r') and user.active and user.id != current_user.id and user.role != 'admin' %}
       <form action="{{ url_for('admin.impersonate_user', user_id=user.id) }}" method="post" class="row-actions-form"
-            onsubmit="return confirm({{ _('¿Entrar en la aplicación como este usuario?')|tojson }});">
+            onsubmit="return spConfirm(this, {{ _('¿Entrar en la aplicación como este usuario?')|tojson|forceescape }});">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button type="submit" class="row-actions-item" role="menuitem">{{ _('Entrar como') }}</button>
       </form>
@@ -71,7 +87,7 @@
       {% endif %}
       {% if user_can(current_user, 'trabajadores', 'w') %}
       <form action="{{ url_for('admin.delete_user', user_id=user.id) }}" method="post" class="row-actions-form"
-            onsubmit="return confirm({{ (_('¿Eliminar definitivamente?') if variante == 'externo' else _('¿Eliminar usuario?'))|tojson }});">
+            onsubmit="return spConfirm(this, {{ (_('¿Eliminar definitivamente?') if variante == 'externo' else _('¿Eliminar usuario?'))|tojson|forceescape }});">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button type="submit" class="row-actions-item is-danger" role="menuitem">{{ _('Eliminar') }}</button>
       </form>
@@ -88,7 +104,6 @@
     <div class="page-toolbar">
       <div class="page-toolbar-left">
         <h1 class="page-toolbar-title">{{ _('Personal') }}</h1>
-        <span class="page-toolbar-count">{{ internos|length }} {{ _('int.') }} · {{ (operarios_activos|length) + (operarios_pendientes|length) }} {{ _('ext.') }}{% if eliminados|default([]) %} · {{ eliminados|length }} {{ _('elim.') }}{% endif %}</span>
         {% if cupo and cupo.monetizacion_activa %}
         <span class="page-toolbar-count" title="{{ _('Operarios y jefes de obra activos') }}">
           {{ _('Plantilla') }} {{ cupo.usados }}{% if cupo.limite is not none %}/{{ cupo.limite }}{% endif %}
@@ -125,6 +140,27 @@
         {% endif %}
       </div>
     </div>
+
+    {% if hoy_sets is defined %}
+    <div class="list-kpis">
+      <a class="list-kpi" href="{{ url_for('admin.obras_detailed') }}" title="{{ _('Ver en el tablero') }}">
+        <span class="list-kpi-ico list-kpi-ico--green"><i class="fas fa-hard-hat"></i></span>
+        <span><span class="list-kpi-val">{{ hoy_sets.ocupados|length }}</span><br><span class="list-kpi-lab">{{ _('En obra hoy') }}</span></span>
+      </a>
+      <a class="list-kpi" href="{{ url_for('admin.obras_detailed') }}" title="{{ _('Ver en el tablero') }}">
+        <span class="list-kpi-ico list-kpi-ico--blue"><i class="fas fa-user-clock"></i></span>
+        <span><span class="list-kpi-val">{{ hoy_sets.libres|length }}</span><br><span class="list-kpi-lab">{{ _('Libres hoy') }}</span></span>
+      </a>
+      <a class="list-kpi" href="{{ url_for('admin.ausencias_list') }}">
+        <span class="list-kpi-ico list-kpi-ico--amber"><i class="fas fa-umbrella-beach"></i></span>
+        <span><span class="list-kpi-val">{{ hoy_sets.ausentes|length }}</span><br><span class="list-kpi-lab">{{ _('De ausencia hoy') }}</span></span>
+      </a>
+      <div class="list-kpi">
+        <span class="list-kpi-ico"><i class="fas fa-user-slash"></i></span>
+        <span><span class="list-kpi-val">{{ operarios_pendientes|length }}</span><br><span class="list-kpi-lab">{{ _('Externos inactivos') }}</span></span>
+      </div>
+    </div>
+    {% endif %}
 
     <div id="bulk-internos" class="bulk-toolbar d-none">
       <span class="bulk-toolbar-count"><span id="count-internos">0</span> {{ _('seleccionados') }}</span>
@@ -183,7 +219,7 @@
               <colgroup>
                 <col style="width: 3%">
                 <col style="width: 18%">
-                <col style="width: 18%">
+                <col style="width: 12%">
                 <col style="width: 8%">
                 <col style="width: 12%">
                 <col style="width: 14%">
@@ -191,6 +227,7 @@
                 <col style="width: 8%">
                 {% endif %}
                 <col style="width: 8%">
+                <col style="width: 11%">
                 <col class="col-actions-fixed">
               </colgroup>
               <thead>
@@ -205,19 +242,21 @@
                   <th class="sortable-col col-mobile-hide" data-col-index="{{ col_val }}" data-sort="none" data-sort-type="rating" onclick="sortAdminTable(this)"><span class="sortable-label">{{ _('Valor.') }}</span><i class="fas fa-sort sort-icon"></i></th>
                   {% endif %}
                   <th class="sortable-col" data-col-index="{{ col_est }}" data-sort="none" onclick="sortAdminTable(this)"><span class="sortable-label">{{ _('Estado') }}</span><i class="fas fa-sort sort-icon"></i></th>
+                  <th class="sortable-col col-mobile-hide" data-col-index="{{ col_est + 1 }}" data-sort="none" onclick="sortAdminTable(this)" title="{{ _('Próximos 10 días: verde en obra, ámbar ausente, claro libre') }}"><span class="sortable-label">{{ _('10 días') }}</span><i class="fas fa-sort sort-icon"></i><span class="ob-strip--head pe-strip-head">{% for d in dias10|default([]) %}<i class="{{ '' if d.laborable else 'is-off' }}{{ ' is-today' if d.es_hoy else '' }}">{{ d.letra }}</i>{% endfor %}</span></th>
                   <th class="col-actions"></th>
                 </tr>
                 <tr class="filter-row">
                   <th></th>
-                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableInternos', 1, this.value)" placeholder="…" title="{{ _('Filtrar nombre') }}"></th>
-                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableInternos', 2, this.value)" placeholder="…" title="{{ _('Filtrar email') }}"></th>
-                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableInternos', 3, this.value)" placeholder="…" title="{{ _('Filtrar rol') }}"></th>
-                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableInternos', {{ col_cat }}, this.value)" placeholder="…" title="{{ _('Filtrar categoría') }}"></th>
-                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableInternos', {{ col_etq }}, this.value)" placeholder="…" title="{{ _('Filtrar etiquetas') }}"></th>
+                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableInternos', 1, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar nombre') }}"></th>
+                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableInternos', 2, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar email') }}"></th>
+                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableInternos', 3, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar rol') }}"></th>
+                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableInternos', {{ col_cat }}, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar categoría') }}"></th>
+                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableInternos', {{ col_etq }}, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar etiquetas') }}"></th>
                   {% if show_valoraciones %}
-                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableInternos', {{ col_val }}, this.value)" placeholder="…" title="{{ _('Filtrar valoración') }}"></th>
+                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableInternos', {{ col_val }}, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar valoración') }}"></th>
                   {% endif %}
-                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableInternos', {{ col_est }}, this.value)" placeholder="…" title="{{ _('Filtrar estado') }}"></th>
+                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableInternos', {{ col_est }}, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar estado') }}"></th>
+                  <th></th>
                   <th></th>
                 </tr>
               </thead>
@@ -227,10 +266,10 @@
                     {% if user.role == 'operario' %}data-tour-user-row data-dni="{{ user.dni }}"{% endif %}>
                   <td class="col-check text-center"><input type="checkbox" class="interno-checkbox" value="{{ user.id }}"></td>
                   <td class="col-identity" data-sort-value="{{ (user.name ~ ' ' ~ user.lastname)|lower }}">
-                    <span class="font-weight-bold">{{ user.name }} {{ user.lastname }}</span>
+                    {{ hoy_chip(user.id) }}<span class="font-weight-bold">{{ user.name }} {{ user.lastname }}</span>
                   </td>
                   <td class="col-mobile-hide" data-sort-value="{{ user.email|lower }}">{{ user.email }}</td>
-                  <td class="col-mobile-hide" data-sort-value="{{ user.role|lower }}"><span class="badge-soft badge-soft-slate">{{ user.role|upper }}</span></td>
+                  <td class="col-mobile-hide" data-sort-value="{{ user.role|lower }}"><span class="badge-soft badge-soft-slate">{{ role_label(user.role) }}</span></td>
                   <td class="col-mobile-hide" data-sort-value="{{ (user.categoria_profesional or '')|lower }} {{ (user.especialidad or '')|lower }}">
                     {% if user.categoria_profesional %}<span class="font-weight-bold">{{ user.categoria_profesional }}</span>{% endif %}
                     {% if user.especialidad %}<span class="text-muted d-block" style="font-size:0.68rem;">{{ user.especialidad }}</span>{% endif %}
@@ -257,6 +296,7 @@
                     {% elif user.active %}<span class="badge-soft badge-soft-green"><span class="status-dot green"></span> {{ _('Activo') }}</span>
                     {% else %}<span class="badge-soft badge-soft-slate" title="{{ user.inactive_reason_label }}"><span class="status-dot gray"></span> {{ _('Inactivo') }}</span>{% endif %}
                   </td>
+                  {{ agenda_strip(user.id) }}
                   <td class="col-actions">
                     {{ personal_actions_menu(user, variante='interno') }}
                   </td>
@@ -280,15 +320,16 @@
               <colgroup>
                 <col style="width: 3%">
                 <col style="width: 14%">
-                <col style="width: 12%">
+                <col style="width: 9%">
                 <col style="width: 10%">
                 <col style="width: 8%">
                 <col style="width: 11%">
-                <col style="width: 12%">
+                <col style="width: 9%">
                 {% if show_valoraciones %}
                 <col style="width: 7%">
                 {% endif %}
                 <col style="width: 8%">
+                <col style="width: 11%">
                 <col class="col-actions-fixed">
               </colgroup>
               <thead>
@@ -304,20 +345,22 @@
                   <th class="sortable-col col-mobile-hide" data-col-index="{{ col_val_x }}" data-sort="none" data-sort-type="rating" onclick="sortAdminTable(this)"><span class="sortable-label">{{ _('Valor.') }}</span><i class="fas fa-sort sort-icon"></i></th>
                   {% endif %}
                   <th class="sortable-col" data-col-index="{{ col_est_x }}" data-sort="none" onclick="sortAdminTable(this)"><span class="sortable-label">{{ _('Estado') }}</span><i class="fas fa-sort sort-icon"></i></th>
+                  <th class="sortable-col col-mobile-hide" data-col-index="{{ col_est_x + 1 }}" data-sort="none" onclick="sortAdminTable(this)" title="{{ _('Próximos 10 días: verde en obra, ámbar ausente, claro libre') }}"><span class="sortable-label">{{ _('10 días') }}</span><i class="fas fa-sort sort-icon"></i><span class="ob-strip--head pe-strip-head">{% for d in dias10|default([]) %}<i class="{{ '' if d.laborable else 'is-off' }}{{ ' is-today' if d.es_hoy else '' }}">{{ d.letra }}</i>{% endfor %}</span></th>
                   <th class="col-actions"></th>
                 </tr>
                 <tr class="filter-row">
                   <th></th>
-                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableExternos', 1, this.value)" placeholder="…" title="{{ _('Filtrar nombre') }}"></th>
-                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableExternos', 2, this.value)" placeholder="…" title="{{ _('Filtrar empresa') }}"></th>
-                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableExternos', 3, this.value)" placeholder="…" title="{{ _('Filtrar rol') }}"></th>
-                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableExternos', {{ col_dni_x }}, this.value)" placeholder="…" title="{{ _('Filtrar DNI') }}"></th>
-                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableExternos', {{ col_cat_x }}, this.value)" placeholder="…" title="{{ _('Filtrar categoría') }}"></th>
-                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableExternos', {{ col_etq_x }}, this.value)" placeholder="…" title="{{ _('Filtrar etiquetas') }}"></th>
+                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableExternos', 1, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar nombre') }}"></th>
+                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableExternos', 2, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar empresa') }}"></th>
+                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableExternos', 3, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar rol') }}"></th>
+                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableExternos', {{ col_dni_x }}, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar DNI') }}"></th>
+                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableExternos', {{ col_cat_x }}, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar categoría') }}"></th>
+                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableExternos', {{ col_etq_x }}, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar etiquetas') }}"></th>
                   {% if show_valoraciones %}
-                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableExternos', {{ col_val_x }}, this.value)" placeholder="…" title="{{ _('Filtrar valoración') }}"></th>
+                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableExternos', {{ col_val_x }}, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar valoración') }}"></th>
                   {% endif %}
-                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableExternos', {{ col_est_x }}, this.value)" placeholder="…" title="{{ _('Filtrar estado') }}"></th>
+                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableExternos', {{ col_est_x }}, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar estado') }}"></th>
+                  <th></th>
                   <th></th>
                 </tr>
               </thead>
@@ -326,7 +369,7 @@
                 <tr class="data-row" data-row-href="{{ url_for('admin.worker_panel', user_id=user.id) }}">
                   <td class="col-check text-center"><input type="checkbox" class="externo-checkbox" value="{{ user.id }}"></td>
                   <td class="col-identity" data-sort-value="{{ (user.name ~ ' ' ~ user.lastname)|lower }}">
-                    <span class="font-weight-bold">{{ user.name }} {{ user.lastname }}</span>
+                    {{ hoy_chip(user.id) }}<span class="font-weight-bold">{{ user.name }} {{ user.lastname }}</span>
                   </td>
                   <td data-sort-value="{{ (user.company_rel.nombre if user.company_rel else 'sin asignar')|lower }}">
                     {% if user.company_rel %}{{ user.company_rel.nombre }}{% else %}<span class="text-danger">{{ _('Sin asignar') }}</span>{% endif %}
@@ -362,6 +405,7 @@
                     {% elif user.active %}<span class="badge-soft badge-soft-green"><span class="status-dot green"></span> {{ _('Activo') }}</span>
                     {% else %}<span class="badge-soft badge-soft-amber"><span class="status-dot" style="background:#f59e0b;"></span> {{ _('Pendiente') }}</span>{% endif %}
                   </td>
+                  {{ agenda_strip(user.id) }}
                   <td class="col-actions">
                     {{ personal_actions_menu(user, variante='externo') }}
                   </td>
@@ -399,13 +443,13 @@
                   <th class="col-actions"></th>
                 </tr>
                 <tr class="filter-row">
-                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableEliminados', 0, this.value)" placeholder="…" title="{{ _('Filtrar nombre') }}"></th>
-                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableEliminados', 1, this.value)" placeholder="…" title="{{ _('Filtrar tipo') }}"></th>
-                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableEliminados', 2, this.value)" placeholder="…" title="{{ _('Filtrar empresa') }}"></th>
-                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableEliminados', 3, this.value)" placeholder="…" title="{{ _('Filtrar DNI') }}"></th>
-                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableEliminados', 4, this.value)" placeholder="…" title="{{ _('Filtrar rol') }}"></th>
-                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableEliminados', 5, this.value)" placeholder="…" title="{{ _('Filtrar fecha') }}"></th>
-                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableEliminados', 6, this.value)" placeholder="…" title="{{ _('Filtrar autor') }}"></th>
+                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableEliminados', 0, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar nombre') }}"></th>
+                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableEliminados', 1, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar tipo') }}"></th>
+                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableEliminados', 2, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar empresa') }}"></th>
+                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableEliminados', 3, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar DNI') }}"></th>
+                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableEliminados', 4, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar rol') }}"></th>
+                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableEliminados', 5, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar fecha') }}"></th>
+                  <th><input type="text" class="table-filter-input" onkeyup="filterTable('tableEliminados', 6, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar autor') }}"></th>
                   <th></th>
                 </tr>
               </thead>
@@ -416,7 +460,7 @@
                 {% set autor_nombre = ((autor.name ~ ' ' ~ autor.lastname)|trim) if autor else '' %}
                 <tr class="data-row" data-row-href="{{ url_for('admin.worker_panel', user_id=user.id) }}">
                   <td class="col-identity" data-sort-value="{{ (user.name ~ ' ' ~ user.lastname)|lower }}">
-                    <span class="font-weight-bold">{{ user.name }} {{ user.lastname }}</span>
+                    {{ hoy_chip(user.id) }}<span class="font-weight-bold">{{ user.name }} {{ user.lastname }}</span>
                   </td>
                   <td class="col-mobile-hide" data-sort-value="{{ user.tipo_empleado|lower }}">
                     {% if user.tipo_empleado == 'INTERNO' %}
@@ -429,7 +473,7 @@
                     {% if user.company_rel %}{{ user.company_rel.nombre }}{% else %}—{% endif %}
                   </td>
                   <td class="col-mobile-hide" data-sort-value="{{ dni_display }}">{{ dni_display }}</td>
-                  <td class="col-mobile-hide" data-sort-value="{{ user.role|lower }}"><span class="badge-soft badge-soft-slate">{{ user.role|upper }}</span></td>
+                  <td class="col-mobile-hide" data-sort-value="{{ user.role|lower }}"><span class="badge-soft badge-soft-slate">{{ role_label(user.role) }}</span></td>
                   <td class="col-status" data-sort-value="{{ user.deactivated_at.strftime('%Y%m%d%H%M') if user.deactivated_at else '' }}" title="{{ user.inactive_reason_label }}">
                     {% if user.deactivated_at %}{{ user.deactivated_at.strftime('%d/%m/%Y') }}{% else %}—{% endif %}
                   </td>
@@ -547,7 +591,6 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{{ url_for('static', filename='js/common.js') }}?v=20260817a"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
 document.addEventListener("DOMContentLoaded", function() {

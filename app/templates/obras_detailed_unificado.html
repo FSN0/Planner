@@ -5,9 +5,9 @@
 
 {% block extra_css %}
   {# 1. IMPORTANTE: Cargar primero los estilos base de la administración #}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20260828f">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
 
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/kanban_board.css') }}?v=20260904s">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/kanban_board.css') }}?v=20261130d">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile_assign_sheet.css') }}?v=20260829a">
   {% if puede_ver_estado_fichaje %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/person_day_timeline.css') }}">
@@ -34,6 +34,11 @@
       <button type="button" class="btn-admin btn-admin-ghost kanban-inercia-toggle" id="btnToggleInerciaKanban"
               title="{{ _('Quien sigue en el tajo sin asignación de hoy') }}">
         <i class="fas fa-ghost"></i> {{ _('Sigue') }}
+      </button>
+      <button type="button" class="btn-admin btn-admin-ghost kanban-inercia-toggle" id="btnSoloConPersonal"
+              aria-pressed="false"
+              title="{{ _('Ocultar las obras que hoy no tienen a nadie (siguen disponibles al desactivarlo)') }}">
+        <i class="fas fa-users"></i> {{ _('Solo con personal') }}
       </button>
       <button type="button" class="btn-admin btn-admin-ghost kanban-filter-clear" onclick="clearKanbanFilters()" id="btnClearFilters" style="display:none;">
         {{ _('Limpiar') }}
@@ -260,7 +265,7 @@
     </script>
   
   <script src="{{ url_for('static', filename='js/select2_fixed_dropdown.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/universal_calendar.js') }}?v=20260904s"></script>
+  <script src="{{ url_for('static', filename='js/universal_calendar.js') }}?v=20261130b"></script>
   
   
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -269,7 +274,34 @@
         window.CURRENT_USER_ROLE = "{{ current_user.role }}";
         window.KANBAN_READONLY = {{ 'true' if view_mode == 'readonly' else 'false' }};
     </script>
-  <script src="{{ url_for('static', filename='js/kanban_logic.js') }}?v=20260904s"></script>
+  <script src="{{ url_for('static', filename='js/kanban_logic.js') }}?v=20261130b"></script>
+  <script>
+  /* v2.0 — «Solo con personal»: oculta columnas de obra vacías (preferencia local). */
+  (function () {
+    var KEY = 'sp_tablero_solo_con_personal';
+    var btn = document.getElementById('btnSoloConPersonal');
+    var wrap = document.getElementById('kanbanWorksWrapper');
+    if (!btn || !wrap) return;
+    function leer() { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
+    function guardar(v) { try { localStorage.setItem(KEY, v ? '1' : '0'); } catch (e) {} }
+    function marcar() {
+      wrap.querySelectorAll('.kanban-col-wrapper').forEach(function (col) {
+        var n = col.querySelectorAll('.worker-list-body > .worker-chip').length;
+        col.classList.toggle('is-empty-today', n === 0);
+      });
+    }
+    function aplicar() {
+      var on = leer();
+      marcar();
+      wrap.classList.toggle('solo-con-personal', on);
+      btn.classList.toggle('is-on', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    btn.addEventListener('click', function () { guardar(!leer()); aplicar(); });
+    $(document).on('sp-kanban-assigned sp-kanban-unassigned', function () { setTimeout(marcar, 50); });
+    aplicar();
+  })();
+  </script>
   {% if view_mode|default('') != 'readonly' %}
   <script src="{{ url_for('static', filename='js/mobile_assign_picker.js') }}?v=20260829a"></script>
   {% endif %}

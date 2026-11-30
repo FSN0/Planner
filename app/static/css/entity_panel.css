@@ -443,7 +443,7 @@ a.entity-company-chip:hover {
 
 .entity-stats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(8.4rem, 1fr)); /* v2.0: 7 tarjetas en una fila */
   gap: 0.65rem;
 }
 
@@ -700,3 +700,37 @@ a.entity-stat-card:hover {
     flex-wrap: wrap;
   }
 }
+
+/* =====================================================================
+   v2.0 — Agenda de próximos días en fichas (mismo lenguaje que Flota).
+   ===================================================================== */
+.ea-section { margin: 0; padding: .9rem 1.35rem 1.25rem; border-top: 1px solid #eef2f6; background: #fff; border-radius: 0 0 inherit inherit; }
+.ea-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; margin-bottom: .55rem; }
+.ea-legend { display: inline-flex; gap: .8rem; font-size: .68rem; color: #64748b; }
+.ea-legend span { display: inline-flex; align-items: center; gap: .3rem; }
+.ea-sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.ea-sw--obra, .ea-sw--con { background: #22c55e; }
+.ea-sw--ausente { background: #fbbf24; }
+.ea-sw--libre, .ea-sw--vacio { background: #e2e8f0; }
+.ea-grid { display: grid; gap: 5px; }
+.ea-day { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.ea-dl { font-size: .58rem; font-weight: 700; color: #94a3b8; line-height: 1; }
+.ea-dn { font-size: .7rem; font-weight: 700; color: #334155; line-height: 1.1; }
+.ea-day.is-today .ea-dl, .ea-day.is-today .ea-dn { color: #15803d; }
+.ea-tile { position: relative; display: flex; align-items: flex-end; justify-content: center; width: 100%; height: 38px;
+  border-radius: 8px; background: #f1f5f9; overflow: hidden; }
+.ea-fill { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg, #4ade80, #16a34a); }
+.ea-tv { position: relative; z-index: 1; font-size: .66rem; font-weight: 800; color: #fff; padding-bottom: 3px;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 1px rgba(0,0,0,.2); }
+.ea-day--vacio .ea-tile, .ea-day--libre .ea-tile { background: #f1f5f9; }
+.ea-day--off .ea-tile { background: repeating-linear-gradient(135deg, #f8fafc 0 5px, #eef2f6 5px 10px); }
+.ea-day--obra .ea-tile { background: linear-gradient(180deg, #4ade80, #16a34a); align-items: center; }
+.ea-day--obra .ea-tv { font-size: .56rem; padding: 0 2px; }
+.ea-day--ausente .ea-tile { background: #fde68a; }
+.ea-day.is-today .ea-tile { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px #22c55e; }
+@media (max-width: 768px) {
+  .ea-grid { gap: 3px; }
+  .ea-tile { height: 30px; border-radius: 6px; }
+  .ea-legend { display: none; }
+}
+@media (max-width: 768px) { .ea-day--obra .ea-tv { display: none; } }

@@ -60,6 +60,8 @@ def panel():
     ctx['puede_resolver_auditoria'] = (
         can_resolve_fichajes(current_user) and tenant_muestra_auditoria_fichajes()
     )
+    from app.services.fleet_overview_service import flota_hoy_para_panel
+    ctx['flota_hoy'] = flota_hoy_para_panel(current_user)
     return render_template('jefe_panel.html', **ctx)
 
 

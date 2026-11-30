@@ -115,7 +115,7 @@
       {% endif %}
 
       {% if show_eliminar %}
-      <form method="post" class="doc-toolbar-form" onsubmit="return confirm({{ _('¿Eliminar este documento validado? Quedará en el historial.')|tojson }});">
+      <form method="post" class="doc-toolbar-form" onsubmit="return spConfirm(this, {{ _('¿Eliminar este documento validado? Quedará en el historial.')|tojson|forceescape }});">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="accion" value="eliminar_aporte">
         <input type="hidden" name="aporte_id" value="{{ aporte.id }}">

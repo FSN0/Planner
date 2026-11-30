@@ -3,7 +3,7 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20260828f">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
 {% endblock %}
 
 {% block wrapper %}
@@ -113,15 +113,22 @@
                 </td>
                 <td data-sort-value="{{ (log.user.lastname|lower) if log.user else 'sistema' }}">
                   {% if log.user %}
-                    <span class="log-author-inline">
-                      <span class="table-link-primary" style="font-weight:600;">{{ _(log.user.name) }} {{ log.user.lastname }}</span>
-                      <span class="badge-soft badge-soft-gray">{{ log.user.role|upper }}</span>
+                    <span class="log-author-inline" title="{{ log.user.name }} {{ log.user.lastname }} · {{ role_label(log.user.role) }}">
+                      <span class="table-link-primary log-author-name" style="font-weight:600;">{{ _(log.user.name) }} {{ log.user.lastname }}</span>
+                      <span class="badge-soft badge-soft-gray log-author-role">{{ role_label(log.user.role) }}</span>
                     </span>
                   {% else %}
                     <span class="badge-soft badge-soft-slate">{{ _('Sistema') }}</span>
                   {% endif %}
                 </td>
-                <td data-sort-value="{{ log.action|lower }}" style="font-weight:600; color:#0369a1;">{{ log.action|tlog_action }}</td>
+                {% set _a = (log.action or '')|lower %}
+                {% set _tono = 'red' if ('elimin' in _a or 'borr' in _a or 'delete' in _a or 'deneg' in _a or 'baja' in _a or 'desactiv' in _a)
+                   else 'green' if ('crea' in _a or 'alta' in _a or 'nuev' in _a or 'aprob' in _a or 'create' in _a or 'cumpl' in _a)
+                   else 'violet' if ('imperson' in _a)
+                   else 'blue' if ('login' in _a or 'acceso' in _a or 'sesi' in _a)
+                   else 'amber' if ('modif' in _a or 'edit' in _a or 'cambi' in _a or 'update' in _a or 'asign' in _a)
+                   else 'slate' %}
+                <td data-sort-value="{{ log.action|lower }}"><span class="log-action log-action--{{ _tono }}">{{ log.action|tlog_action }}</span></td>
                 <td data-sort-value="{{ (log.detail or '')|lower }}"><span style="font-size:0.76rem; color:var(--color-text-secondary);">{{ log.detail|tlog_detail }}</span></td>
               </tr>
               {% else %}

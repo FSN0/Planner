@@ -14,7 +14,12 @@ from app.services.email_service import send_email, notificar_nueva_solicitud, no
 from app.services.core_assignment_service import CoreAssignmentService
 from app.utils.timezone_utils import today_local
 
-def process_assignment_action(actor_user, worker_id, target_obra_id, date_list, mode='check', overwrite=None, solicitud_id=None, notas=None):
+def process_assignment_action(actor_user, worker_id, target_obra_id, date_list, mode='check', overwrite=None, solicitud_id=None, notas=None, ignore_obra_ids=None):
+    """
+    ignore_obra_ids: obras que NO cuentan como conflicto en el check (p. ej. la
+    obra origen de un traslado, que se va a liberar). Solo se respetan las que
+    el actor puede gestionar; el resto siguen contando como conflicto.
+    """
     if overwrite is True:
         mode = 'overwrite'
     elif overwrite is False:
@@ -25,6 +30,11 @@ def process_assignment_action(actor_user, worker_id, target_obra_id, date_list, 
 
     if not worker or not target_obra:
         return {'success': False, 'error': 'Trabajador u Obra no encontrados'}
+
+    from app.services.obra_estado_service import obra_estado_cerrado
+    if obra_estado_cerrado(getattr(target_obra, 'estado', None)):
+        msg = f"La obra «{target_obra.nombre}» está {(target_obra.estado or '').lower()}: no se puede asignar personal."
+        return {'success': False, 'error': msg, 'message': msg}
 
     valid_dates = []
     for d in date_list:
@@ -79,6 +89,15 @@ def process_assignment_action(actor_user, worker_id, target_obra_id, date_list, 
     if not acts_office and not _en_custodia(target_obra):
         return {'success': False, 'error': 'No tienes permiso sobre la obra destino.'}
 
+    ignorar = set()
+    for _oid in (ignore_obra_ids or []):
+        try:
+            _oid = int(_oid)
+        except (TypeError, ValueError):
+            continue
+        if _oid != target_obra.id and _en_custodia(Obra.query.get(_oid)):
+            ignorar.add(_oid)
+
     # ==========================================
     # MODO DIRECTO (oficina o custodia con flag por rol)
     # ==========================================
@@ -89,7 +108,10 @@ def process_assignment_action(actor_user, worker_id, target_obra_id, date_list, 
             
             for d in valid_dates:
                 asigs = Asignacion.query.filter_by(user_id=worker.id, fecha=d).all()
-                asigs_reales = [a for a in asigs if a.obra_id != target_obra.id]
+                asigs_reales = [
+                    a for a in asigs
+                    if a.obra_id != target_obra.id and a.obra_id not in ignorar
+                ]
 
                 if asigs_reales:
                     count_conflict += 1
@@ -114,8 +136,10 @@ def process_assignment_action(actor_user, worker_id, target_obra_id, date_list, 
             if mode == 'pure_check':
                 return {'success': True, 'message': 'Sin conflictos'}
                 
-            return _handle_direct_assignment(actor_user, worker, target_obra, valid_dates, overwrite=False, solicitud_id=solicitud_id)
-            
+            # Sin conflictos reales: si había obra origen ignorada (traslado), se libera
+            # en la misma transacción (overwrite solo afecta a esas filas tras el check).
+            return _handle_direct_assignment(actor_user, worker, target_obra, valid_dates, overwrite=bool(ignorar), solicitud_id=solicitud_id)
+
         elif mode == 'overwrite':
             return _handle_direct_assignment(actor_user, worker, target_obra, valid_dates, overwrite=True, solicitud_id=solicitud_id)
         elif mode == 'keep_both':
@@ -143,10 +167,33 @@ def process_assignment_action(actor_user, worker_id, target_obra_id, date_list, 
             return {'success': False, 'error': 'No tienes permiso sobre la obra destino.'}
 
         # Misma resolución del pop-up de conflicto que admin (tras elegir en el modal).
-        if mode == 'overwrite':
-            return _handle_direct_assignment(actor_user, worker, target_obra, valid_dates, overwrite=True, solicitud_id=solicitud_id)
-        if mode == 'keep_both':
-            return _handle_direct_assignment(actor_user, worker, target_obra, valid_dates, overwrite=False, solicitud_id=solicitud_id)
+        # Pero los días ocupados en obras de OTROS jefes no se pisan: van a solicitud
+        # (antes «Sobrescribir» se saltaba el flujo y quitaba gente de obras ajenas).
+        if mode in ('overwrite', 'keep_both'):
+            dias_ajenos = []
+            for d in valid_dates:
+                for a in Asignacion.query.filter_by(user_id=worker.id, fecha=d).all():
+                    if a.obra_id == target_obra.id or a.obra_id in ignorar:
+                        continue
+                    if not _en_custodia(Obra.query.get(a.obra_id)):
+                        dias_ajenos.append(d)
+                        break
+            dias_propios = [d for d in valid_dates if d not in dias_ajenos]
+            res = {'success': True, 'action': 'assigned', 'message': ''}
+            if dias_propios:
+                res = _handle_direct_assignment(
+                    actor_user, worker, target_obra, dias_propios,
+                    overwrite=(mode == 'overwrite'), solicitud_id=solicitud_id,
+                )
+            if dias_ajenos:
+                sol, sol_status = _create_solicitud_concreta_obj(actor_user, worker, target_obra, dias_ajenos, notas=notas)
+                if sol_status == 'new':
+                    notificar_nueva_solicitud(sol, actor_user.name)
+                extra = f"Solicitud a oficina para {len(dias_ajenos)} día(s) en obras de otros jefes."
+                res = dict(res)
+                res['message'] = (res.get('message', '') + ' ' + extra).strip()
+                res['action'] = 'partial_request' if dias_propios else 'requested'
+            return res
         if mode == 'only_free':
             free_dates = []
             for d in valid_dates:
@@ -191,8 +238,14 @@ def process_assignment_action(actor_user, worker_id, target_obra_id, date_list, 
         from app.services.inercia_service import casa_en_fecha
 
         for d in valid_dates:
-            asigs_dia = Asignacion.query.filter_by(user_id=worker.id, fecha=d).all()
-            
+            asigs_dia_todas = Asignacion.query.filter_by(user_id=worker.id, fecha=d).all()
+            asigs_dia = [a for a in asigs_dia_todas if a.obra_id not in ignorar]
+
+            if asigs_dia_todas and not asigs_dia:
+                # Solo estaba en la obra origen del traslado (propia): día automático.
+                dias_auto.append(d)
+                continue
+
             if not asigs_dia:
                 casa_id = casa_en_fecha(worker.id, d)
                 if casa_id == target_obra.id:
@@ -484,7 +537,7 @@ def _handle_direct_assignment(actor, worker, obra, dates, overwrite, solicitud_i
     return {
         'success': True,
         'action': 'assigned',
-        'message': f'Asignación realizada ({count} días).',
+        'message': f'Asignación realizada ({count} día{"" if count == 1 else "s"}).',
     }
 
 def process_unassign_action(actor_user, worker_id, target_obra_id, date_list, mode='selected', assignment_refs=None, notas=None, allow_past=False):
@@ -606,6 +659,27 @@ def process_unassign_action(actor_user, worker_id, target_obra_id, date_list, mo
             else 'Se han añadido los días a una solicitud existente.'
         )
         return {'success': True, 'action': 'requested', 'message': msg}
+
+    # Borrado directo: fuera de oficina, solo en obras bajo su custodia (igual que
+    # al asignar). Antes un jefe podía quitar gente de obras de otros jefes.
+    if not acts_office:
+        _obras_ids = {oid for _, oid, _ in rows}
+        if target_obra_id:
+            _obras_ids.add(target_obra_id)
+        _propias = {
+            o.id for o in Obra.query.filter(Obra.id.in_(_obras_ids)).all()
+            if o.jefe_obra_id and o.jefe_obra_id in custody_ids
+        } if _obras_ids else set()
+        _ajenas = _obras_ids - _propias
+        if _ajenas:
+            rows = [r for r in rows if r[1] in _propias]
+            if not rows and (not target_obra_id or target_obra_id in _ajenas):
+                return {
+                    'success': False,
+                    'permission_denied': True,
+                    'message': 'No puedes quitar personal de obras que no son tuyas.',
+                }
+            fechas_con_asignacion = [fecha for _, _, fecha in rows]
 
     count = len(rows)
     fechas_borradas = [fecha.strftime('%d/%m/%Y') for _, _, fecha in rows]

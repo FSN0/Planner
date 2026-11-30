@@ -1017,3 +1017,67 @@ body.kanban-is-dragging .kanban-works-stage.is-overflow-right .kanban-works-edge
         display: block;
     }
 }
+/* --- Ausentes hoy (vacaciones/baja aprobadas): visibles pero no arrastrables --- */
+.kanban-libres-stat--absent strong { font-size: 0.78rem; color: #b45309; }
+.kanban-libres-section-title {
+    display: flex; align-items: center; gap: 0.35rem;
+    margin: 0.9rem 0 0.45rem; padding: 0.6rem 0.25rem 0;
+    border-top: 1px solid #e2e8f0;
+    font-size: 0.65rem; font-weight: 700; letter-spacing: 0.04em;
+    text-transform: uppercase; color: #64748b;
+}
+.worker-chip-absent {
+    margin-bottom: 0.4rem; padding: 0.45rem 0.55rem;
+    border-radius: 8px; border: 1px solid #fde68a; border-left: 4px solid #cbd5e1;
+    background: #fffbeb; cursor: default;
+}
+.worker-chip-absent-row { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; }
+.worker-chip-absent-name {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: 0.82rem; font-weight: 600; color: #475569; text-decoration: none;
+}
+.worker-chip-absent-name:hover { color: #1e293b; text-decoration: underline; }
+.worker-chip-absent-tag {
+    flex-shrink: 0; padding: 1px 6px; border-radius: 999px;
+    background: #fef3c7; color: #92400e; font-size: 0.62rem; font-weight: 700;
+}
+.worker-chip-absent-meta { margin-top: 2px; font-size: 0.7rem; color: #94a3b8; }
+
+/* Coche asignado ese día en la tarjeta del operario */
+.worker-chip-car {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 0 6px; border-radius: 5px;
+    background: #eff6ff; color: #1d4ed8 !important;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.68rem; font-weight: 700; letter-spacing: .02em;
+    text-decoration: none !important; white-space: nowrap;
+}
+.worker-chip-car i { font-size: 0.62rem; }
+.worker-chip-car:hover { background: #dbeafe; }
+
+/* «Solo con personal»: ocultar obras sin nadie hoy */
+.kanban-works-wrapper.solo-con-personal .kanban-col-wrapper.is-empty-today { display: none !important; }
+
+/* Obra sin nadie hoy: caja compacta con texto (sigue siendo zona de soltar) */
+.obra-card .worker-list-body:not(:has(.worker-chip)) {
+    min-height: 54px;
+    display: flex; align-items: center; justify-content: center;
+}
+.obra-card .worker-list-body:not(:has(.worker-chip))::before {
+    content: attr(data-empty-label);
+    font-size: .72rem; color: #94a3b8; font-style: italic;
+}
+
+/* v2.0 — Mini-agenda de la semana en la cabecera de cada obra del tablero. */
+.obra-card .header-subtitle { display: flex; align-items: flex-end; justify-content: space-between; gap: .5rem; }
+.kb-week { display: inline-flex; gap: 3px; align-items: flex-end; margin-left: auto; }
+.kb-week-day { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.kb-week-day i { font-style: normal; font-size: .5rem; font-weight: 700; color: #64748b; line-height: 1; }
+.kb-week-day.is-off i { color: #cbd5e1; }
+.kb-week-bar { display: flex; align-items: flex-end; width: 9px; height: 16px; border-radius: 3px; background: rgba(255,255,255,.65); overflow: hidden; }
+.kb-week-bar > span { display: block; width: 100%; background: #16a34a; border-radius: 2px 2px 0 0; }
+.kb-week-day.is-off .kb-week-bar { background: rgba(255,255,255,.35); }
+.kb-week-day.is-sel .kb-week-bar { box-shadow: 0 0 0 1.5px #0f172a55; }
+.kb-week-day.is-sel i { color: #0f172a; }
+.kb-count { display: inline-flex; align-items: center; gap: .25rem; background: rgba(255,255,255,.75); border-radius: 999px; padding: .05rem .45rem; font-size: .72rem; color: #0f172a; }
+.kb-count i { font-size: .6rem; color: #64748b; }

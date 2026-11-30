@@ -2,7 +2,7 @@
 {% block title %}{{ _('Certificación de horario') }}{% endblock %}
 {% block body_class %}layout-admin{% endblock %}
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261005sub">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/certificacion.css') }}?v=20261015perf1">
 {% endblock %}
 {% block wrapper %}
@@ -111,7 +111,7 @@
               {{ o.nombre }}
             </strong>
             <small>
-              {{ cert_hub_desglose(row, row.n_empresas ~ ' ' ~ _('empresas')) }}
+              {{ cert_hub_desglose(row, row.n_empresas ~ ' ' ~ (_('empresa') if row.n_empresas == 1 else _('empresas'))) }}
             </small>
           </span>
           <span class="cert-hub-vol">{{ row.horas }} h</span>
@@ -135,7 +135,7 @@
               {{ c.nombre }}
             </strong>
             <small>
-              {{ cert_hub_desglose(row, row.n_obras ~ ' ' ~ _('obras')) }}
+              {{ cert_hub_desglose(row, row.n_obras ~ ' ' ~ (_('obra') if row.n_obras == 1 else _('obras'))) }}
             </small>
           </span>
           <span class="cert-pill {{ estado_cls.get(row.estado, 'is-muted') }}">{{ estado_txt.get(row.estado, row.estado) }}</span>

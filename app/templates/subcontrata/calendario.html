@@ -2,9 +2,9 @@
 {% block title %}{{ _('Calendario') }} · {{ company.nombre }}{% endblock %}
 {% block body_class %}layout-admin{% endblock %}
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261005sub">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/acceso.css') }}?v=20261006sub">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/universal_calendar.css') }}?v=20260921past">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/universal_calendar.css') }}?v=20261130a">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/certificacion.css') }}?v=20261006a">
 <style>
   .sub-cal-switch {
@@ -78,10 +78,9 @@
 </div>
 {% endblock %}
 {% block extra_js %}
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.8/locales-all.global.min.js"></script>
 <script src="{{ url_for('static', filename='js/fichaje_estado.js') }}"></script>
-<script src="{{ url_for('static', filename='js/universal_calendar.js') }}?v=20261012portal"></script>
+<script src="{{ url_for('static', filename='js/universal_calendar.js') }}?v=20261130b"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   var modo = {{ modo|tojson }};

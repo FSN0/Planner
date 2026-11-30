@@ -126,6 +126,12 @@
 {% endblock %}
 
 {% block empleado_content %}
+<style>
+  .fichaje-aviso-olvido { display:flex; gap:.6rem; align-items:flex-start; margin:0 0 1rem; padding:.75rem .9rem;
+    border-radius:10px; background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; font-size:.88rem; line-height:1.4; }
+  .fichaje-aviso-olvido i { margin-top:.15rem; color:#ea580c; }
+  .fichaje-aviso-olvido span { display:block; color:#b45309; font-size:.8rem; }
+</style>
 {% set dias_semana = [_('Lunes'), _('Martes'), _('Miércoles'), _('Jueves'), _('Viernes'), _('Sábado'), _('Domingo')] %}
 {% set meses = [_('enero'), _('febrero'), _('marzo'), _('abril'), _('mayo'), _('junio'), _('julio'),
                 _('agosto'), _('septiembre'), _('octubre'), _('noviembre'), _('diciembre')] %}
@@ -133,6 +139,17 @@
 <div class="empleado-card empleado-fichar-wrap">
   <h2 class="mb-3"><i class="fas fa-fingerprint mr-2 text-success"></i>{{ _('Fichar') }}</h2>
   <p class="empleado-muted mb-3">{{ _('Registra entrada, pausas y salida desde el ordenador, igual que en el móvil.') }}</p>
+
+  {% if jornadas_sin_cerrar %}
+  <div class="fichaje-aviso-olvido" role="alert">
+    <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+    <div>
+      <strong>{{ _('No fichaste la salida') }}:</strong>
+      {% for d in jornadas_sin_cerrar %}{{ d.strftime('%d/%m') }}{% if not loop.last %}, {% endif %}{% endfor %}.
+      <span>{{ _('Esas horas no cuentan hasta que se corrijan. Avisa a tu responsable para que añada la salida.') }}</span>
+    </div>
+  </div>
+  {% endif %}
 
   <div class="fichaje"
        data-url-fichar="{{ url_for('empleado.api_fichar') }}"
@@ -255,5 +272,5 @@
 {% endblock %}
 
 {% block empleado_extra_js %}
-<script src="{{ url_for('static', filename='js/operario-fichaje.js') }}"></script>
+<script src="{{ url_for('static', filename='js/operario-fichaje.js') }}?v=20261130a"></script>
 {% endblock %}

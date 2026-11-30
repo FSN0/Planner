@@ -51,19 +51,21 @@ def log_nueva_solicitud_vehiculo(solicitud):
     )
 
 
-def vehicle_candidate_states(fecha_inicio, fecha_fin, *, empleado_id=None):
+def vehicle_candidate_states(fecha_inicio, fecha_fin, *, empleado_id=None, dias=None):
     """
     Disponibilidad de cada vehículo activo en [fecha_inicio, fecha_fin].
     FREE / PARTIAL / BUSY (días con asignación efectiva que ocupa de verdad).
-    Retorna (lista Vehiculo, {vehiculo_id: {status, days_busy, ocupante}}).
+    ``dias``: si se pasa, solo cuentan esos días (p. ej. laborables pedidos).
+    Retorna (lista Vehiculo, {vehiculo_id: {status, days_busy, ocupante_id, ocupante_ids}}).
     """
     from app.models import AsignacionVehiculo
-    from app.services.leave_service import user_has_approved_leave
+    from app.services.leave_service import build_leaves_by_user, leave_covering
 
     if not fecha_inicio or not fecha_fin:
         return [], {}
 
-    total_days = (fecha_fin - fecha_inicio).days + 1
+    dias_set = set(dias) if dias else None
+    total_days = len(dias_set) if dias_set else (fecha_fin - fecha_inicio).days + 1
     if total_days < 1:
         return [], {}
 
@@ -81,18 +83,26 @@ def vehicle_candidate_states(fecha_inicio, fecha_fin, *, empleado_id=None):
         AsignacionVehiculo.estado == 'efectiva',
     ).all()
 
+    leaves = build_leaves_by_user(
+        {av.user_id for av in asignaciones}, fecha_inicio, fecha_fin
+    )
     busy_dates = {}  # vid -> set(dates)
     ocupante = {}  # vid -> user_id del ocupante más reciente (si hay)
+    ocupantes = {}  # vid -> {user_id: nº días}
     for av in asignaciones:
         if getattr(av, 'estado', 'efectiva') == 'no_usada':
             continue
-        if user_has_approved_leave(av.user_id, av.fecha):
+        if dias_set is not None and av.fecha not in dias_set:
+            continue
+        if leave_covering(leaves.get(av.user_id), av.fecha) is not None:
             continue
         # El propio solicitante con ese coche no cuenta como conflicto de flota
         if empleado_id and av.user_id == empleado_id:
             continue
         busy_dates.setdefault(av.vehiculo_id, set()).add(av.fecha)
         ocupante[av.vehiculo_id] = av.user_id
+        _occ = ocupantes.setdefault(av.vehiculo_id, {})
+        _occ[av.user_id] = _occ.get(av.user_id, 0) + 1
 
     states = {}
     for v in vehiculos:
@@ -107,6 +117,7 @@ def vehicle_candidate_states(fecha_inicio, fecha_fin, *, empleado_id=None):
             'status': status,
             'days_busy': days_busy,
             'ocupante_id': ocupante.get(v.id),
+            'ocupante_ids': ocupantes.get(v.id, {}),
         }
     return vehiculos, states
 
@@ -195,6 +206,51 @@ class VehicleSolicitudService:
         return q.order_by(SolicitudVehiculo.created_at.desc()).all()
 
     @staticmethod
+    def cancelar_por_autor(solicitud, actor):
+        """El solicitante retira su solicitud abierta (igual que en solicitudes de personal)."""
+        if not actor or solicitud.requested_by_id != getattr(actor, 'id', None):
+            raise ValueError("Solo quien pidió el vehículo puede cancelar la solicitud.")
+        if solicitud.estado not in ('PENDIENTE', 'EN_PROCESO'):
+            raise ValueError("Solo se pueden cancelar solicitudes abiertas.")
+        solicitud.estado = 'CANCELADA'
+        solicitud.resolved_at = utc_now()
+        solicitud.resolved_by_id = actor.id
+        db.session.commit()
+        return "Solicitud de vehículo cancelada."
+
+    @staticmethod
+    def dias_efectivos(solicitud):
+        """
+        Días que de verdad cubre la solicitud. Al crearla ya se quitan fines de
+        semana (salvo que se pidan), festivos y días pasados, pero solo se guarda
+        el rango inicio-fin: al aprobar hay que aplicar el mismo filtro para no
+        asignar sábados, domingos y festivos que nadie pidió.
+        Fines de semana: se incluyen solo si el propio rango empieza o acaba en uno.
+        """
+        from app.models import Festivo
+        from app.utils.timezone_utils import today_local
+
+        ini, fin = solicitud.fecha_inicio, solicitud.fecha_fin
+        if not ini or not fin:
+            return []
+        incluye_finde = ini.weekday() >= 5 or fin.weekday() >= 5
+        festivos = {
+            f.fecha for f in Festivo.query.filter(
+                Festivo.fecha >= ini, Festivo.fecha <= fin
+            ).all()
+        }
+        hoy = today_local()
+        out = []
+        curr = ini
+        while curr <= fin:
+            if (curr >= hoy
+                    and (incluye_finde or curr.weekday() < 5)
+                    and curr not in festivos):
+                out.append(curr)
+            curr += timedelta(days=1)
+        return out
+
+    @staticmethod
     def resolve(solicitud, decision, actor, *, overwrite=True, vehiculo_id=None):
         """
         decision: 'aceptar' | 'denegar'
@@ -205,6 +261,8 @@ class VehicleSolicitudService:
         """
         if not can_resolve_solicitudes_flota(actor):
             raise PermissionError("No tienes permiso para resolver solicitudes de vehículo.")
+        if solicitud.estado not in ('PENDIENTE', 'EN_PROCESO'):
+            raise ValueError("Esta solicitud ya está resuelta.")
 
         decision = (decision or '').lower()
         if decision in ('denegar', 'deny', 'rechazar'):
@@ -241,11 +299,7 @@ class VehicleSolicitudService:
         elif not vid and accion == 'DESASIGNAR':
             raise ValueError("Solicitud de desasignación sin vehículo.")
 
-        days = []
-        curr = solicitud.fecha_inicio
-        while curr <= solicitud.fecha_fin:
-            days.append(curr)
-            curr += timedelta(days=1)
+        days = VehicleSolicitudService.dias_efectivos(solicitud)
 
         count = 0
         omitidos_ausencia = 0
@@ -259,18 +313,49 @@ class VehicleSolicitudService:
                 ):
                     count += 1
         else:
+            from app.models import AsignacionVehiculo
             from app.services.leave_service import user_has_approved_leave
+            desplazados = {}  # user_id -> [fechas] que pierden el coche
             for d in days:
                 if user_has_approved_leave(solicitud.empleado_id, d):
                     omitidos_ausencia += 1
                     continue
+                if overwrite:
+                    for (otro_id,) in AsignacionVehiculo.query.filter(
+                        AsignacionVehiculo.vehiculo_id == solicitud.vehiculo_id,
+                        AsignacionVehiculo.fecha == d,
+                        AsignacionVehiculo.estado == 'efectiva',
+                        AsignacionVehiculo.user_id != solicitud.empleado_id,
+                    ).with_entities(AsignacionVehiculo.user_id).all():
+                        desplazados.setdefault(otro_id, []).append(d)
                 CoreVehicleAssignmentService.asignar(
                     solicitud.vehiculo_id, solicitud.empleado_id, d,
                     actor.id, "Resolución de Solicitud Vehículo",
                     solicitud_id=solicitud.id, overwrite=overwrite,
-                    registrar_log=False,
+                    registrar_log=False, notas=solicitud.notas,
                 )
                 count += 1
+
+        if accion != 'DESASIGNAR' and desplazados:
+            # Dejar rastro de a quién se le quitó el coche (antes no quedaba nada).
+            from app.utils import register_log
+            veh = Vehiculo.query.get(solicitud.vehiculo_id)
+            veh_txt = veh.label() if veh else f"#{solicitud.vehiculo_id}"
+            for otro_id, fechas_perdidas in desplazados.items():
+                fechas_perdidas = sorted(fechas_perdidas)
+                rango = fechas_perdidas[0].strftime('%d/%m/%Y')
+                if len(fechas_perdidas) > 1:
+                    rango += ' → ' + fechas_perdidas[-1].strftime('%d/%m/%Y')
+                register_log(
+                    user_id=actor.id,
+                    category='planificacion',
+                    action='Vehículo reasignado por solicitud',
+                    detail=(
+                        f"Vehículo: {veh_txt} | Pierde el coche {len(fechas_perdidas)} día(s) "
+                        f"({rango}) por la solicitud #{solicitud.id}"
+                    ),
+                    target_user_id=otro_id,
+                )
 
         if count and days:
             CoreVehicleAssignmentService.registrar_log_rango(

@@ -21,7 +21,7 @@
             {{ row.vehiculo_label }}
           {% endif %}
         </td>
-        <td>{% if row.km is not none %}{{ '%.0f'|format(row.km) }}{% else %}—{% endif %}</td>
+        <td>{% if row.km is not none %}{{ '{:,.0f}'.format(row.km).replace(',', '.') }} km{% else %}—{% endif %}</td>
         <td>{{ row.conductor or '—' }}</td>
       </tr>
       {% endfor %}

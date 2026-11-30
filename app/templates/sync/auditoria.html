@@ -3,9 +3,9 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20260922b">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/person_day_timeline.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/auditoria_fichajes.css') }}?v=20261102q">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/auditoria_fichajes.css') }}?v=20261130d">
 {% endblock %}
 
 {% block wrapper %}
@@ -198,6 +198,12 @@
       <div class="aud-card" style="padding:0.5rem 1rem;">
         <table class="aud-table" id="audHistTable">
           <thead>
+            <tr class="aud-th-group">
+              <th colspan="3"></th>
+              <th colspan="4" title="{{ _('Estas horas son las que hay en Odoo. El Registro de jornada cuenta los fichajes guardados en la app y puede no coincidir si RRHH corrigió en Odoo.') }}">
+                {{ _('Según Odoo') }} <i class="fas fa-info-circle"></i>
+              </th>
+            </tr>
             <tr>
               <th data-sort="fecha">{{ _('Fecha') }}</th>
               <th data-sort="operario">{{ _('Persona') }}</th>

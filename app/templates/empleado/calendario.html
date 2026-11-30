@@ -1,7 +1,57 @@
 {% extends 'empleado/_shell.html' %}
 {% block empleado_title %}{{ _('Mi calendario') }}{% endblock %}
 
+{% block empleado_extra_css %}
+<style>
+  .admin-panel > h2 { font-size: 1.1rem; font-weight: 700; color: #0f172a; margin-bottom: .5rem; }
+  .ag-list { list-style: none; margin: 0; padding: 0; }
+  .ag-dia { display: flex; gap: .75rem; padding: .6rem 0; border-bottom: 1px solid #eef2f7; }
+  .ag-dia:last-child { border-bottom: 0; }
+  .ag-fecha { flex: 0 0 3.1rem; text-align: center; border-radius: .6rem; background: #f1f5f9; padding: .3rem 0; color: #475569; line-height: 1.1; }
+  .ag-fecha b { display: block; font-size: 1.15rem; color: #0f172a; }
+  .ag-fecha small { font-size: .68rem; text-transform: uppercase; letter-spacing: .03em; }
+  .ag-dia.is-hoy .ag-fecha { background: #16a34a; color: #dcfce7; }
+  .ag-dia.is-hoy .ag-fecha b { color: #fff; }
+  .ag-body { flex: 1; min-width: 0; font-size: .85rem; color: #334155; }
+  .ag-obra { font-weight: 650; color: #0f172a; white-space: normal; }
+  .ag-obra code { font-size: .74rem; color: #64748b; background: none; padding: 0; margin-right: .25rem; }
+  .ag-meta { font-size: .76rem; color: #64748b; margin-top: .1rem; }
+  .ag-meta a { color: #2563eb; }
+  .ag-libre { color: #94a3b8; font-style: italic; }
+  .ag-chip { display: inline-block; font-size: .72rem; border-radius: 999px; padding: .05rem .5rem; margin-top: .2rem; }
+  .ag-chip--aus { background: #fef3c7; color: #92400e; }
+  .ag-chip--car { background: #e0f2fe; color: #075985; font-family: ui-monospace, monospace; }
+</style>
+{% endblock %}
+
 {% block empleado_content %}
+{% if agenda %}
+<section class="admin-panel mb-3">
+  <h2>{{ _('Hoy y próximos días') }}</h2>
+  <ul class="ag-list">
+    {% for d in agenda %}
+    <li class="ag-dia{% if d.es_hoy %} is-hoy{% endif %}">
+      <div class="ag-fecha"><small>{{ _('Hoy') if d.es_hoy else d.dia }}</small><b>{{ d.fecha.day }}</b></div>
+      <div class="ag-body">
+        {% if d.ausencia %}<span class="ag-chip ag-chip--aus"><i class="fas fa-umbrella-beach"></i> {{ d.ausencia }}</span>
+        {% elif not d.obras %}<span class="ag-libre">{{ _('Sin obra asignada') }}</span>{% endif %}
+        {% for o in d.obras %}
+        <div class="ag-obra">{% if o.codigo %}<code>{{ o.codigo }}</code>{% endif %}{{ o.nombre }}</div>
+        {% if o.ubicacion or o.mapa or o.jefe %}
+        <div class="ag-meta">
+          {% if o.mapa %}<a href="{{ o.mapa }}" target="_blank" rel="noopener"><i class="fas fa-map-marker-alt"></i> {{ o.ubicacion or _('Cómo llegar') }}</a>
+          {% elif o.ubicacion %}<i class="fas fa-map-marker-alt"></i> {{ o.ubicacion }}{% endif %}
+          {% if o.jefe %}{% if o.ubicacion or o.mapa %} · {% endif %}{{ _('Jefe de obra') }}: {{ o.jefe }}{% endif %}
+        </div>
+        {% endif %}
+        {% endfor %}
+        {% if d.coche %}<span class="ag-chip ag-chip--car"><i class="fas fa-car"></i> {{ d.coche }}</span>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 <section class="admin-panel">
   <h2>{{ _('Mi calendario') }}</h2>
   <p class="empleado-muted">{% if worker.role == 'jefe_obra' %}{{ _('Obras que diriges los días que tienen personal. Pasa el cursor para ver quién está asignado.') }}{% else %}{{ _('Solo lectura: tus asignaciones.') }}{% endif %}</p>
@@ -10,10 +60,9 @@
 {% endblock %}
 
 {% block empleado_extra_js %}
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.8/locales-all.global.min.js"></script>
 <script src="{{ url_for('static', filename='js/fichaje_estado.js') }}"></script>
-<script src="{{ url_for('static', filename='js/universal_calendar.js') }}?v=20260904s"></script>
+<script src="{{ url_for('static', filename='js/universal_calendar.js') }}?v=20261130b"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   window.empleadoCalendar = new UniversalCalendarManager('empleado-calendar', {

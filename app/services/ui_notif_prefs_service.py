@@ -52,11 +52,32 @@ def is_enabled(user, key: str) -> bool:
     return bool(get_prefs(user).get(key, True))
 
 
+# Avisos que solo tienen sentido si el usuario ve ese módulo.
+_MODULO_DE_AVISO = {
+    'contratacion': 'contratacion',
+    'solicitudes': 'solicitudes',
+    'logs': 'logs',
+    'logs_laboral': 'logs',
+}
+
+
+def _ve_modulo(user, key: str) -> bool:
+    modulo = _MODULO_DE_AVISO.get(key)
+    if not modulo:
+        return True
+    try:
+        from app.services.permission_service import user_can
+        return bool(user_can(user, modulo, 'r'))
+    except Exception:
+        return True
+
+
 def catalog_for_ui(user) -> list[dict[str, Any]]:
     prefs = get_prefs(user)
     return [
         {'key': key, 'label': label, 'enabled': prefs[key]}
         for key, label in NOTIF_KEYS
+        if _ve_modulo(user, key)
     ]
 
 
@@ -66,7 +87,8 @@ def save_prefs(user, payload: dict | None = None, *, form=None) -> dict[str, boo
     if form is not None:
         cleaned: dict[str, bool] = {}
         for key in ALL_KEYS:
-            cleaned[key] = bool(form.get(f'ui_notif__{key}'))
+            # Los avisos que no se le enseñan (módulo sin permiso) conservan su valor.
+            cleaned[key] = bool(form.get(f'ui_notif__{key}')) if _ve_modulo(user, key) else current[key]
     elif isinstance(payload, dict):
         cleaned = dict(current)
         for key in ALL_KEYS:

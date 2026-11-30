@@ -31,7 +31,7 @@
                   <td class="text-center">
                     {% if es_admin %}
                       <button type="button" class="btn-unassign no-row-nav"
-                              onclick="confirmUnassign('{{ item.worker.id }}', '{{ item.worker.name }} {{ item.worker.lastname }}')"
+                              onclick="confirmUnassign({{ item.worker.id|tojson|forceescape }}, {{ ((item.worker.name or '') ~ ' ' ~ (item.worker.lastname or ''))|trim|tojson|forceescape }})"
                               title="{{ _('Desasignar') }}">
                         <i class="fas fa-times-circle" style="font-size:0.7rem;"></i>
                       </button>
@@ -101,10 +101,10 @@
                     </tr>
                     <tr class="filter-row">
                       <th></th>
-                      <th><input class="table-filter-input no-row-nav" data-col="1" placeholder="…"></th>
-                      <th><input class="table-filter-input no-row-nav" data-col="2" placeholder="…"></th>
-                      <th><input class="table-filter-input no-row-nav" data-col="3" placeholder="…" title="{{ _('Filtrar etiquetas') }}"></th>
-                      <th><input class="table-filter-input no-row-nav" data-col="4" placeholder="…"></th>
+                      <th><input class="table-filter-input no-row-nav" data-col="1" placeholder="{{ _('Filtrar') }}"></th>
+                      <th><input class="table-filter-input no-row-nav" data-col="2" placeholder="{{ _('Filtrar') }}"></th>
+                      <th><input class="table-filter-input no-row-nav" data-col="3" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar etiquetas') }}"></th>
+                      <th><input class="table-filter-input no-row-nav" data-col="4" placeholder="{{ _('Filtrar') }}"></th>
                       <th></th>
                     </tr>
                   </thead>

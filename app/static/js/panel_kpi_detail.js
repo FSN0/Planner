@@ -305,10 +305,9 @@
 
   function open(kind, fecha) {
     state.kind = kind;
-    state.fecha =
-      fecha ||
-      (kind === 'auditoria' ? '' : state.today) ||
-      state.today;
+    // Auditoría sin fecha = todos los pendientes (lo mismo que cuenta el KPI).
+    // Antes «'' || today» forzaba hoy y el detalle salía vacío frente a 657.
+    state.fecha = fecha || (kind === 'auditoria' ? '' : state.today);
     state.filterText = '';
     state.sortCol = null;
     state.sortDir = 'asc';

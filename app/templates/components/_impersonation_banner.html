@@ -1,14 +1,15 @@
 {% if impersonacion_activa %}
-<div class="alert alert-warning border-0 rounded-0 mb-0 text-center" data-impersonation-banner="1" style="background:#fde68a;color:#78350f;">
-  <strong>{{ _('Viendo como otro usuario:') }}</strong>
-  {{ _('estás en la sesión de') }}
+<div class="alert alert-warning border-0 rounded-0 mb-0 text-center" data-impersonation-banner="1" style="background:#fde68a;color:#78350f;font-size:.82rem;line-height:1.3;padding:.35rem .75rem;">
+  <span class="d-none d-sm-inline"><strong>{{ _('Viendo como otro usuario:') }}</strong>
+  {{ _('estás en la sesión de') }}</span>
+  <span class="d-sm-none">{{ _('Como') }}</span>
   <strong>{{ current_user.name }} {{ current_user.lastname }}</strong>.
   {% if impersonador_label %}
   <span class="d-none d-md-inline">({{ _('tu cuenta:') }} {{ impersonador_label }})</span>
   {% endif %}
   <form method="POST" action="{{ url_for('auth.stop_impersonate') }}" class="d-inline" style="margin-left:.5rem;">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button type="submit" class="btn btn-sm btn-outline-dark">
+    <button type="submit" class="btn btn-sm btn-outline-dark" style="font-size:.75rem;padding:.1rem .5rem;">
       {{ _('Volver a mi cuenta') }}
     </button>
   </form>

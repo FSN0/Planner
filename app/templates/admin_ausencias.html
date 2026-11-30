@@ -3,7 +3,7 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20260828f">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
 <style>
   /* Ancho completo del main (sin columna vacía a la derecha) */
   .admin-main.aus-page {
@@ -225,18 +225,24 @@
       {% endif %}
     {% endwith %}
 
-    <div class="aus-kpis">
-      <div class="aus-kpi aus-kpi--now">
-        <span class="aus-kpi-label">{{ _('En curso hoy') }}</span>
-        <span class="aus-kpi-value">{{ en_curso_rows|length }}</span>
+    <div class="list-kpis">
+      <div class="list-kpi">
+        <span class="list-kpi-ico {{ 'list-kpi-ico--amber' if en_curso_rows else '' }}"><i class="fas fa-umbrella-beach"></i></span>
+        <span><span class="list-kpi-val">{{ en_curso_rows|length }}</span><br><span class="list-kpi-lab">{{ _('En curso hoy') }}</span></span>
       </div>
-      <div class="aus-kpi aus-kpi--next">
-        <span class="aus-kpi-label">{{ _('Próximas') }} ({{ horizon_days }}d)</span>
-        <span class="aus-kpi-value">{{ proximas_rows|length }}</span>
+      <div class="list-kpi">
+        <span class="list-kpi-ico list-kpi-ico--blue"><i class="fas fa-calendar-alt"></i></span>
+        <span><span class="list-kpi-val">{{ proximas_rows|length }}</span><br><span class="list-kpi-lab">{{ _('Próximas') }}</span><br><span class="list-kpi-sub">{{ _('próximos {n} días').replace('{n}', horizon_days|string) }}</span></span>
       </div>
-      <div class="aus-kpi {% if conflictos %}aus-kpi--warn{% endif %}">
-        <span class="aus-kpi-label">{{ _('Conflictos') }}</span>
-        <span class="aus-kpi-value">{{ conflictos|length }}</span>
+      {% if pendientes is defined %}
+      <div class="list-kpi">
+        <span class="list-kpi-ico {{ 'list-kpi-ico--violet' if pendientes else '' }}"><i class="fas fa-inbox"></i></span>
+        <span><span class="list-kpi-val">{{ pendientes|length }}</span><br><span class="list-kpi-lab">{{ _('Por aprobar') }}</span></span>
+      </div>
+      {% endif %}
+      <div class="list-kpi" title="{{ _('Ausencias que chocan con asignaciones en obra') }}">
+        <span class="list-kpi-ico {{ 'list-kpi-ico--red' if conflictos else '' }}"><i class="fas fa-exclamation-triangle"></i></span>
+        <span><span class="list-kpi-val">{{ conflictos|length }}</span><br><span class="list-kpi-lab">{{ _('Conflictos') }}</span></span>
       </div>
     </div>
 
@@ -326,10 +332,10 @@
                 {% if puede_resolver %}<th class="text-right">{{ _('Acción') }}</th>{% endif %}
               </tr>
               <tr class="filter-row">
-                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausConflictosTable', 0, this.value)" placeholder="…"></th>
-                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausConflictosTable', 1, this.value)" placeholder="…"></th>
-                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausConflictosTable', 2, this.value)" placeholder="…"></th>
-                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausConflictosTable', 3, this.value)" placeholder="…"></th>
+                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausConflictosTable', 0, this.value)" placeholder="{{ _('Filtrar') }}"></th>
+                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausConflictosTable', 1, this.value)" placeholder="{{ _('Filtrar') }}"></th>
+                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausConflictosTable', 2, this.value)" placeholder="{{ _('Filtrar') }}"></th>
+                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausConflictosTable', 3, this.value)" placeholder="{{ _('Filtrar') }}"></th>
                 {% if puede_resolver %}<th></th>{% endif %}
               </tr>
             </thead>
@@ -363,7 +369,8 @@
     </section>
     {% endif %}
 
-    <section class="aus-acc" data-aus-acc>
+    {# Quién falta hoy es lo que más se consulta: abierto si hay alguien. #}
+    <section class="aus-acc" data-aus-acc {% if en_curso_rows %}data-open-default="1"{% endif %}>
       <button type="button" class="aus-acc-toggle" aria-expanded="false">
         <span class="aus-acc-icon aus-acc-icon--violet"><i class="fas fa-umbrella-beach"></i></span>
         <span class="aus-acc-text">
@@ -399,12 +406,12 @@
                 </th>
               </tr>
               <tr class="filter-row">
-                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausEnCursoTable', 0, this.value)" placeholder="…"></th>
-                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausEnCursoTable', 1, this.value)" placeholder="…"></th>
-                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausEnCursoTable', 2, this.value)" placeholder="…"></th>
-                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausEnCursoTable', 3, this.value)" placeholder="…"></th>
-                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausEnCursoTable', 4, this.value)" placeholder="…"></th>
-                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausEnCursoTable', 5, this.value)" placeholder="…"></th>
+                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausEnCursoTable', 0, this.value)" placeholder="{{ _('Filtrar') }}"></th>
+                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausEnCursoTable', 1, this.value)" placeholder="{{ _('Filtrar') }}"></th>
+                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausEnCursoTable', 2, this.value)" placeholder="{{ _('Filtrar') }}"></th>
+                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausEnCursoTable', 3, this.value)" placeholder="{{ _('Filtrar') }}"></th>
+                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausEnCursoTable', 4, this.value)" placeholder="{{ _('Filtrar') }}"></th>
+                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausEnCursoTable', 5, this.value)" placeholder="{{ _('Filtrar') }}"></th>
               </tr>
             </thead>
             <tbody>
@@ -481,13 +488,13 @@
                 </th>
               </tr>
               <tr class="filter-row">
-                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausProximasTable', 0, this.value)" placeholder="…"></th>
-                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausProximasTable', 1, this.value)" placeholder="…"></th>
-                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausProximasTable', 2, this.value)" placeholder="…"></th>
-                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausProximasTable', 3, this.value)" placeholder="…"></th>
-                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausProximasTable', 4, this.value)" placeholder="…"></th>
-                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausProximasTable', 5, this.value)" placeholder="…"></th>
-                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausProximasTable', 6, this.value)" placeholder="…"></th>
+                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausProximasTable', 0, this.value)" placeholder="{{ _('Filtrar') }}"></th>
+                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausProximasTable', 1, this.value)" placeholder="{{ _('Filtrar') }}"></th>
+                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausProximasTable', 2, this.value)" placeholder="{{ _('Filtrar') }}"></th>
+                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausProximasTable', 3, this.value)" placeholder="{{ _('Filtrar') }}"></th>
+                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausProximasTable', 4, this.value)" placeholder="{{ _('Filtrar') }}"></th>
+                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausProximasTable', 5, this.value)" placeholder="{{ _('Filtrar') }}"></th>
+                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausProximasTable', 6, this.value)" placeholder="{{ _('Filtrar') }}"></th>
               </tr>
             </thead>
             <tbody>
@@ -636,13 +643,13 @@
                 <th>{{ _('Acciones') }}</th>
               </tr>
               <tr class="filter-row">
-                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausListadoTable', 0, this.value)" placeholder="…"></th>
-                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausListadoTable', 1, this.value)" placeholder="…"></th>
-                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausListadoTable', 2, this.value)" placeholder="…"></th>
-                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausListadoTable', 3, this.value)" placeholder="…"></th>
-                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausListadoTable', 4, this.value)" placeholder="…"></th>
-                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausListadoTable', 5, this.value)" placeholder="…"></th>
-                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausListadoTable', 6, this.value)" placeholder="…"></th>
+                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausListadoTable', 0, this.value)" placeholder="{{ _('Filtrar') }}"></th>
+                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausListadoTable', 1, this.value)" placeholder="{{ _('Filtrar') }}"></th>
+                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausListadoTable', 2, this.value)" placeholder="{{ _('Filtrar') }}"></th>
+                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausListadoTable', 3, this.value)" placeholder="{{ _('Filtrar') }}"></th>
+                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausListadoTable', 4, this.value)" placeholder="{{ _('Filtrar') }}"></th>
+                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausListadoTable', 5, this.value)" placeholder="{{ _('Filtrar') }}"></th>
+                <th><input type="text" class="table-filter-input" onkeyup="filterTable('ausListadoTable', 6, this.value)" placeholder="{{ _('Filtrar') }}"></th>
                 <th></th>
               </tr>
             </thead>
@@ -684,7 +691,7 @@
                     </form>
                   </details>
                   <form method="POST" action="{{ url_for('admin.ausencias_borrar', leave_id=a.id) }}" style="display:inline;"
-                        onsubmit="return confirm({{ _('¿Eliminar esta ausencia?')|tojson }});">
+                        onsubmit="return spConfirm(this, {{ _('¿Eliminar esta ausencia?')|tojson|forceescape }});">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="btn-admin btn-admin-ghost" style="padding:.2rem .5rem;font-size:.75rem;color:#b91c1c;">{{ _('Borrar') }}</button>
                   </form>

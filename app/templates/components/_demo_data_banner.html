@@ -3,7 +3,7 @@
   <strong>{{ _('Modo ejemplo:') }}</strong>
   {{ _('estás viendo una empresa de demostración. Puedes trastear; al borrar se quitan solo los datos de ejemplo y se queda lo que hayas creado tú.') }}
   <form method="POST" action="{{ url_for('admin.primeros_pasos') }}" class="d-inline" style="margin-left:.5rem;"
-        onsubmit="return confirm({{ _('Se borran las obras DEMO, las personas @demo.signaplan y sus asignaciones. Se quedan las obras y personas que hayas creado tú. ¿Seguimos?')|tojson }});">
+        onsubmit="return spConfirm(this, {{ _('Se borran las obras DEMO, las personas @demo.signaplan y sus asignaciones. Se quedan las obras y personas que hayas creado tú. ¿Seguimos?')|tojson|forceescape }});">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="accion" value="demo_borrar">
     <input type="hidden" name="despues" value="panel">

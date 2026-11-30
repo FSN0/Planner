@@ -196,7 +196,7 @@ def process_vehicle_assignment_action(
             return {
                 'success': True,
                 'action': 'unassigned',
-                'message': f'Desasignación de vehículo ({count} días).',
+                'message': f'Desasignación de vehículo ({count} día{"" if count == 1 else "s"}).',
             }
 
         conflict_details = {}
@@ -296,6 +296,7 @@ def process_vehicle_assignment_action(
                 vehicle.id, worker.id, d, actor_user.id, "Planificación Manual",
                 overwrite=need_ow,
                 registrar_log=False,
+                notas=notas,
             )
             count += 1
         if count:
@@ -305,7 +306,7 @@ def process_vehicle_assignment_action(
                 actor_user.id, "Planificación Manual", True,
             )
         db.session.commit()
-        msg = f'Vehículo asignado ({count} días).'
+        msg = f'Vehículo asignado ({count} día{"" if count == 1 else "s"}).'
         if skip_leave:
             msg += f' Omitidos {skip_leave} d. con ausencia aprobada.'
         return {

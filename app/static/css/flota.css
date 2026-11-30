@@ -1,0 +1,123 @@
+/* Flota v2: listado con ocupación y parrilla vehículos × días */
+
+/* Selector de vista */
+.fl-seg { display: inline-flex; margin-left: .75rem; padding: 3px; border-radius: 10px; background: #eef2f7; gap: 2px; }
+.fl-seg-btn { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .7rem; border-radius: 8px;
+  font-size: .78rem; font-weight: 600; color: #475569; text-decoration: none !important; }
+.fl-seg-btn:hover { color: #0f172a; }
+.fl-seg-btn.is-active { background: #fff; color: #0f172a; box-shadow: 0 1px 2px rgba(15,23,42,.12); }
+
+/* KPIs */
+.fl-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; margin: 0 0 1rem; }
+.fl-kpi { position: relative; display: flex; align-items: center; gap: .75rem; padding: .8rem 1rem;
+  background: #fff; border: 1px solid #e5e9f0; border-radius: 12px; color: inherit; text-decoration: none !important; }
+.fl-kpi--link:hover { border-color: #cbd5e1; box-shadow: 0 2px 8px rgba(15,23,42,.06); }
+.fl-kpi.is-on { border-color: #94a3b8; background: #f8fafc; }
+.fl-kpi-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px;
+  background: #f1f5f9; color: #64748b; flex-shrink: 0; }
+.fl-kpi-icon--busy { background: #e0ecff; color: #2563eb; }
+.fl-kpi-icon--free { background: #dcfce7; color: #16a34a; }
+.fl-kpi-icon--off { background: #f1f5f9; color: #94a3b8; }
+.fl-kpi-num { font-size: 1.35rem; font-weight: 700; line-height: 1.1; color: #0f172a; }
+.fl-kpi-lbl { font-size: .72rem; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: .03em; }
+.fl-kpi-go { position: absolute; right: .9rem; color: #cbd5e1; font-size: .75rem; }
+
+/* Identidad del vehículo */
+.fl-veh, .fl-grid-veh a { display: flex; flex-direction: column; line-height: 1.2; }
+.fl-plate { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 700;
+  font-size: .82rem; color: #0f172a; letter-spacing: .02em; }
+.fl-model { font-size: .74rem; color: #64748b; }
+.fl-row-off { opacity: .6; }
+
+/* Hoy */
+.fl-driver { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.fl-driver-name { font-weight: 600; font-size: .8rem; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fl-driver-obra { font-size: .72rem; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fl-driver-obra i { color: #f59e0b; font-size: .65rem; }
+.fl-chip { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: .7rem; font-weight: 700; }
+.fl-chip--free { background: #dcfce7; color: #166534; }
+.fl-chip--warn { background: #fef3c7; color: #92400e; }
+
+/* Tira de próximos días */
+.fl-th-strip { white-space: nowrap; }
+.fl-strip { display: inline-flex; gap: 3px; vertical-align: middle; }
+.fl-strip--head { margin-left: .5rem; }
+.fl-strip--head i { width: 14px; text-align: center; font-style: normal; font-size: .6rem; color: #94a3b8; font-weight: 600; }
+.fl-strip--head i.is-off { color: #cbd5e1; }
+.fl-dot { display: block; width: 14px; height: 14px; border-radius: 4px; }
+.fl-dot--ocupado { background: #3b82f6; }
+.fl-dot--ausencia { background: #fbbf24; }
+.fl-dot--libre { background: #bbf7d0; }
+.fl-dot--no_laborable { background: #f1f5f9; }
+.fl-dot:hover { outline: 2px solid #0f172a33; }
+
+/* Disponibilidad y km */
+.fl-avail { font-size: .76rem; font-weight: 600; color: #334155; white-space: nowrap; }
+.fl-avail--ok { color: #15803d; }
+.fl-avail--busy { color: #b91c1c; }
+.fl-avail-sub { display: block; font-size: .7rem; color: #94a3b8; }
+.fl-km { font-variant-numeric: tabular-nums; font-size: .8rem; color: #1e293b; white-space: nowrap; }
+.fl-km-date { font-size: .68rem; color: #94a3b8; }
+
+/* Parrilla */
+.fl-grid-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: .75rem; padding: .75rem 1rem; border-bottom: 1px solid #eef2f7; }
+.fl-grid-nav { display: flex; align-items: center; gap: .35rem; }
+.fl-grid-range { margin-left: .5rem; font-weight: 600; font-size: .85rem; color: #334155; }
+.fl-legend { display: flex; flex-wrap: wrap; gap: .9rem; font-size: .72rem; color: #64748b; }
+.fl-legend span { display: inline-flex; align-items: center; gap: .3rem; }
+.fl-sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.fl-sw--ocupado { background: #3b82f6; } .fl-sw--ausencia { background: #fbbf24; }
+.fl-sw--libre { background: #bbf7d0; } .fl-sw--no_laborable { background: #f1f5f9; border: 1px solid #e2e8f0; }
+.fl-grid-scroll { overflow-x: auto; }
+.fl-grid { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 820px; }
+.fl-grid th, .fl-grid td { border-bottom: 1px solid #f1f5f9; }
+.fl-grid-veh { position: sticky; left: 0; z-index: 1; background: #fff; text-align: left;
+  padding: .45rem .9rem; min-width: 190px; font-weight: 400; border-right: 1px solid #eef2f7; }
+.fl-grid thead .fl-grid-veh { font-size: .7rem; text-transform: uppercase; color: #64748b; font-weight: 700; }
+.fl-grid-veh a { text-decoration: none !important; }
+.fl-grid-day { padding: .4rem 0; text-align: center; font-weight: 400; min-width: 40px; }
+.fl-grid-day span { display: block; font-size: .62rem; color: #94a3b8; font-weight: 600; }
+.fl-grid-day strong { font-size: .82rem; color: #334155; }
+.fl-grid-day.is-off { background: #fafbfc; }
+.fl-grid-day.is-today strong { display: inline-grid; place-items: center; width: 24px; height: 24px;
+  border-radius: 50%; background: #16a34a; color: #fff; }
+.fl-cell { padding: 3px; text-align: center; }
+.fl-cell a { display: grid; place-items: center; height: 30px; border-radius: 6px; font-size: .66rem;
+  font-weight: 700; text-decoration: none !important; }
+.fl-cell--ocupado a { background: #3b82f6; color: #fff; }
+.fl-cell--ausencia a { background: #fde68a; color: #92400e; }
+.fl-cell--libre a { background: #ecfdf5; color: transparent; border: 1px dashed #bbf7d0; }
+.fl-cell--libre a:hover { background: #dcfce7; }
+.fl-cell--no_laborable a { background: #f8fafc; }
+.fl-cell.is-today { background: #f0fdf4; }
+.fl-cell a:hover { filter: brightness(.95); }
+
+@media (max-width: 900px) {
+  .fl-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fl-seg { margin: .5rem 0 0; }
+}
+
+/* Ficha del vehículo: avisos de caducidad y notas */
+.veh-avisos { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.9rem; }
+.veh-aviso { display:inline-flex; align-items:center; gap:.4rem; padding:.3rem .65rem; border-radius:8px; font-size:.8rem; font-weight:600; }
+.veh-aviso--vencido { background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; }
+.veh-aviso--pronto { background:#fffbeb; color:#92400e; border:1px solid #fde68a; }
+.veh-notas { margin-top:.75rem; padding:.6rem .8rem; border-radius:8px; background:#f8fafc; border:1px solid #e2e8f0;
+  font-size:.84rem; color:#334155; white-space:pre-line; }
+.veh-notas i { color:#94a3b8; margin-right:.3rem; }
+.fl-warn { margin-left:.35rem; font-size:.72rem; }
+.fl-warn--vencido { color:#dc2626; } .fl-warn--pronto { color:#d97706; }
+.entity-hero-name-sub { font-weight:500; color:#64748b; }
+@media (max-width: 600px) {
+  .fl-grid-veh { min-width: 112px; padding: .4rem .55rem; }
+  .fl-grid-veh .fl-model { display: none; }
+  .fl-grid-day { min-width: 34px; }
+}
+
+/* Pestañas del módulo Flota en todas sus pantallas */
+.fl-seg--modulo { flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .fl-seg--modulo { margin: .5rem 0 0; width: 100%; }
+  .fl-seg--modulo .fl-seg-btn { flex: 1 1 auto; justify-content: center; padding: .35rem .5rem; }
+}

@@ -3,7 +3,7 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20260828f">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
 {% endblock %}
 
 {% block wrapper %}
@@ -48,8 +48,8 @@
               <h1 class="entity-hero-name">{{ obra.nombre }}</h1>
               <p class="entity-hero-subtitle">
                 <span class="entity-code-badge">{{ obra.codigo or _('S/C') }}</span>
-                {% if obra.cliente %}
-                <span>{{ obra.cliente }}</span>
+                {% if obra.cliente_mostrar %}
+                <span>{{ obra.cliente_mostrar }}</span>
                 {% endif %}
               </p>
             </div>
@@ -58,7 +58,7 @@
           <div class="entity-meta-grid">
             <div class="entity-meta-item">
               <span class="entity-meta-item-label">{{ _('Cliente') }}</span>
-              <span class="entity-meta-item-value">{{ obra.cliente or _('No especificado') }}</span>
+              <span class="entity-meta-item-value">{{ obra.cliente_mostrar or _('No especificado') }}</span>
             </div>
             <div class="entity-meta-item">
               <span class="entity-meta-item-label">{{ _('Ubicación') }}</span>
@@ -123,29 +123,28 @@
     <section class="entity-calendar-zone entity-vehicles-zone">
       <h2 class="entity-calendar-zone-heading"><i class="fas fa-car"></i> {{ _('Vehículos en obra') }}</h2>
       {% if vehicle_rows %}
+      {% set tramos = agrupar_tramos_vehiculo(vehicle_rows) %}
       <div class="admin-table-scroll">
         <table class="filterable-table admin-data-table mb-0">
           <thead><tr class="header-row">
-            <th>{{ _('Fecha') }}</th><th>{{ _('Vehículo') }}</th><th>{{ _('Operario') }}</th><th>{{ _('Km Odoo') }}</th>
+            <th>{{ _('Vehículo') }}</th><th>{{ _('Operario') }}</th><th>{{ _('Periodo') }}</th><th class="text-right">{{ _('Días') }}</th>
           </tr></thead>
           <tbody>
-          {% for row in vehicle_rows %}
+          {% for t in tramos %}
             <tr>
-              <td>{{ row.fecha.strftime('%d/%m/%Y') }}</td>
               <td>
-                {% if row.vehiculo_id %}
-                <a href="{{ url_for('admin.vehicle_panel', vehiculo_id=row.vehiculo_id) }}" class="table-link-primary">{{ row.vehiculo_label }}</a>
-                {% else %}
-                {{ row.vehiculo_label }}
-                {% endif %}
+                <a href="{{ url_for('admin.vehicle_panel', vehiculo_id=t.vehiculo_id) }}" class="table-link-primary" style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:700;">{{ t.matricula }}</a>
+                {% if t.modelo %}<span class="text-muted small ml-1">{{ t.modelo }}</span>{% endif %}
               </td>
-              <td>{{ row.operario }}</td>
-              <td>{% if row.km is not none %}{{ '%.0f'|format(row.km) }}{% else %}—{% endif %}</td>
+              <td>{% if t.user_id %}<a href="{{ url_for('admin.worker_panel', user_id=t.user_id) }}" class="table-link-primary">{{ t.operario }}</a>{% else %}{{ t.operario }}{% endif %}</td>
+              <td>{% if t.desde == t.hasta %}{{ t.desde.strftime('%d/%m/%Y') }}{% else %}{{ t.desde.strftime('%d/%m') }} → {{ t.hasta.strftime('%d/%m/%Y') }}{% endif %}</td>
+              <td class="text-right">{{ t.dias }}</td>
             </tr>
           {% endfor %}
           </tbody>
         </table>
       </div>
+      <p class="text-muted small mb-0 mt-1">{{ _('Últimos 30 días · los fines de semana no cortan el tramo') }}</p>
       {% else %}
       <p class="text-muted mb-0" style="padding:0.75rem 0;">{{ _('Sin asignaciones de vehículo en los últimos 30 días.') }}</p>
       {% endif %}
@@ -162,7 +161,7 @@
 
 {% block extra_js %}
 <script src="{{ url_for('static', filename='js/select2_fixed_dropdown.js') }}"></script>
-<script src="{{ url_for('static', filename='js/universal_calendar.js') }}?v=20261005pick"></script>
+<script src="{{ url_for('static', filename='js/universal_calendar.js') }}?v=20261130b"></script>
 <script src="{{ url_for('static', filename='js/etiquetas_select2.js') }}?v=20261005pick"></script>
 <script>
 let obraCalendarInstance = null;

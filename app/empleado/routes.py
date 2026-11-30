@@ -4,7 +4,7 @@
 
 import csv
 import io
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from flask import (
     Response,
@@ -125,7 +125,9 @@ def inicio():
 @empleado_bp.route('/calendario')
 @login_required
 def calendario():
-    return render_template('empleado/calendario.html', worker=current_user)
+    from app.services.empleado_agenda_service import agenda_proximos_dias
+    agenda = agenda_proximos_dias(current_user) if current_user.role != 'jefe_obra' else []
+    return render_template('empleado/calendario.html', worker=current_user, agenda=agenda)
 
 
 @empleado_bp.route('/fichar')
@@ -248,8 +250,26 @@ def api_conformar():
 def fichajes():
     if not fichaje_operario_activo():
         abort(404)
-    datos = historial(current_user.id)
-    return render_template('empleado/fichajes.html', **datos)
+    # Selector de mes (?mes=AAAA-MM); por defecto el mes en curso.
+    hoy = today_local()
+    try:
+        y, m = (int(x) for x in (request.args.get('mes') or hoy.strftime('%Y-%m')).split('-')[:2])
+        primero = date(y, m, 1)
+    except (ValueError, TypeError):
+        primero = hoy.replace(day=1)
+    if primero > hoy:
+        primero = hoy.replace(day=1)
+    siguiente = (primero.replace(day=28) + timedelta(days=4)).replace(day=1)
+    ultimo = min(siguiente - timedelta(days=1), hoy)
+    datos = historial(current_user.id, primero, ultimo)
+    anterior = (primero - timedelta(days=1)).replace(day=1)
+    return render_template(
+        'empleado/fichajes.html',
+        mes=primero,
+        mes_anterior=anterior.strftime('%Y-%m'),
+        mes_siguiente=siguiente.strftime('%Y-%m') if siguiente <= hoy else None,
+        **datos,
+    )
 
 
 @empleado_bp.route('/fichajes.csv')

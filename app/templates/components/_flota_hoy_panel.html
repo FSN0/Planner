@@ -1,0 +1,34 @@
+{# Bloque «Flota hoy» de los paneles de inicio. Requiere flota_hoy (fleet_overview_service.flota_hoy_para_panel). #}
+      <section class="admin-panel dashboard-panel">
+        <div class="dashboard-panel-head">
+          <h2 class="admin-panel-title">{{ _('Flota hoy') }}</h2>
+          <a href="{{ url_for('admin.vehiculos') }}" class="btn-admin btn-admin-ghost" style="font-size:0.68rem;padding:0.2rem 0.5rem;">{{ _('Ver flota') }}</a>
+        </div>
+        <div class="dashboard-occupancy">
+          {% set fr = flota_hoy.resumen %}
+          <div class="dashboard-occupancy-bar">
+            <div class="dashboard-occupancy-fill" style="width: {{ ((fr.en_uso_hoy / fr.total * 100) if fr.total else 0)|round|int }}%;"></div>
+          </div>
+          <div class="dashboard-occupancy-stats">
+            <div><strong>{{ fr.en_uso_hoy }}</strong><span>{{ _('en uso') }}</span></div>
+            <div><a href="{{ url_for('admin.vehiculos_libres') }}"><strong>{{ fr.libres_hoy }}</strong></a><span>{{ _('libres') }}</span></div>
+            <div><strong>{{ fr.total }}</strong><span>{{ _('activos') }}</span></div>
+          </div>
+        </div>
+        {% if flota_hoy.avisos %}
+        <ul class="dashboard-fleet-alerts">
+          {% for a in flota_hoy.avisos %}
+          <li class="is-{{ a.nivel }}">
+            <a href="{{ url_for('admin.vehicle_panel', vehiculo_id=a.v.id) }}">
+              <i class="fas fa-{{ 'exclamation-circle' if a.nivel == 'vencido' else 'clock' }}"></i>
+              <strong>{{ a.v.matricula or a.v.nombre }}</strong> · {{ _(a.que) }}
+              <span>{{ a.fecha.strftime('%d/%m/%Y') }}</span>
+            </a>
+          </li>
+          {% endfor %}
+          {% if flota_hoy.n_avisos > flota_hoy.avisos|length %}<li class="text-muted small">+{{ flota_hoy.n_avisos - flota_hoy.avisos|length }} {{ _('más') }}</li>{% endif %}
+        </ul>
+        {% else %}
+        <p class="dashboard-fleet-ok"><i class="fas fa-check-circle"></i> {{ _('Sin ITV, seguros ni revisiones a punto de vencer.') }}</p>
+        {% endif %}
+      </section>

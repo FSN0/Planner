@@ -52,3 +52,18 @@
     {% endfor %}
   </div>
 </div>
+<script>
+/* v2.0 — Centrar la tira de días en el día seleccionado (antes había que buscarlo a mano). */
+(function () {
+  function centrar() {
+    var sel = document.querySelector('.timeline-days-container .day-capsule.is-selected');
+    if (!sel) return;
+    var el = sel.parentElement;
+    while (el && el !== document.body && el.scrollWidth <= el.clientWidth + 1) el = el.parentElement;
+    if (!el || el === document.body) return;
+    var izq = sel.getBoundingClientRect().left - el.getBoundingClientRect().left + el.scrollLeft;
+    el.scrollLeft = Math.max(0, izq - (el.clientWidth - sel.offsetWidth) / 2);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', centrar); else centrar();
+})();
+</script>

@@ -253,14 +253,34 @@ def _home_href(user) -> str:
     return url_for('main.dashboard')
 
 
-def _home_active() -> bool:
-    return _ep() in (
+_FLOTA_ENDPOINTS = (
+    'admin.vehiculos', 'admin.vehicle_panel', 'admin.vehiculos_libres',
+    'sync.auditoria_vehiculos',
+)
+
+
+def _home_active(user=None) -> bool:
+    ep = _ep()
+    if ep in (
         'main.dashboard', 'admin.panel', 'admin.panel_laboral',
-        'jefe.panel', 'empleado.calendario', 'subcontrata.inicio',
-        'subcontrata.calendario',
-        'admin.vehiculos', 'admin.vehicle_panel', 'admin.vehiculos_libres',
-        'sync.auditoria_vehiculos',
-    )
+        'jefe.panel', 'subcontrata.inicio',
+    ):
+        return True
+    # El calendario solo es «Inicio» para quien entra directamente en él (operario);
+    # el admin de subcontrata tiene Inicio y Calendario por separado.
+    if ep in ('empleado.calendario', 'subcontrata.calendario'):
+        try:
+            return '/calendario' in (_home_href(user or current_user) or '')
+        except Exception:
+            return False
+    # Flota solo cuenta como «Inicio» para quien tiene Flota como página de inicio;
+    # si no, se resaltaban a la vez Inicio y Flota.
+    if ep in _FLOTA_ENDPOINTS:
+        try:
+            return '/vehiculos' in (_home_href(user or current_user) or '')
+        except Exception:
+            return False
+    return False
 
 
 def catalog_definitions(ctx: dict) -> dict[str, dict]:
@@ -273,7 +293,7 @@ def catalog_definitions(ctx: dict) -> dict[str, dict]:
             'icon': 'fa-home',
             'kind': 'link',
             'href': _home_href(u),
-            'active': _home_active(),
+            'active': _home_active(u),
             'data_tour': None,
         },
         ITEM_TABLERO: {

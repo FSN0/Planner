@@ -3,7 +3,7 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20260828f">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
 <style>
   .veh-form-advanced {
     margin-top: 1rem;
@@ -28,6 +28,8 @@
   }
   .veh-form-advanced[open] > summary::before { content: '▾'; }
   .veh-form-advanced .advanced-body { margin-top: 0.85rem; }
+  .veh-form-section { border:1px solid #e5e9f0; border-radius:10px; padding:.9rem 1rem .4rem; margin:0 0 1rem; }
+  .veh-form-section legend { width:auto; padding:0 .4rem; font-size:.78rem; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:.03em; margin:0; }
 </style>
 {% endblock %}
 
@@ -64,6 +66,12 @@
         <input type="hidden" name="next" value="{{ return_to }}">
         {% endif %}
 
+        {% if is_edit and (v.external_ids or {}).get('odoo') %}
+        <div class="alert alert-info py-2 px-3 mb-3" style="font-size:.82rem;">
+          <i class="fas fa-sync-alt mr-1"></i>
+          {{ _('Este vehículo viene de Odoo: nombre, matrícula, marca y modelo se actualizan en cada sincronización. Los datos de la ficha (ITV, seguro, plazas, notas) son solo de SignaPlan y se conservan.') }}
+        </div>
+        {% endif %}
         <div class="form-group" data-tour="veh-nombre">
           <label class="admin-form-label">{{ _('Nombre') }} *</label>
           <input type="text" name="nombre" class="form-control" required maxlength="120"
@@ -79,6 +87,59 @@
                  value="{{ form_data.get('matricula', v.matricula if is_edit and v.matricula else '') }}"
                  data-tour-field="veh-matricula">
         </div>
+
+        <input type="hidden" name="ficha_ampliada" value="1">
+        {% macro fd(name, attr) -%}{{ form_data.get(name, attr if attr is not none else '') }}{%- endmacro %}
+        {% macro fdate(name, attr) -%}{{ form_data.get(name, attr.isoformat() if attr else '') }}{%- endmacro %}
+        <fieldset class="veh-form-section">
+          <legend>{{ _('Ficha del vehículo') }}</legend>
+          <div class="form-row">
+            <div class="form-group col-md-4">
+              <label class="admin-form-label">{{ _('Tipo') }}</label>
+              <input type="text" name="tipo" class="form-control" maxlength="40" list="vehTipos"
+                     placeholder="{{ _('Furgoneta, turismo…') }}" value="{{ fd('tipo', v.tipo if is_edit else None) }}">
+              <datalist id="vehTipos">
+                <option value="{{ _('Furgoneta') }}"><option value="{{ _('Turismo') }}"><option value="{{ _('Camión') }}"><option value="{{ _('Pick-up') }}">
+              </datalist>
+            </div>
+            <div class="form-group col-md-4">
+              <label class="admin-form-label">{{ _('Plazas') }}</label>
+              <input type="number" name="plazas" class="form-control" min="1" max="99"
+                     value="{{ fd('plazas', v.plazas if is_edit else None) }}">
+            </div>
+            <div class="form-group col-md-4">
+              <label class="admin-form-label">{{ _('Combustible') }}</label>
+              <input type="text" name="combustible" class="form-control" maxlength="30" list="vehComb"
+                     value="{{ fd('combustible', v.combustible if is_edit else None) }}">
+              <datalist id="vehComb">
+                <option value="{{ _('Diésel') }}"><option value="{{ _('Gasolina') }}"><option value="{{ _('Híbrido') }}"><option value="{{ _('Eléctrico') }}">
+              </datalist>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group col-md-4">
+              <label class="admin-form-label">{{ _('ITV válida hasta') }}</label>
+              <input type="date" name="itv_hasta" class="form-control" value="{{ fdate('itv_hasta', v.itv_hasta if is_edit else None) }}">
+            </div>
+            <div class="form-group col-md-4">
+              <label class="admin-form-label">{{ _('Seguro hasta') }}</label>
+              <input type="date" name="seguro_hasta" class="form-control" value="{{ fdate('seguro_hasta', v.seguro_hasta if is_edit else None) }}">
+            </div>
+            <div class="form-group col-md-4">
+              <label class="admin-form-label">{{ _('Próxima revisión') }}</label>
+              <input type="date" name="proxima_revision" class="form-control" value="{{ fdate('proxima_revision', v.proxima_revision if is_edit else None) }}">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="admin-form-label">{{ _('Dónde suele estar') }}</label>
+            <input type="text" name="ubicacion_habitual" class="form-control" maxlength="120"
+                   placeholder="{{ _('Nave, obra habitual…') }}" value="{{ fd('ubicacion_habitual', v.ubicacion_habitual if is_edit else None) }}">
+          </div>
+          <div class="form-group mb-0">
+            <label class="admin-form-label">{{ _('Notas') }}</label>
+            <textarea name="notas" class="form-control" rows="2" placeholder="{{ _('Golpe en puerta trasera, llevar llave de repuesto…') }}">{{ fd('notas', v.notas if is_edit else None) }}</textarea>
+          </div>
+        </fieldset>
 
         <details class="veh-form-advanced" data-tour="veh-advanced">
           <summary>{{ _('Opciones avanzadas') }}</summary>

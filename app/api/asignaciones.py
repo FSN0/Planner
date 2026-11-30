@@ -1,5 +1,6 @@
 # app/api/asignaciones.py
 from flask import Blueprint, request, jsonify, flash
+from app.utils.errores import mensaje_error_usuario
 from flask_login import login_required, current_user
 from datetime import datetime, timedelta, date
 import json
@@ -25,6 +26,7 @@ from app.services.email_service import (
 )
 from app.services.permission_service import can_write_assignments, can_resolve_solicitudes_personal
 from app.services.i18n_service import translate
+from app.utils.timezone_utils import today_local
 
 asignaciones_api = Blueprint('asignaciones_api', __name__)
 
@@ -336,6 +338,45 @@ def api_assign_worker():
     except (TypeError, ValueError) as e:
         return jsonify({"success": False, "message": translate("Datos inválidos: {error}", error=str(e))}), 400
 
+    # Mover entre obras (tablero): la obra origen no es un «conflicto».
+    try:
+        source_obra_id = int(data.get("source_obra_id") or 0) or None
+    except (TypeError, ValueError):
+        source_obra_id = None
+    if source_obra_id == target_obra_id:
+        source_obra_id = None
+
+    if source_obra_id and mode == 'check':
+        fechas_mov = []
+        for raw in selected_dates:
+            try:
+                fechas_mov.append(datetime.strptime(str(raw), "%Y-%m-%d").date())
+            except ValueError:
+                continue
+        previo = process_assignment_action(
+            actor_user=current_user, worker_id=worker_id,
+            target_obra_id=target_obra_id, date_list=fechas_mov,
+            mode='pure_check', ignore_obra_ids=[source_obra_id],
+        )
+        if not previo.get('success'):
+            db.session.rollback()
+            status_code = 200 if previo.get('conflict') else 400
+            return jsonify(previo), status_code
+        traslado_hecho, msg_traslado = _desasignar_obra_origen_traslado(
+            current_user, worker_id, source_obra_id, fechas_mov
+        )
+        result = process_assignment_action(
+            actor_user=current_user, worker_id=worker_id,
+            target_obra_id=target_obra_id, date_list=fechas_mov, mode='check',
+        )
+        if traslado_hecho and msg_traslado:
+            result['message'] = f"{msg_traslado} {result.get('message', '')}".strip()
+            if result.get('action') == 'assigned':
+                result['action'] = 'partial_request'
+        result['moved_from'] = source_obra_id
+        status_code = 200 if result.get('success') or result.get('conflict') else 400
+        return jsonify(result), status_code
+
     result = process_assignment_action(
         actor_user=current_user,
         worker_id=worker_id,
@@ -361,27 +402,30 @@ def api_free_workers():
 
     raw = (request.args.get("date") or "").strip()
     try:
-        selected = datetime.strptime(raw, "%Y-%m-%d").date() if raw else date.today()
+        selected = datetime.strptime(raw, "%Y-%m-%d").date() if raw else today_local()
     except ValueError:
         return jsonify({"success": False, "message": translate("Fecha inválida.")}), 400
 
     from app.services.inercia_service import ids_ocupados_en_fecha
     from app.services.cuadrante_visibility import query_cuadrante
+    from app.services.leave_service import build_leaves_by_user
     busy_ids = ids_ocupados_en_fecha(selected)
     operarios = (
         query_cuadrante()
         .order_by(User.name, User.lastname)
         .all()
     )
+    # Ausencia aprobada ese día → no está libre (el backend rechazaría la asignación).
+    ausentes_ids = set(build_leaves_by_user([w.id for w in operarios], selected, selected).keys())
     workers = []
     for w in operarios:
-        if w.id in busy_ids:
+        if w.id in busy_ids or w.id in ausentes_ids:
             continue
         comp = w.company_rel
         workers.append({
             "id": w.id,
             "name": f"{w.name} {w.lastname}".strip(),
-            "company": (comp.code if comp and comp.code else "") or (
+            "company": (comp.codigo_visible if comp else "") or (
                 comp.nombre if comp else translate("Ext")
             ),
         })
@@ -439,7 +483,7 @@ def api_unassign_worker():
         return jsonify(result), status_code
     except Exception as e:
         db.session.rollback()
-        return jsonify({'success': False, 'message': str(e)}), 500
+        return jsonify({'success': False, 'message': mensaje_error_usuario(e, request.path)}), 500
 
 @asignaciones_api.route("/v6/solicitudes/<int:solicitud_id>/asignar_parcial", methods=["POST"])
 @login_required
@@ -802,6 +846,18 @@ def api_planificador_action():
             })
 
         if old_obra_id != target_obra_id and str(worker_id) != 'GENERICO':
+            # Traslado: comprobar el destino ANTES de vaciar el origen. Si hay
+            # conflicto real (otra obra distinta de la origen), se devuelve sin
+            # tocar nada; antes el trabajador se quedaba sin ninguna obra al cancelar.
+            if overwrite_mode == 'check' and _parse_workers_payload(data) is None:
+                previo = process_assignment_action(
+                    actor_user=current_user, worker_id=int(worker_id),
+                    target_obra_id=target_obra_id, date_list=fechas_a_procesar,
+                    mode='pure_check', ignore_obra_ids=[old_obra_id],
+                )
+                if not previo.get('success'):
+                    db.session.rollback()
+                    return jsonify(previo)
             traslado_hecho, msg_traslado = _desasignar_obra_origen_traslado(
                 current_user, int(worker_id), old_obra_id, fechas_a_procesar
             )
@@ -867,7 +923,7 @@ def api_planificador_action():
 
     except Exception as e:
         db.session.rollback()
-        return jsonify({"success": False, "error": str(e)})
+        return jsonify({"success": False, "error": mensaje_error_usuario(e, request.path)})
 
 @asignaciones_api.route("/v6/solicitudes/<int:solicitud_id>/asignar_candidatos", methods=["POST"])
 @login_required
@@ -1172,7 +1228,7 @@ def api_resolver_solicitud(solicitud_id):
         )
         return jsonify({'success': True, 'message': translate(mensaje)})
     except ValueError as e:
-        return jsonify({'success': False, 'message': str(e)}), 400
+        return jsonify({'success': False, 'message': mensaje_error_usuario(e, request.path)}), 400
     except Exception as e:
         db.session.rollback()
         return jsonify({'success': False, 'message': translate('Error del servidor: {error}', error=e)}), 500

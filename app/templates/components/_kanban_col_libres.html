@@ -27,8 +27,14 @@
             <span class="kanban-libres-stat kanban-libres-stat--free">
                 <strong>{{ free_workers|length }}</strong> {{ _('libres') }}
             </span>
+            {% set _absent = absent_workers|default([]) %}
+            {% if _absent %}
+            <span class="kanban-libres-stat kanban-libres-stat--absent">
+                <strong>{{ _absent|length }}</strong> {{ _('ausentes') }}
+            </span>
+            {% endif %}
             <span class="kanban-libres-stat">
-                {{ free_workers|length + busy_workers|length }} {{ _('total') }}
+                {{ free_workers|length + busy_workers|length + _absent|length }} {{ _('total') }}
             </span>
         </div>
     </div>
@@ -40,7 +46,7 @@
             {% set comp = worker.empresa_obj if worker.empresa_obj else worker.company_rel %}
             {% set border_color = comp.color if comp else '#cbd5e1' %}
             {% if comp %}
-            {% set comp_code = comp.code %}
+            {% set comp_code = comp.codigo_visible or ((comp.nombre or '')[:10]) or _('Ext') %}
             {% set comp_name = comp.nombre %}
             {% else %}
             {% set comp_code = _('Ext') %}
@@ -68,14 +74,15 @@
                         </a>
                     </div>
                     
+                    {% if tenant_has_valoraciones and user_can(current_user, 'valoraciones', 'r') %}
                     {% set rep = valoracion_media(worker) %}
                     {% set rcount = valoracion_count(worker) %}
-                    {% if tenant_has_valoraciones and user_can(current_user, 'valoraciones', 'r') and rcount > 0 %}
+                    {% if rcount > 0 and rep and rep > 0 %}
                         <span class="badge {{ 'badge-soft-green' if rep >= 4 else 'badge-soft-red' if rep <= 2 else 'badge-soft-slate' }}" 
                               style="font-size: 0.6rem; padding: 1px 4px;">
                             {{ rep }}
                         </span>
-                    {% endif %}
+                    {% endif %}{% endif %}
                 </div>
                 
                 <div class="worker-meta d-flex justify-content-between align-items-center mt-1">
@@ -85,13 +92,44 @@
                     </div>
                     {# Texto empresa en gris #}
                     <div class="text-truncate d-flex align-items-center" style="max-width: 35%;">
-                        <span title="{{ comp_name }}" class="text-secondary font-weight-bold" style="font-size: 0.7rem;">
-                            {{ comp_code }}
-                        </span>
+                        <span title="{{ comp_name }}" class="text-secondary font-weight-bold text-truncate d-block" style="font-size: 0.7rem; min-width: 0;">{{ comp_code }}</span>
                     </div>
                 </div>
             </div>
         {% endfor %}
+
+        {# --- BLOQUE A2: AUSENTES (vacaciones/baja aprobadas): visibles, no arrastrables --- #}
+        {% set _absent = absent_workers|default([]) %}
+        {% if _absent %}
+            <div class="kanban-libres-section-title">
+                <i class="fas fa-umbrella-beach" aria-hidden="true"></i>
+                {{ _('Ausentes hoy') }} ({{ _absent|length }})
+            </div>
+            {% for worker in _absent %}
+                {% set comp = worker.empresa_obj if worker.empresa_obj else worker.company_rel %}
+                {% set aus = worker.temp_ausencia %}
+                <div class="worker-chip-absent filterable-worker"
+                     data-worker-id="{{ worker.id }}"
+                     data-worker-name="{{ worker.name }} {{ worker.lastname }}"
+                     data-company-name="{{ comp.nombre if comp else _('Sin Empresa') }}"
+                     data-company-code="{{ (comp.code or comp.nombre) if comp else _('Ext') }}"
+                     style="border-left-color: {{ comp.color if comp and comp.color else '#cbd5e1' }};"
+                     title="{{ _('No disponible: ausencia aprobada') }}">
+                    <div class="worker-chip-absent-row">
+                        <a href="{{ url_for('admin.worker_panel', user_id=worker.id) }}" class="worker-chip-absent-name">
+                            {{ worker.name }} {{ worker.lastname }}
+                        </a>
+                        <span class="worker-chip-absent-tag">{{ (aus.tipo or _('Ausencia')) if aus else _('Ausencia') }}</span>
+                    </div>
+                    {% if aus %}
+                    <div class="worker-chip-absent-meta">
+                        {{ _('Hasta') }} {{ aus.fecha_fin.strftime('%d/%m') }}
+                        {% if comp %}· {{ comp.code }}{% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        {% endif %}
 
         {# --- BLOQUE B: OPERARIOS OCUPADOS --- #}
         {% if busy_workers %}
@@ -104,7 +142,7 @@
                 {% set comp = worker.empresa_obj if worker.empresa_obj else worker.company_rel %}
                 {% set border_color = comp.color if comp else '#cbd5e1' %}
                 {% if comp %}
-                {% set comp_code = comp.code %}
+                {% set comp_code = comp.codigo_visible or ((comp.nombre or '')[:10]) or _('Ext') %}
                 {% set comp_name = comp.nombre %}
                 {% else %}
                 {% set comp_code = _('Ext') %}

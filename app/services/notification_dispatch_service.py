@@ -792,6 +792,38 @@ def _compose_batch_email(event_key: str, lines: list, loc: str) -> tuple[str, st
     return subject, '\n'.join(parts)
 
 
+_MAX_INTENTOS_ENVIO = 5
+
+
+def _tras_envio(row, enviado, *, reintentar_en=None):
+    """
+    Borra la fila si se envió (o no hay nada que enviar). Si el SMTP falló, la deja
+    para reintentar (antes se borraba igualmente y el aviso se perdía).
+    """
+    if enviado is None or enviado:
+        db.session.delete(row)
+        return
+    payload = dict(row.payload or {})
+    intentos = int(payload.get('intentos') or 0) + 1
+    if intentos >= _MAX_INTENTOS_ENVIO:
+        import logging
+        logging.getLogger(__name__).error(
+            'Aviso por correo descartado tras %s intentos (evento %s, usuario %s)',
+            intentos, row.event_key, row.recipient_user_id,
+        )
+        db.session.delete(row)
+        return
+    payload['intentos'] = intentos
+    row.payload = payload
+    try:
+        from sqlalchemy.orm.attributes import flag_modified
+        flag_modified(row, 'payload')
+    except Exception:
+        pass
+    if reintentar_en is not None:
+        row.flush_after = reintentar_en
+
+
 def flush_debounce_due() -> int:
     """Envía lotes debounce cuya ventana ha cerrado. Devuelve nº de mails."""
     if not ensure_notif_queue_table():
@@ -817,9 +849,13 @@ def flush_debounce_due() -> int:
         if email and lines:
             loc = row.locale or _user_locale(user)
             subject, body = _compose_batch_email(row.event_key, lines, loc)
-            if send_email(subject, [email], body):
+            ok = bool(send_email(subject, [email], body))
+            if ok:
                 sent += 1
-        db.session.delete(row)
+            from datetime import timedelta as _td
+            _tras_envio(row, ok, reintentar_en=now + _td(minutes=15))
+        else:
+            _tras_envio(row, None)
     db.session.commit()
     return sent
 
@@ -833,10 +869,14 @@ def flush_digest_for_hour(hour_hhmm: str | None = None) -> int:
 
     target = hour_hhmm or get_digest_hour()
     ahora = now_local()
-    current = f'{ahora.hour:02d}:{ahora.minute:02d}'
-    # Ventana de 5 min (beat cada ~5 min)
     th, tm = map(int, target.split(':'))
-    if not (ahora.hour == th and tm <= ahora.minute < tm + 5):
+    # Enviar una vez al día en cuanto se pase la hora (antes solo en una ventana de
+    # 5 min: si el worker estaba ocupado, el resumen de ese día no salía).
+    if (ahora.hour, ahora.minute) < (th, tm):
+        return 0
+    from app.services.config_service import get_tenant_config, set_tenant_config
+    hoy_txt = ahora.date().isoformat()
+    if hour_hhmm is None and (get_tenant_config('notif_digest_ultimo_envio') or '') == hoy_txt:
         return 0
 
     rows = EmailNotifQueue.query.filter_by(mode=MODE_DIGEST).order_by(EmailNotifQueue.id.asc()).all()
@@ -848,8 +888,13 @@ def flush_digest_for_hour(hour_hhmm: str | None = None) -> int:
         if email and lines:
             loc = row.locale or _user_locale(user)
             subject, body = _compose_batch_email(row.event_key, lines, loc)
-            if send_email(subject, [email], body):
+            ok = bool(send_email(subject, [email], body))
+            if ok:
                 sent += 1
-        db.session.delete(row)
+            _tras_envio(row, ok)
+        else:
+            _tras_envio(row, None)
     db.session.commit()
+    if hour_hhmm is None:
+        set_tenant_config('notif_digest_ultimo_envio', hoy_txt)
     return sent

@@ -59,7 +59,7 @@
         {% if primera %}
           <button type="button" class="aud-btn aud-btn--ghost aud-btn--sm js-audit-resolve"
                   data-registro-id="{{ c.id }}" data-accion="{{ primera.accion }}"
-                  title="{{ _(primera.title) }}">{{ _(primera.label) }}</button>
+                  title="{{ _(primera.label) }} · {{ _(primera.title) }}">{{ _(primera.label_corto or primera.label) }}</button>
         {% elif c.esperando %}
           <span class="aud-muted" title="{{ c.esperando }}"><i class="far fa-hourglass"></i></span>
         {% endif %}

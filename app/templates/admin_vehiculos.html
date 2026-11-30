@@ -1,34 +1,14 @@
 {% extends "base.html" %}
-{% block title %}{{ _('Vehículos') }}{% endblock %}
+{% block title %}{{ _('Flota') }}{% endblock %}
 {% block body_class %}layout-admin{% endblock %}
 
+{% macro km(v) -%}
+  {%- if v is not none -%}{{ '{:,.0f}'.format(v).replace(',', '.') }} km{%- else -%}—{%- endif -%}
+{%- endmacro %}
+
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20260901a">
-<style>
-  .veh-toolbar-filters {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    margin-top: 0.75rem;
-  }
-  .veh-name-cell {
-    white-space: normal;
-    line-height: 1.25;
-  }
-  /* Toolbar + márgenes: el scroll debe caber en viewport */
-  .admin-main--compact.vehiculos-page {
-    padding-bottom: 1.5rem;
-  }
-  .admin-main--compact.vehiculos-page .admin-panel-flush {
-    overflow: visible;
-  }
-  .admin-main--compact.vehiculos-page .admin-table-scroll {
-    max-height: none;
-    overflow-x: auto;
-    overflow-y: visible;
-    padding-bottom: 0.75rem;
-  }
-</style>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/flota.css') }}?v=20261130d">
 {% endblock %}
 
 {% block wrapper %}
@@ -39,29 +19,14 @@
 
     <div class="page-toolbar">
       <div class="page-toolbar-left">
-        <h1 class="page-toolbar-title">{{ _('Vehículos') }}</h1>
+        <h1 class="page-toolbar-title">{{ _('Flota') }}</h1>
         <span class="page-toolbar-count">{{ vehicles|length }} {{ _('vehículos') }}</span>
-        <form method="GET" class="veh-toolbar-filters">
-          <label class="admin-form-switch mb-0">
-            <input type="checkbox" name="show_inactive" value="1" onchange="this.form.submit()"
-                   {% if show_inactive %}checked{% endif %}>
-            <span class="slider"></span>
-          </label>
-          <span class="small text-muted">{{ _('Ver inactivos') }}</span>
-        </form>
+        {% with flota_tab = vista %}{% include "components/_flota_tabs.html" %}{% endwith %}
       </div>
       <div class="page-toolbar-actions" data-tour="veh-actions">
         {% with tour_id='flota', tour_label=_('Tutorial flota'), tour_href=url_for('admin.vehiculos', tour='flota', mode='solo') %}
           {% include "components/_tour_cta.html" %}
         {% endwith %}
-        <a href="{{ url_for('admin.vehiculos_libres') }}" class="btn-admin btn-admin-ghost">
-          <i class="fas fa-car-side"></i> {{ _('Coches libres') }}
-        </a>
-        {% if user_can(current_user, 'auditoria_vehiculos', 'r') and tenant_has_odoo and tenant_has_auditoria_vehiculos %}
-        <a href="{{ url_for('sync.auditoria_vehiculos') }}" class="btn-admin btn-admin-ghost">
-          <i class="fas fa-clipboard-check"></i> {{ _('Auditoría') }}
-        </a>
-        {% endif %}
         {% if user_can(current_user, 'vehiculos', 'w') %}
         <a href="{{ url_for('admin.vehiculos_nuevo') }}" class="btn-admin btn-admin-primary" data-tour="veh-nuevo">
           <i class="fas fa-plus"></i> {{ _('Nuevo vehículo') }}
@@ -70,70 +35,178 @@
       </div>
     </div>
 
+    {# --- Resumen de hoy --- #}
+    <div class="fl-kpis">
+      <div class="fl-kpi">
+        <span class="fl-kpi-icon fl-kpi-icon--busy"><i class="fas fa-car"></i></span>
+        <div><div class="fl-kpi-num">{{ resumen.en_uso_hoy }}</div><div class="fl-kpi-lbl">{{ _('En uso hoy') }}</div></div>
+      </div>
+      <a class="fl-kpi fl-kpi--link" href="{{ url_for('admin.vehiculos_libres') }}">
+        <span class="fl-kpi-icon fl-kpi-icon--free"><i class="fas fa-check"></i></span>
+        <div><div class="fl-kpi-num">{{ resumen.libres_hoy }}</div><div class="fl-kpi-lbl">{{ _('Libres hoy') }}</div></div>
+        <i class="fas fa-chevron-right fl-kpi-go"></i>
+      </a>
+      <div class="fl-kpi">
+        <span class="fl-kpi-icon"><i class="fas fa-car-side"></i></span>
+        <div><div class="fl-kpi-num">{{ resumen.total }}</div><div class="fl-kpi-lbl">{{ _('Activos') }}</div></div>
+      </div>
+      <a class="fl-kpi fl-kpi--link{% if show_inactive %} is-on{% endif %}"
+         href="{{ url_for('admin.vehiculos') if show_inactive else url_for('admin.vehiculos', show_inactive=1) }}"
+         title="{{ _('Ocultar inactivos') if show_inactive else _('Ver inactivos en el listado') }}">
+        <span class="fl-kpi-icon fl-kpi-icon--off"><i class="fas fa-power-off"></i></span>
+        <div><div class="fl-kpi-num">{{ n_inactivos }}</div><div class="fl-kpi-lbl">{{ _('Inactivos') }}</div></div>
+        <i class="fas fa-chevron-right fl-kpi-go"></i>
+      </a>
+    </div>
+
+    {% if vista == 'parrilla' %}
+    {# ============================ PARRILLA vehículos × días ============================ #}
+    <section class="admin-panel admin-panel-flush">
+      <div class="fl-grid-head">
+        <div class="fl-grid-nav">
+          <a class="btn-admin btn-admin-ghost btn-sm" href="{{ url_for('admin.vehiculos', vista='parrilla', desde=desde_prev) }}" title="{{ _('Semana anterior') }}"><i class="fas fa-chevron-left"></i></a>
+          <a class="btn-admin btn-admin-ghost btn-sm" href="{{ url_for('admin.vehiculos', vista='parrilla') }}">{{ _('Hoy') }}</a>
+          <a class="btn-admin btn-admin-ghost btn-sm" href="{{ url_for('admin.vehiculos', vista='parrilla', desde=desde_next) }}" title="{{ _('Semana siguiente') }}"><i class="fas fa-chevron-right"></i></a>
+          <span class="fl-grid-range">{{ dias_cab[0].fecha.strftime('%d/%m') }} – {{ dias_cab[-1].fecha.strftime('%d/%m/%Y') }}</span>
+        </div>
+        <div class="fl-legend">
+          <span><i class="fl-sw fl-sw--ocupado"></i>{{ _('Asignado') }}</span>
+          <span><i class="fl-sw fl-sw--ausencia"></i>{{ _('Conductor ausente') }}</span>
+          <span><i class="fl-sw fl-sw--libre"></i>{{ _('Libre') }}</span>
+          <span><i class="fl-sw fl-sw--no_laborable"></i>{{ _('No laborable') }}</span>
+        </div>
+      </div>
+      <div class="fl-grid-scroll">
+        <table class="fl-grid">
+          <thead>
+            <tr>
+              <th class="fl-grid-veh">{{ _('Vehículo') }}</th>
+              {% for c in dias_cab %}
+              <th class="fl-grid-day{% if not c.laborable %} is-off{% endif %}{% if c.hoy %} is-today{% endif %}">
+                <span>{{ _(c.dia) }}</span><strong>{{ c.num }}</strong>
+              </th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for v in vehicles if v.active %}
+            {% set f = flota.get(v.id) %}
+            <tr>
+              <th class="fl-grid-veh">
+                <a href="{{ url_for('admin.vehicle_panel', vehiculo_id=v.id) }}">
+                  <span class="fl-plate">{{ v.matricula or '—' }}</span>
+                  <span class="fl-model">{{ v.modelo_legible() }}</span>
+                </a>
+              </th>
+              {% for c in f.celdas %}
+              <td class="fl-cell fl-cell--{{ c.estado }}{% if dias_cab[loop.index0].hoy %} is-today{% endif %}">
+                <a href="{{ url_for('admin.vehicle_panel', vehiculo_id=v.id, fecha=c.fecha.isoformat()) }}"
+                   title="{{ c.fecha.strftime('%d/%m') }} · {% if c.estado == 'ocupado' %}{{ c.conductor }}{% if c.obra %} · {{ c.obra }}{% endif %}{% elif c.estado == 'ausencia' %}{{ c.conductor }} ({{ _('ausente') }}){% elif c.estado == 'libre' %}{{ _('Libre') }}{% else %}{{ _('No laborable') }}{% endif %}">
+                  {% if c.estado in ('ocupado', 'ausencia') %}{{ c.iniciales }}{% endif %}
+                </a>
+              </td>
+              {% endfor %}
+            </tr>
+            {% else %}
+            <tr><td colspan="{{ dias_cab|length + 1 }}" class="table-empty-state"><i class="fas fa-car"></i> {{ _('No hay vehículos activos.') }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    {% else %}
+    {# ============================ LISTADO ============================ #}
     <section class="admin-panel admin-panel-flush admin-panel--no-header">
       <div class="admin-table-scroll">
-        <table class="filterable-table admin-data-table mb-0" id="vehiclesTable">
-          <colgroup>
-            <col style="width: 14%">
-            <col style="width: 22%">
-            <col style="width: 12%">
-            <col style="width: 12%">
-            <col style="width: 10%">
-            {% if tenant_has_odoo %}
-            <col style="width: 14%">
-            <col style="width: 8%">
-            {% endif %}
-            <col class="col-actions-fixed">
-          </colgroup>
+        <table class="filterable-table admin-data-table fl-table mb-0" id="vehiclesTable">
           <thead>
             <tr class="header-row">
-              <th class="sortable-col col-identity" data-col-index="0" data-sort="none" onclick="sortAdminTable(this)"><span class="sortable-label">{{ _('Matrícula') }}</span><i class="fas fa-sort sort-icon"></i></th>
-              <th class="sortable-col" data-col-index="1" data-sort="none" onclick="sortAdminTable(this)"><span class="sortable-label">{{ _('Nombre') }}</span><i class="fas fa-sort sort-icon"></i></th>
-              <th class="sortable-col col-mobile-hide" data-col-index="2" data-sort="none" onclick="sortAdminTable(this)"><span class="sortable-label">{{ _('Marca') }}</span><i class="fas fa-sort sort-icon"></i></th>
-              <th class="sortable-col col-mobile-hide" data-col-index="3" data-sort="none" onclick="sortAdminTable(this)"><span class="sortable-label">{{ _('Modelo') }}</span><i class="fas fa-sort sort-icon"></i></th>
-              <th class="sortable-col" data-col-index="4" data-sort="none" onclick="sortAdminTable(this)"><span class="sortable-label">{{ _('Activo') }}</span><i class="fas fa-sort sort-icon"></i></th>
+              <th class="sortable-col col-identity" data-col-index="0" data-sort="none" onclick="sortAdminTable(this)"><span class="sortable-label">{{ _('Vehículo') }}</span><i class="fas fa-sort sort-icon"></i></th>
+              <th class="sortable-col" data-col-index="1" data-sort="none" onclick="sortAdminTable(this)"><span class="sortable-label">{{ _('Hoy') }}</span><i class="fas fa-sort sort-icon"></i></th>
+              <th class="col-mobile-hide fl-th-strip" title="{{ _('Azul: asignado · Amarillo: conductor ausente · Verde: libre · Gris: no laborable') }}">
+                {{ _('Próximos {n} días', n=dias_cab|length) }}
+              </th>
+              <th class="sortable-col col-mobile-hide" data-col-index="3" data-sort="none" onclick="sortAdminTable(this)"><span class="sortable-label">{{ _('Disponibilidad') }}</span><i class="fas fa-sort sort-icon"></i></th>
               {% if tenant_has_odoo %}
-              <th class="sortable-col col-mobile-hide" data-col-index="5" data-sort="none" onclick="sortAdminTable(this)"><span class="sortable-label">{{ _('Conductor Odoo') }}</span><i class="fas fa-sort sort-icon"></i></th>
-              <th class="sortable-col col-mobile-hide" data-col-index="6" data-sort="none" data-sort-type="num" onclick="sortAdminTable(this)"><span class="sortable-label">{{ _('Km') }}</span><i class="fas fa-sort sort-icon"></i></th>
+              <th class="sortable-col col-mobile-hide" data-col-index="4" data-sort="none" data-sort-type="num" onclick="sortAdminTable(this)"><span class="sortable-label">{{ _('Km') }}</span><i class="fas fa-sort sort-icon"></i></th>
               {% endif %}
               <th class="col-actions"></th>
             </tr>
             <tr class="filter-row">
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('vehiclesTable', 0, this.value)" placeholder="…" title="{{ _('Filtrar matrícula') }}"></th>
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('vehiclesTable', 1, this.value)" placeholder="…" title="{{ _('Filtrar nombre') }}"></th>
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('vehiclesTable', 2, this.value)" placeholder="…" title="{{ _('Filtrar marca') }}"></th>
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('vehiclesTable', 3, this.value)" placeholder="…" title="{{ _('Filtrar modelo') }}"></th>
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('vehiclesTable', 4, this.value)" placeholder="…" title="{{ _('Filtrar activo') }}"></th>
-              {% if tenant_has_odoo %}
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('vehiclesTable', 5, this.value)" placeholder="…" title="{{ _('Filtrar conductor') }}"></th>
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('vehiclesTable', 6, this.value)" placeholder="…" title="{{ _('Filtrar km') }}"></th>
-              {% endif %}
+              <th><input type="text" class="table-filter-input" onkeyup="filterTable('vehiclesTable', 0, this.value)" placeholder="{{ _('Matrícula o modelo…') }}"></th>
+              <th><input type="text" class="table-filter-input" onkeyup="filterTable('vehiclesTable', 1, this.value)" placeholder="{{ _('Conductor u obra…') }}"></th>
+              <th class="col-mobile-hide"></th>
+              <th class="col-mobile-hide"></th>
+              {% if tenant_has_odoo %}<th class="col-mobile-hide"></th>{% endif %}
               <th></th>
             </tr>
           </thead>
           <tbody>
             {% for v in vehicles %}
-            <tr class="data-row" data-row-href="{{ url_for('admin.vehicle_panel', vehiculo_id=v.id) }}">
-              <td class="col-identity" data-sort-value="{{ (v.matricula or '')|lower }}"><span class="cell-code">{{ v.matricula or '—' }}</span></td>
-              <td data-sort-value="{{ v.nombre|lower }}"><span class="font-weight-bold veh-name-cell">{{ v.nombre }}</span></td>
-              <td class="col-mobile-hide" data-sort-value="{{ (v.marca or '')|lower }}">{{ v.marca or '—' }}</td>
-              <td class="col-mobile-hide" data-sort-value="{{ (v.modelo or '')|lower }}">{{ v.modelo or '—' }}</td>
-              <td class="col-status" data-sort-value="{{ 'activo' if v.active else 'inactivo' }}">
-                {% if v.active %}<span class="badge-soft badge-soft-green">{{ _('Activo') }}</span>
-                {% else %}<span class="badge-soft badge-soft-slate" title="{{ v.inactive_reason_label() or _('Inactivo') }}">{{ _('Inactivo') }}</span>{% endif %}
+            {% set f = flota.get(v.id) %}
+            {% set h = f.hoy if f else None %}
+            <tr class="data-row{% if not v.active %} fl-row-off{% endif %}" data-row-href="{{ url_for('admin.vehicle_panel', vehiculo_id=v.id) }}">
+              <td class="col-identity" data-sort-value="{{ (v.matricula or '')|lower }}">
+                <div class="fl-veh">
+                  <span class="fl-plate">{{ v.matricula or '—' }}{% for et, fe, niv in v.avisos_caducidad() %}<i class="fas fa-{{ 'exclamation-circle' if niv == 'vencido' else 'clock' }} fl-warn fl-warn--{{ niv }}" title="{{ _(et) }}: {{ fe.strftime('%d/%m/%Y') }}"></i>{% endfor %}</span>
+                  <span class="fl-model">{{ v.modelo_legible() }}{% if v.plazas %} · {{ v.plazas }} {{ _('plazas') }}{% endif %}
+                    {% if not v.active %}<span class="badge-soft badge-soft-slate ml-1" title="{{ v.inactive_reason_label() or _('Inactivo') }}">{{ _('Inactivo') }}</span>{% endif %}
+                  </span>
+                </div>
+              </td>
+              <td data-sort-value="{{ (h.conductor if h else '')|lower }}">
+                {% if not v.active %}
+                  <span class="text-muted">—</span>
+                {% elif h and h.estado == 'ocupado' %}
+                  <div class="fl-driver">
+                    <span class="fl-driver-name">{{ h.conductor }}</span>
+                    {% if h.obra %}<span class="fl-driver-obra"><i class="fas fa-hard-hat"></i> {{ h.obra }}</span>{% endif %}
+                  </div>
+                {% elif h and h.estado == 'ausencia' %}
+                  <span class="fl-chip fl-chip--warn" title="{{ h.conductor }}">{{ _('Libre: conductor ausente') }}</span>
+                {% else %}
+                  <span class="fl-chip fl-chip--free">{{ _('Libre') }}</span>
+                {% endif %}
+              </td>
+              <td class="col-mobile-hide">
+                {% if f %}
+                <span class="fl-strip">
+                  {% for c in f.celdas %}<a class="fl-dot fl-dot--{{ c.estado }}"
+                     href="{{ url_for('admin.vehicle_panel', vehiculo_id=v.id, fecha=c.fecha.isoformat()) }}"
+                     title="{{ c.fecha.strftime('%d/%m') }}: {% if c.estado == 'ocupado' %}{{ c.conductor }}{% if c.obra %} · {{ c.obra }}{% endif %}{% elif c.estado == 'ausencia' %}{{ c.conductor }} ({{ _('ausente') }}){% elif c.estado == 'libre' %}{{ _('Libre') }}{% else %}{{ _('No laborable') }}{% endif %}"></a>{% endfor %}
+                </span>
+                {% endif %}
+              </td>
+              <td class="col-mobile-hide" data-sort-value="{% if f and f.proximo_libre %}{{ f.proximo_libre.isoformat() }}{% else %}9999{% endif %}">
+                {% if not f %}
+                  <span class="text-muted">—</span>
+                {% elif h.estado != 'ocupado' %}
+                  {% if f.proxima_ocupacion %}
+                    <span class="fl-avail fl-avail--ok">{{ _('Libre') }}</span>
+                    <span class="fl-avail-sub">{{ _('se ocupa el') }} {{ f.proxima_ocupacion.strftime('%d/%m') }}</span>
+                  {% else %}
+                    <span class="fl-avail fl-avail--ok">{{ _('Libre') }}</span>
+                  {% endif %}
+                {% elif f.proximo_libre %}
+                  <span class="fl-avail">{{ _('Libre desde') }} {{ f.proximo_libre.strftime('%d/%m') }}</span>
+                {% else %}
+                  <span class="fl-avail fl-avail--busy">{{ _('Ocupado +60 días') }}</span>
+                {% endif %}
               </td>
               {% if tenant_has_odoo %}
-              <td class="col-mobile-hide" data-sort-value="{{ (v.odoo_driver_name or '')|lower }}">{{ v.odoo_driver_name or '—' }}</td>
               <td class="col-mobile-hide" data-sort-value="{{ v.odoo_odometer_value if v.odoo_odometer_value is not none else '' }}">
-                {% if v.odoo_odometer_value is not none %}{{ '%.0f'|format(v.odoo_odometer_value) }}{% else %}—{% endif %}
+                <div class="fl-km">{{ km(v.odoo_odometer_value) }}</div>
+                {% if v.odoo_odometer_date %}<div class="fl-km-date">{{ v.odoo_odometer_date.strftime('%d/%m/%Y') }}</div>{% endif %}
               </td>
               {% endif %}
               <td class="col-actions">
                 <div class="table-actions">
-                  <a href="{{ url_for('admin.vehicle_panel', vehiculo_id=v.id) }}" class="btn-table-action" title="{{ _('Ver ficha') }}"><i class="fas fa-eye"></i></a>
                   {% if user_can(current_user, 'vehiculos', 'w') %}
                   <a href="{{ url_for('admin.vehiculos_editar', vehiculo_id=v.id) }}" class="btn-table-action" title="{{ _('Editar vehículo') }}"><i class="fas fa-pen"></i></a>
-                  <form method="POST" action="{{ url_for('admin.vehiculos_toggle', vehiculo_id=v.id) }}" style="display:inline;" onclick="event.stopPropagation();">
+                  <form method="POST" action="{{ url_for('admin.vehiculos_toggle', vehiculo_id=v.id) }}" style="display:inline;"
+                        onclick="event.stopPropagation();"
+                        {% if v.active %}onsubmit="return spConfirm(this, {{ _('¿Desactivar este vehículo? Dejará de aparecer para asignar.')|tojson|forceescape }});"{% endif %}>
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="btn-table-action" title="{{ _('Desactivar') if v.active else _('Activar') }}">
                       <i class="fas fa-{{ 'toggle-on' if v.active else 'toggle-off' }}"></i>
@@ -145,10 +218,10 @@
             </tr>
             {% else %}
             <tr>
-              <td colspan="{{ 8 if tenant_has_odoo else 6 }}" class="table-empty-state">
+              <td colspan="{{ 6 if tenant_has_odoo else 5 }}" class="table-empty-state">
                 <i class="fas fa-car"></i>
                 {% if user_can(current_user, 'vehiculos', 'w') %}
-                {{ _('Aún no hay vehículos. Usa el formulario de arriba para dar de alta el primero.') }}
+                {{ _('Aún no hay vehículos. Pulsa «Nuevo vehículo» para dar de alta el primero.') }}
                 {% else %}
                 {{ _('Aún no hay vehículos en la flota.') }}
                 {% endif %}
@@ -159,16 +232,18 @@
         </table>
       </div>
     </section>
+    {% endif %}
   </main>
 </div>
 {% endblock %}
 
 {% block extra_js %}
-<script src="{{ url_for('static', filename='js/common.js') }}?v=20260817a"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    captureAdminTableOrder('vehiclesTable');
-    initClickableTableRows('vehiclesTable');
+    if (document.getElementById('vehiclesTable')) {
+        captureAdminTableOrder('vehiclesTable');
+        initClickableTableRows('vehiclesTable');
+    }
 });
 </script>
 {% endblock %}

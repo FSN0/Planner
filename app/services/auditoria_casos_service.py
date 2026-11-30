@@ -144,6 +144,7 @@ def _acciones_desvio(reg, ctx, plan, real, oficina) -> list[dict]:
             {
                 'accion': dfs.ACCION_CONFIRMAR_DESVIO, 'lado': 'ambos', 'estilo': 'primary',
                 'label': 'Aceptar cambio de obra',
+                'label_corto': 'Aceptar cambio',
                 'title': f"Quita el plan en {plan_txt} y acepta el fichaje en {real_txt}",
             },
             {
@@ -160,6 +161,7 @@ def _acciones_desvio(reg, ctx, plan, real, oficina) -> list[dict]:
             acciones.append({
                 'accion': a, 'lado': 'ambos', 'estilo': 'primary',
                 'label': 'Aceptar cambio de obra',
+                'label_corto': 'Aceptar cambio',
                 'title': f"Quita el plan en {plan_txt} y acepta el fichaje en {real_txt}",
             })
             acciones.append({

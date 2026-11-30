@@ -87,7 +87,8 @@ def _day_free_info(av, leaves_idx, users):
     return False, None, None, None
 
 
-def list_free_vehicle_stretches(fecha_desde=None, fecha_hasta=None, solo_activos=True):
+def list_free_vehicle_stretches(fecha_desde=None, fecha_hasta=None, solo_activos=True,
+                                solo_laborables=False):
     """
     Tramos consecutivos en los que un vehículo está libre.
 
@@ -96,6 +97,10 @@ def list_free_vehicle_stretches(fecha_desde=None, fecha_hasta=None, solo_activos
 
     Si el tramo llega al fin del horizonte y sigue libre (sin más plan),
     se marca abierto=True: no hay «hasta» real, solo «desde».
+
+    solo_laborables: sábados, domingos y festivos no cuentan (ni abren tramo
+    ni lo cortan). Evita el ruido de «libre sábado-domingo» cada semana en
+    coches que se usan de lunes a viernes.
 
     Returns list of dicts ordered by vehículo, luego fecha_inicio.
     """
@@ -130,6 +135,29 @@ def list_free_vehicle_stretches(fecha_desde=None, fecha_hasta=None, solo_activos
         u.id: u for u in User.query.filter(User.id.in_(user_ids)).all()
     } if user_ids else {}
 
+    no_laborables = set()
+    if solo_laborables:
+        from app.models import Festivo
+        no_laborables = {
+            f.fecha for f in Festivo.query.filter(
+                Festivo.fecha >= start, Festivo.fecha <= end
+            ).all()
+        }
+        d = start
+        while d <= end:
+            if d.weekday() >= 5:
+                no_laborables.add(d)
+            d += timedelta(days=1)
+
+    def _contiguo(desde, hasta):
+        """True si entre `desde` (excl.) y `hasta` (excl.) solo hay días no laborables."""
+        d = desde + timedelta(days=1)
+        while d < hasta:
+            if d not in no_laborables:
+                return False
+            d += timedelta(days=1)
+        return True
+
     stretches = []
 
     for vid in veh_ids:
@@ -160,7 +188,10 @@ def list_free_vehicle_stretches(fecha_desde=None, fecha_hasta=None, solo_activos
                 'vehiculo_label': _vehiculo_label(veh_by_id[vid]),
                 'fecha_inicio': cur['fecha_inicio'],
                 'fecha_fin': cur['fecha_fin'],
-                'dias': (cur['fecha_fin'] - cur['fecha_inicio']).days + 1,
+                'dias': (
+                    cur['laborables'] if solo_laborables
+                    else (cur['fecha_fin'] - cur['fecha_inicio']).days + 1
+                ),
                 'abierto': abierto,
                 'motivo': motivo,
                 'motivo_label': MOTIVO_LABELS[motivo],
@@ -173,6 +204,9 @@ def list_free_vehicle_stretches(fecha_desde=None, fecha_hasta=None, solo_activos
 
         day = start
         while day <= end:
+            if day in no_laborables:
+                day += timedelta(days=1)
+                continue
             av = planned.get((vid, day))
             free, motivo, leave_tipo, conductor = _day_free_info(av, leaves_idx, users)
 
@@ -184,7 +218,10 @@ def list_free_vehicle_stretches(fecha_desde=None, fecha_hasta=None, solo_activos
             conductor_id = conductor.id if conductor else None
             if (
                 cur is not None
-                and day == cur['fecha_fin'] + timedelta(days=1)
+                and (
+                    day == cur['fecha_fin'] + timedelta(days=1)
+                    or (no_laborables and _contiguo(cur['fecha_fin'], day))
+                )
                 and (
                     cur['conductor_id'] is None
                     or conductor_id is None
@@ -192,6 +229,7 @@ def list_free_vehicle_stretches(fecha_desde=None, fecha_hasta=None, solo_activos
                 )
             ):
                 cur['fecha_fin'] = day
+                cur['laborables'] += 1
                 cur['motivos'].add(motivo)
                 if leave_tipo:
                     cur['leave_tipos'].add(leave_tipo)
@@ -207,6 +245,7 @@ def list_free_vehicle_stretches(fecha_desde=None, fecha_hasta=None, solo_activos
                     'leave_tipos': {leave_tipo} if leave_tipo else set(),
                     'conductor': conductor,
                     'conductor_id': conductor_id,
+                    'laborables': 1,
                 }
             day += timedelta(days=1)
         flush()

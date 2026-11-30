@@ -1,0 +1,32 @@
+{# v2.0 — Agenda de próximos días en fichas (obra / trabajador / subcontrata).
+   Espera: agenda_celdas (mini_agenda_service.celdas_agenda), agenda_titulo, agenda_modo ('conteo'|'persona') #}
+{% if agenda_celdas %}
+<section class="ea-section" aria-label="{{ agenda_titulo }}">
+  <div class="ea-head">
+    <h2 class="entity-stats-heading"><i class="fas fa-calendar-week"></i> {{ agenda_titulo }}</h2>
+    <span class="ea-legend">
+      {% if agenda_modo == 'persona' %}
+      <span><i class="ea-sw ea-sw--obra"></i>{{ _('En obra') }}</span>
+      <span><i class="ea-sw ea-sw--ausente"></i>{{ _('Ausente') }}</span>
+      <span><i class="ea-sw ea-sw--libre"></i>{{ _('Libre') }}</span>
+      {% else %}
+      <span><i class="ea-sw ea-sw--con"></i>{{ _('Personas asignadas') }}</span>
+      <span><i class="ea-sw ea-sw--vacio"></i>{{ _('Sin nadie') }}</span>
+      {% endif %}
+    </span>
+  </div>
+  <div class="ea-grid" style="grid-template-columns: repeat({{ agenda_celdas|length }}, minmax(0, 1fr));">
+    {% for c in agenda_celdas %}
+    <div class="ea-day ea-day--{{ c.estado }}{% if c.es_hoy %} is-today{% endif %}" title="{{ c.fecha.strftime('%d/%m') }}: {{ c.texto }}">
+      <span class="ea-dl">{{ c.letra }}</span>
+      <span class="ea-dn">{{ c.fecha.day }}</span>
+      {% if agenda_modo == 'persona' %}
+      <span class="ea-tile"><span class="ea-tv">{{ c.valor }}</span></span>
+      {% else %}
+      <span class="ea-tile"><span class="ea-fill" style="height: {{ (18 + 82 * c.nivel)|round|int if c.valor else 0 }}%"></span><span class="ea-tv">{{ c.valor if c.valor else '' }}</span></span>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}

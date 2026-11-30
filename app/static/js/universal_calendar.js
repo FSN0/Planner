@@ -45,6 +45,8 @@ class UniversalCalendarManager {
             : (this.context === 'vehiculo');
         this.partialSelectionMode = config.partialSelectionMode || false;
         this.compact = config.compact || false;
+        // Fecha inicial opcional (YYYY-MM-DD), p. ej. al venir de «Coches libres».
+        this.initialDate = config.initialDate || null;
         this.embedded = config.embedded || false;
         this.hideTitle = config.hideTitle || false;
         // Permiso cuadrante_pasado: NO abre el pasado solo; ofrece «modificar aún así».
@@ -255,6 +257,7 @@ class UniversalCalendarManager {
 
         let calendarConfig = {
             initialView: 'dayGridMonth',
+            ...(this.initialDate ? { initialDate: this.initialDate } : {}),
             locale: (window.SP_lang ? window.SP_lang() : ((typeof window.SP_LOCALE === 'string' && window.SP_LOCALE) ? window.SP_LOCALE : (document.documentElement.lang || 'es').slice(0, 2))),
             editable: !this.readonly, 
             selectable: !this.readonly, 
@@ -3064,24 +3067,30 @@ class UniversalCalendarManager {
                         if (onDone) onDone(res);
                         return;
                     }
+                    const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
                     let detailHtml = '';
                     if (res.conflict_details) {
                         detailHtml = '<ul style="text-align:left;font-size:0.85rem;">';
                         Object.keys(res.conflict_details).forEach((k) => {
-                            detailHtml += `<li><b>${k}</b>: ${res.conflict_details[k].join(', ')}</li>`;
+                            const dias = [].concat(res.conflict_details[k] || []);
+                            detailHtml += `<li><b>${esc(k)}</b>: ${esc(dias.join(', '))}</li>`;
                         });
                         detailHtml += '</ul>';
                     }
+                    // Mismas opciones que en el tablero/obras: también «solo días libres».
                     calendarSwal({
                         title: t('Conflicto de vehículo'),
-                        html: (res.message || '') + detailHtml,
+                        html: esc(res.message || '') + detailHtml,
                         icon: 'warning',
                         showCancelButton: true,
+                        showDenyButton: true,
                         confirmButtonText: t('Sobrescribir'),
+                        denyButtonText: t('Solo días libres'),
                         cancelButtonText: t('Cancelar'),
                     }).then((result) => {
-                        if (result.isConfirmed) {
-                            const next = Object.assign({}, payload, { overwrite_mode: 'overwrite' });
+                        if (result.isConfirmed || result.isDenied) {
+                            const mode = result.isConfirmed ? 'overwrite' : 'only_free';
+                            const next = Object.assign({}, payload, { overwrite_mode: mode });
                             this.executeVehicleSave(next, onDone);
                         } else if (onDone) {
                             onDone(res);

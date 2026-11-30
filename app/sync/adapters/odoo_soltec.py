@@ -2494,6 +2494,7 @@ class Adapter(BaseSyncAdapter):
                 f"[Odoo Adapter - Tenant {self.tenant_id}] "
                 f"Modelo de viajes '{model}' no existe."
             )
+            self.last_viajes_error = f"Modelo de viajes '{model}' no existe en Odoo."
             return []
 
         available = self._odoo_fields_get(model) or {}
@@ -2597,6 +2598,8 @@ class Adapter(BaseSyncAdapter):
                 f"[Odoo Adapter - Tenant {self.tenant_id}] "
                 f"Error leyendo {model}: {e} domain={domain}"
             )
+            # Distinguir «Odoo falló» de «0 viajes»: quien sincroniza no debe borrar nada.
+            self.last_viajes_error = f"Error leyendo viajes de Odoo: {e}"
             return []
 
         def _as_date(raw):

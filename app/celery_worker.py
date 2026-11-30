@@ -132,6 +132,27 @@ def _for_each_tenant(callback, *, solo_odoo=True):
             _cleanup_db_session()
 
 
+# --- COLA RÁPIDA (opcional) ---
+# Con un único worker (concurrencia 1), una transcripción de audio larga retrasa
+# avisos, hora de corte y sincronizaciones. Con CELERY_COLA_RAPIDA=1 estas tareas
+# van a la cola «rapida», que debe atender un segundo worker:
+#   celery -A app.celery_worker.celery worker -Q rapida --concurrency=2
+# La variable debe estar en web, beat y workers. Sin ella todo sigue como antes.
+if os.environ.get('CELERY_COLA_RAPIDA', '').strip().lower() in ('1', 'true', 'yes', 'on'):
+    _RAPIDA = {'queue': 'rapida'}
+    celery.conf.task_routes = {
+        'app.celery_worker.flush_notification_queues': _RAPIDA,
+        'app.celery_worker.verificar_hora_corte': _RAPIDA,
+        'app.celery_worker.sweep_solicitudes_abiertas': _RAPIDA,
+        'app.celery_worker.sync_scheduler': _RAPIDA,
+        'app.celery_worker.fichajes_en_vivo': _RAPIDA,
+        'app.celery_worker.vehiculos_en_vivo': _RAPIDA,
+        'app.celery_worker.process_odoo_hook_task': _RAPIDA,
+        'app.celery_worker.send_async_email': _RAPIDA,
+        'app.celery_worker.send_nota_reunion_informe_task': _RAPIDA,
+    }
+
+
 # --- CONFIGURACIÓN DE TAREAS PROGRAMADAS AUTOMÁTICAS ---
 celery.conf.beat_schedule = {
     'sync-scheduler': {
@@ -147,6 +168,12 @@ celery.conf.beat_schedule = {
     'notif-flush-debounce-digest': {
         'task': 'app.celery_worker.flush_notification_queues',
         'schedule': crontab(minute='*/1'),
+    },
+    # Cierra solicitudes vencidas/cubiertas aunque nadie abra el buzón, para que
+    # el contador del menú no enseñe solicitudes que ya no hay que atender.
+    'solicitudes-sweep-abiertas': {
+        'task': 'app.celery_worker.sweep_solicitudes_abiertas',
+        'schedule': crontab(minute='4,19,34,49'),
     },
 }
 
@@ -212,6 +239,21 @@ def send_async_email(subject, recipients, body, html):
             app.logger.info("Correo enviado correctamente.")
         except Exception as e:
             app.logger.error("Error enviando correo: %s", e)
+        finally:
+            _cleanup_db_session()
+
+
+@celery.task
+def sweep_solicitudes_abiertas():
+    """Recalcula solicitudes abiertas de cada tenant (mismo barrido que el buzón)."""
+    with app.app_context():
+        from app.services.solicitud_service import sweep_open_solicitudes_actionable
+
+        def _run(_tenant_data):
+            sweep_open_solicitudes_actionable(limit=500)
+
+        try:
+            _for_each_tenant(_run, solo_odoo=False)
         finally:
             _cleanup_db_session()
 

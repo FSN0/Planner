@@ -255,7 +255,11 @@ function initMobileTableSearch() {
             'aria-label="' + tFn("Limpiar búsqueda") + '">' +
             '<i class="fas fa-times" aria-hidden="true"></i></button>';
 
-        host.insertBefore(wrap, table);
+        // La tabla no siempre es hija directa del contenedor: insertar antes del
+        // ancestro que sí lo es (antes reventaba y cortaba el resto de la inicialización).
+        var anchor = table;
+        while (anchor && anchor.parentNode !== host) anchor = anchor.parentNode;
+        host.insertBefore(wrap, anchor || host.firstChild);
 
         var input = wrap.querySelector(".sp-mobile-table-search-input");
         var clearBtn = wrap.querySelector(".sp-mobile-table-search-clear");
@@ -910,6 +914,20 @@ window.adminSwal = function (options) {
 // GESTIÓN GLOBAL DE CONFLICTOS DE ASIGNACIÓN
 // =========================================================================
 window.resolverConflictoAsignacion = function(data, payload, onRetryCallback, onCancelCallback) {
+    const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    // Garantiza que la pantalla se entera de la cancelación aunque se cierre con
+    // la X, Escape o clic fuera (antes el planificador dejaba el bloque movido).
+    let resuelto = false;
+    const retry = (mode) => {
+        resuelto = true; Swal.close();
+        payload.overwrite_mode = mode; payload.conflict_resolved = true;
+        onRetryCallback(payload);
+    };
+    const cancel = () => {
+        if (resuelto) return;
+        resuelto = true;
+        if (onCancelCallback) onCancelCallback();
+    };
     let detailsHtml = '<ul>';
     // Ausencias: leave_dates (no conflict_details por obra)
     if (data.conflict_type === 'leave' && Array.isArray(data.leave_dates) && data.leave_dates.length) {
@@ -926,7 +944,7 @@ window.resolverConflictoAsignacion = function(data, payload, onRetryCallback, on
         for (const [obraName, days] of Object.entries(data.conflict_details)) {
             if (!Array.isArray(days) || !days.length) continue;
             let daysText = days.length > 6 ? `${days.slice(0, 6).join(', ')}... (+${days.length - 6})` : days.join(', ');
-            detailsHtml += `<li><b>${obraName}</b>: ${daysText}</li>`;
+            detailsHtml += `<li><b>${esc(obraName)}</b>: ${esc(daysText)}</li>`;
         }
     }
     detailsHtml += '</ul>';
@@ -940,7 +958,7 @@ window.resolverConflictoAsignacion = function(data, payload, onRetryCallback, on
             showConfirmButton: true,
             confirmButtonText: t('Entendido'),
             html: `
-                <p class="mb-2">${data.message || t('No se puede asignar: hay una ausencia aprobada en esas fechas.')}</p>
+                <p class="mb-2">${esc(data.message || t('No se puede asignar: hay una ausencia aprobada en esas fechas.'))}</p>
                 <div class="admin-swal-conflict-box">
                     <p class="mb-1 font-weight-bold" style="font-size:0.78rem;color:#334155;">${t('Días afectados')}</p>
                     ${detailsHtml}
@@ -949,7 +967,7 @@ window.resolverConflictoAsignacion = function(data, payload, onRetryCallback, on
                     ${t('Gestiona la ausencia en Ausencias o elige otro trabajador / otras fechas.')}
                 </p>
             `,
-        })).then(() => { if (onCancelCallback) onCancelCallback(); });
+        })).then(cancel);
         return;
     }
 
@@ -961,7 +979,8 @@ window.resolverConflictoAsignacion = function(data, payload, onRetryCallback, on
         showCancelButton: false,
         showDenyButton: false,
         html: `
-            <p class="mb-2">${data.message}</p>
+            ${data.hint_html || ''}
+            <p class="mb-2">${esc(data.message || '')}</p>
             <div class="admin-swal-conflict-box">
                 <p class="mb-1 font-weight-bold" style="font-size:0.78rem;color:#334155;">${t('Detalle de los días en conflicto')}</p>
                 ${detailsHtml}
@@ -977,8 +996,8 @@ window.resolverConflictoAsignacion = function(data, payload, onRetryCallback, on
                     <button type="button" class="admin-swal-btn admin-swal-btn-primary" id="btn-solo"><i class="fas fa-shield-alt"></i> ${t('Solo mis días (Ignorar conflicto)')}</button>
                     <button type="button" class="admin-swal-btn admin-swal-btn-ghost" id="btn-cancel">${t('Cancelar acción')}</button>
                 `;
-                container.querySelector('#btn-todo').onclick = () => { Swal.close(); payload.overwrite_mode = 'assign_and_request'; payload.conflict_resolved = true; onRetryCallback(payload); };
-                container.querySelector('#btn-solo').onclick = () => { Swal.close(); payload.overwrite_mode = 'only_custody'; payload.conflict_resolved = true; onRetryCallback(payload); };
+                container.querySelector('#btn-todo').onclick = () => retry('assign_and_request');
+                container.querySelector('#btn-solo').onclick = () => retry('only_custody');
             } else {
                 container.innerHTML = `
                     <button type="button" class="admin-swal-btn admin-swal-btn-danger" id="btn-over"><i class="fas fa-eraser"></i> ${t('Sobrescribir (Quitar de otras obras)')}</button>
@@ -986,14 +1005,14 @@ window.resolverConflictoAsignacion = function(data, payload, onRetryCallback, on
                     <button type="button" class="admin-swal-btn admin-swal-btn-primary" id="btn-free"><i class="fas fa-calendar-check"></i> ${t('Asignar solo días libres')}</button>
                     <button type="button" class="admin-swal-btn admin-swal-btn-ghost" id="btn-cancel">${t('Cancelar acción')}</button>
                 `;
-                container.querySelector('#btn-over').onclick = () => { Swal.close(); payload.overwrite_mode = 'overwrite'; payload.conflict_resolved = true; onRetryCallback(payload); };
-                container.querySelector('#btn-pluri').onclick = () => { Swal.close(); payload.overwrite_mode = 'keep_both'; payload.conflict_resolved = true; onRetryCallback(payload); };
-                container.querySelector('#btn-free').onclick = () => { Swal.close(); payload.overwrite_mode = 'only_free'; payload.conflict_resolved = true; onRetryCallback(payload); };
+                container.querySelector('#btn-over').onclick = () => retry('overwrite');
+                container.querySelector('#btn-pluri').onclick = () => retry('keep_both');
+                container.querySelector('#btn-free').onclick = () => retry('only_free');
             }
-            container.querySelector('#btn-cancel').onclick = () => { Swal.close(); if(onCancelCallback) onCancelCallback(); };
+            container.querySelector('#btn-cancel').onclick = () => { Swal.close(); cancel(); };
         }
     });
-    Swal.fire(config);
+    Swal.fire(config).then(cancel);
 };
 
 /**
@@ -1090,4 +1109,114 @@ window.SPInerciaPref = {
 
 document.addEventListener('DOMContentLoaded', function () {
     initAdminNavBack();
+});
+/*
+ * v2.0 — Confirmación unificada (sustituye al confirm() nativo del navegador).
+ * Uso en HTML: onsubmit="return spConfirm(this, '¿Seguro?')" o en onclick.
+ * Mismo comportamiento: si se cancela, no pasa nada; si se acepta, continúa.
+ */
+window.spConfirm = function (el, mensaje, opciones) {
+    if (el && el.dataset && el.dataset.spConfirmOk === '1') {
+        delete el.dataset.spConfirmOk;
+        return true;
+    }
+    if (typeof Swal === 'undefined') {
+        return window.confirm(mensaje);
+    }
+    var tt = window.SP_T || function (k) { return k; };
+    var peligro = /eliminar|borrar|desactivar|denegar|quitar|rechazar/i.test(String(mensaje || ''));
+    Swal.fire(Object.assign({
+        text: mensaje,
+        icon: peligro ? 'warning' : 'question',
+        showCancelButton: true,
+        confirmButtonText: tt('Sí, continuar'),
+        cancelButtonText: tt('Cancelar'),
+        confirmButtonColor: peligro ? '#dc2626' : '#16a34a',
+        reverseButtons: true,
+        focusCancel: peligro
+    }, opciones || {})).then(function (r) {
+        if (!r.isConfirmed || !el) return;
+        el.dataset.spConfirmOk = '1';
+        if (el.tagName === 'FORM') {
+            if (typeof el.requestSubmit === 'function') el.requestSubmit();
+            else { delete el.dataset.spConfirmOk; el.submit(); }
+        } else {
+            el.click();
+        }
+    });
+    return false;
+};
+
+/* v2.0 — Avisos flash: colocar bajo los banners superiores y autocerrar los de éxito/info. */
+(function () {
+    function colocar() {
+        var stack = document.getElementById('spFlashStack');
+        if (!stack) return;
+        var top = 12;
+        document.querySelectorAll('[data-impersonation-banner], [data-demo-banner]').forEach(function (b) {
+            var r = b.getBoundingClientRect();
+            if (r.height && r.bottom > 0) top = Math.max(top, r.bottom + 8);
+        });
+        stack.style.top = top + 'px';
+    }
+    function autocerrar() {
+        document.querySelectorAll('#spFlashStack .sp-flash').forEach(function (el) {
+            var cat = el.getAttribute('data-flash-cat') || '';
+            if (cat === 'danger' || cat === 'error') return;
+            var ms = cat === 'warning' ? 9000 : 5000;
+            setTimeout(function () {
+                el.classList.add('sp-flash--out');
+                setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 300);
+            }, ms);
+        });
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () { colocar(); autocerrar(); });
+    } else { colocar(); autocerrar(); }
+    window.addEventListener('resize', colocar);
+})();
+
+/* v2.0 — Al cerrar sesión se borran los ficheros pendientes de subir guardados en el navegador. */
+document.addEventListener('click', function (ev) {
+    var a = ev.target && ev.target.closest && ev.target.closest('a[href*="/auth/logout"]');
+    if (!a) return;
+    try { if (window.indexedDB) window.indexedDB.deleteDatabase('signaplan-doc-pending'); } catch (e) { /* ignore */ }
+}, true);
+
+/* v2.0 — Celdas vacías («—») en tablas: en móvil se pintan como tarjetas y
+   cada guion ocupaba sitio. Se marcan para ocultarlas solo en móvil (CSS). */
+(function () {
+    var VACIO = /^[\s—–\-·]*$/;
+    function marcar(root) {
+        var celdas = (root || document).querySelectorAll('table.admin-data-table tbody td, table.table-audit tbody td');
+        for (var i = 0; i < celdas.length; i++) {
+            var td = celdas[i];
+            if (td.hasAttribute('colspan') || td.querySelector('input, button, select, img, svg, i.fas, i.far')) continue;
+            td.classList.toggle('is-empty-cell', VACIO.test(td.textContent || ''));
+        }
+    }
+    window.spMarcarCeldasVacias = marcar;
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { marcar(); });
+    else marcar();
+})();
+
+/* v2.0 — Indicadores de listado que filtran la tabla (clic de nuevo = quitar filtro).
+   <a class="list-kpi" data-kpi-table="obrasTable" data-kpi-col="5" data-kpi-value="En curso"> */
+document.addEventListener('click', function (ev) {
+    var k = ev.target.closest && ev.target.closest('[data-kpi-table][data-kpi-col]');
+    if (!k) return;
+    ev.preventDefault();
+    var table = document.getElementById(k.getAttribute('data-kpi-table'));
+    if (!table) return;
+    var col = parseInt(k.getAttribute('data-kpi-col'), 10);
+    var activo = k.classList.contains('is-active');
+    document.querySelectorAll('[data-kpi-table="' + table.id + '"]').forEach(function (x) { x.classList.remove('is-active'); });
+    var inputs = table.querySelectorAll('thead .filter-row th');
+    inputs.forEach(function (th) { var i = th.querySelector('input.table-filter-input'); if (i) i.value = ''; });
+    var valor = activo ? '' : (k.getAttribute('data-kpi-value') || '');
+    var th = inputs[col];
+    var inp = th && th.querySelector('input.table-filter-input');
+    if (inp) inp.value = valor;
+    if (typeof filterTable === 'function') filterTable(table.id, col, valor);
+    if (!activo) k.classList.add('is-active');
 });

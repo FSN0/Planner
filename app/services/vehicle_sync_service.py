@@ -301,14 +301,34 @@ def sync_odometros(fecha_desde=None, fecha_hasta=None, modo='Automático', limpi
 
     adapter = get_sync_adapter()
     viajes = []
+    error_lectura = None
+    try:
+        adapter.last_viajes_error = None
+    except Exception:
+        pass
     try:
         viajes = adapter.get_viajes_diarios(
             fecha=fecha_desde.isoformat(),
             fecha_hasta=fecha_hasta.isoformat(),
         ) or []
+        error_lectura = getattr(adapter, 'last_viajes_error', None)
     except Exception as e:
         logger.exception('Error leyendo viajes tms.shipment: %s', e)
+        error_lectura = f'Error leyendo viajes de Odoo: {e}'
         viajes = []
+
+    if error_lectura:
+        # Antes: seguía, borraba el uso real del rango, lo regeneraba vacío y
+        # guardaba «ok». Ahora se para sin tocar nada y queda como error.
+        db.session.add(SyncLog(
+            fecha=utc_now(), tipo='Vehículos (Viajes)', modo=modo,
+            nuevos=0, actualizados=0, finalizados=0, errores=1,
+            detalles=f'{error_lectura} No se ha modificado nada ({fecha_desde}→{fecha_hasta}).',
+            estado='error',
+            duracion_ms=int((time.time() - t0) * 1000),
+        ))
+        db.session.commit()
+        return {'error': error_lectura, 'upserts': 0, 'borrados': 0, 'estados': {}, 'viajes': 0}
 
     by_odoo_id, by_nombre = _build_vehicle_indexes()
 
@@ -393,6 +413,9 @@ def sync_odometros(fecha_desde=None, fecha_hasta=None, modo='Automático', limpi
                 'viaje_end': d1.isoformat(),
                 'obra_origen': viaje.get('obra_origen'),
                 'obra_destino': viaje.get('obra_destino'),
+                'obra_origen_odoo_id': viaje.get('obra_origen_id'),
+                'obra_destino_odoo_id': viaje.get('obra_destino_id'),
+                'nota': viaje.get('nota'),
             }
             prev_c = covered_days.get(key)
             # Si hay varios viajes el mismo día/vehículo, quedarnos con el de mayor id
@@ -444,6 +467,19 @@ def sync_odometros(fecha_desde=None, fecha_hasta=None, modo='Automático', limpi
             veh.odoo_driver_name = info['driver_name']
 
     users_by_odoo, users_by_name = _build_user_indexes()
+
+    # Obra local de cada proyecto Odoo (para guardar la obra real del viaje).
+    from app.models import Obra as _Obra
+    _obra_por_odoo = {}
+    for _oid, _ext in _Obra.query.with_entities(_Obra.id, _Obra.external_ids).all():
+        _ext_odoo = (_ext or {}).get('odoo')
+        if _ext_odoo not in (None, ''):
+            _obra_por_odoo[str(_ext_odoo)] = _oid
+
+    def _obra_local_id(odoo_id):
+        if odoo_id in (None, False, ''):
+            return None
+        return _obra_por_odoo.get(str(odoo_id))
 
     # Purge y planificación SOLO en la ventana pedida (nunca ensanchar el borrado).
     look_asign_desde = fecha_desde
@@ -525,6 +561,11 @@ def sync_odometros(fecha_desde=None, fecha_hasta=None, modo='Automático', limpi
         estados_count[estado] = estados_count.get(estado, 0) + 1
 
         reg = RegistroOdometro(vehiculo_id=veh_id, fecha=fecha)
+        if cover:
+            reg.obra_origen_id = _obra_local_id(cover.get('obra_origen_odoo_id'))
+            reg.obra_destino_id = _obra_local_id(cover.get('obra_destino_odoo_id'))
+            _nota = cover.get('nota')
+            reg.nota_viaje = (str(_nota).strip() or None) if _nota not in (None, False) else None
         db.session.add(reg)
         reg.valor = valor
         reg.odoo_driver_partner_id = driver_partner_id

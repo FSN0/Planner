@@ -37,6 +37,15 @@ def api_crear_ausencia():
     if not user_id or not fecha_inicio or not fecha_fin:
         return jsonify({'success': False, 'error': translate('Faltan empleado o fechas.')}), 400
 
+    # Con permiso solo de «mis ausencias», únicamente para uno mismo.
+    from app.services.permission_service import user_can
+    if not user_can(current_user, 'ausencias', 'w'):
+        try:
+            if int(user_id) != current_user.id:
+                return jsonify({'success': False, 'error': translate('Solo puedes pedir ausencias para ti.')}), 403
+        except (TypeError, ValueError):
+            return jsonify({'success': False, 'error': translate('Empleado no válido.')}), 400
+
     try:
         leave = create_manual_leave(
             user_id=int(user_id),

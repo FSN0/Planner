@@ -188,10 +188,13 @@ def get_panel_kpi_detail(kind, fecha=None, *, obra_ids=None, limit=500):
             joinedload(RegistroFichaje.obra_planificada),
             joinedload(RegistroFichaje.obra_real),
         )
-        .filter(RegistroFichaje.estado.in_(['Conflicto', 'Paracaidista', 'Ausencia']))
+        .filter(RegistroFichaje.estado.in_(['Conflicto', 'Disputa', 'Paracaidista', 'Ausencia']))
     )
     if fecha_obj is not None:
         q = q.filter(RegistroFichaje.fecha == fecha_obj)
+    else:
+        # Sin fecha: misma ventana que el KPI y la pantalla de Auditoría (30 días).
+        q = q.filter(RegistroFichaje.fecha >= today - timedelta(days=30))
     if scoped:
         q = q.filter(_filtro_auditoria_obras(obra_ids))
     regs = q.order_by(RegistroFichaje.fecha.desc(), RegistroFichaje.id.desc()).limit(limit + 1).all()
@@ -333,6 +336,28 @@ def _parse_sync_errores_detail(sync_log):
     return lines
 
 
+def estado_personal_hoy(fecha=None):
+    """Conjuntos de ids para «hoy»: ocupados (con inercia), ausentes y libres.
+
+    «Libres» = exactamente lo que muestra la columna Libres del tablero:
+    personas del cuadrante, menos ocupadas hoy, menos ausentes (vacaciones/baja).
+    Lo usan Inicio y Personal para que las cifras coincidan en toda la app.
+    """
+    from app.services.inercia_service import ids_ocupados_en_fecha
+    from app.services.cuadrante_visibility import query_cuadrante
+    from app.services.leave_service import build_leaves_by_user
+    fecha = fecha or today_local()
+    ocupados = set(ids_ocupados_en_fecha(fecha))
+    cuadrante = {uid for (uid,) in query_cuadrante().with_entities(User.id).all()}
+    ausentes = set(build_leaves_by_user(list(cuadrante | ocupados), fecha, fecha).keys())
+    return {
+        'ocupados': ocupados,
+        'ausentes': ausentes,
+        'libres': cuadrante - ocupados - ausentes,
+        'cuadrante': cuadrante,
+    }
+
+
 def get_admin_panel_context():
     today = today_local()
     chart_start = today - timedelta(days=13)
@@ -355,10 +380,11 @@ def get_admin_panel_context():
         .count()
     )
 
-    from app.services.inercia_service import ids_ocupados_en_fecha
-    planificados_hoy = len(ids_ocupados_en_fecha(today))
+    _hoy_sets = estado_personal_hoy(today)
+    _ocupados_ids = _hoy_sets['ocupados']
+    planificados_hoy = len(_ocupados_ids)
     asignaciones_hoy = Asignacion.query.filter_by(fecha=today).count()
-    libres_hoy = max(0, operarios_activos - planificados_hoy)
+    libres_hoy = len(_hoy_sets['libres'])
     ocupacion_pct = round((planificados_hoy / operarios_activos * 100), 1) if operarios_activos else 0
 
     # —— Obras ——
@@ -408,10 +434,15 @@ def get_admin_panel_context():
     )
 
     # —— Auditoría fichajes ——
-    audit_conflictos = RegistroFichaje.query.filter_by(estado='Conflicto').count()
-    audit_paracaidistas = RegistroFichaje.query.filter_by(estado='Paracaidista').count()
-    audit_ausencias = RegistroFichaje.query.filter_by(estado='Ausencia').count()
-    audit_pendientes_total = audit_conflictos + audit_paracaidistas + audit_ausencias
+    # Misma ventana que la pantalla de Auditoría por defecto (30 días) y los mismos
+    # estados pendientes: antes el Inicio contaba todo el histórico (657 frente a 320).
+    from app.services.auditoria_casos_service import ESTADOS_PENDIENTES
+    _aud_desde = today - timedelta(days=30)
+    _aud_q = RegistroFichaje.query.filter(RegistroFichaje.fecha >= _aud_desde)
+    audit_conflictos = _aud_q.filter(RegistroFichaje.estado.in_(('Conflicto', 'Disputa'))).count()
+    audit_paracaidistas = _aud_q.filter_by(estado='Paracaidista').count()
+    audit_ausencias = _aud_q.filter_by(estado='Ausencia').count()
+    audit_pendientes_total = _aud_q.filter(RegistroFichaje.estado.in_(ESTADOS_PENDIENTES)).count()
 
     auditoria_alertas = (
         RegistroFichaje.query.options(
@@ -547,10 +578,13 @@ def get_laboral_panel_context(user, *, puede_ver_auditoria=True, horizon_days=14
     audit_conflictos = audit_paracaidistas = audit_ausencias = 0
     audit_pendientes_total = 0
     if puede_ver_auditoria:
-        audit_conflictos = RegistroFichaje.query.filter_by(estado='Conflicto').count()
-        audit_paracaidistas = RegistroFichaje.query.filter_by(estado='Paracaidista').count()
-        audit_ausencias = RegistroFichaje.query.filter_by(estado='Ausencia').count()
-        audit_pendientes_total = audit_conflictos + audit_paracaidistas + audit_ausencias
+        # Misma ventana (30 días) y estados que la pantalla de Auditoría.
+        from app.services.auditoria_casos_service import ESTADOS_PENDIENTES
+        _aud_q = RegistroFichaje.query.filter(RegistroFichaje.fecha >= today - timedelta(days=30))
+        audit_conflictos = _aud_q.filter(RegistroFichaje.estado.in_(('Conflicto', 'Disputa'))).count()
+        audit_paracaidistas = _aud_q.filter_by(estado='Paracaidista').count()
+        audit_ausencias = _aud_q.filter_by(estado='Ausencia').count()
+        audit_pendientes_total = _aud_q.filter(RegistroFichaje.estado.in_(ESTADOS_PENDIENTES)).count()
 
     proximas_ausencias = (
         AusenciaPlanificada.query.options(joinedload(AusenciaPlanificada.user))
@@ -653,8 +687,12 @@ def get_jefe_panel_context(user):
             .group_by(Asignacion.fecha)
             .all()
         )
-        audit_base = RegistroFichaje.query.filter(_filtro_auditoria_obras(obra_ids))
-        audit_conflictos = audit_base.filter_by(estado='Conflicto').count()
+        # Misma ventana (30 días) que la pantalla de Auditoría.
+        audit_base = RegistroFichaje.query.filter(
+            _filtro_auditoria_obras(obra_ids),
+            RegistroFichaje.fecha >= today - timedelta(days=30),
+        )
+        audit_conflictos = audit_base.filter(RegistroFichaje.estado.in_(('Conflicto', 'Disputa'))).count()
         audit_paracaidistas = audit_base.filter_by(estado='Paracaidista').count()
         audit_ausencias = audit_base.filter_by(estado='Ausencia').count()
         auditoria_alertas = (

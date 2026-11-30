@@ -3,8 +3,15 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20260901a">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/flota.css') }}?v=20261130d">
 <style>
+  .vl-kpi--zero .vl-kpi-value { color: #cbd5e1 !important; }
+  .vl-page td.col-status, table td.col-status { white-space: normal; }
+  .vl-chip + .vl-chip { margin-left: .25rem; }
+  .vl-plate { display:block; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight:700; font-size:.82rem; color:#0f172a; }
+  .vl-model { display:block; font-size:.74rem; color:#64748b; }
+  .vl-check { display:inline-flex; align-items:center; gap:.35rem; margin:0 .25rem; font-size:.8rem; color:#475569; white-space:nowrap; cursor:pointer; }
   .admin-main.vl-page {
     max-width: none;
     width: 100%;
@@ -109,7 +116,8 @@
 
     <div class="page-toolbar">
       <div class="page-toolbar-left">
-        <h1 class="page-toolbar-title">{{ _('Coches libres') }}</h1>
+        <h1 class="page-toolbar-title">{{ _('Flota') }}</h1>
+        {% with flota_tab = 'libres' %}{% include "components/_flota_tabs.html" %}{% endwith %}
         <span class="page-toolbar-count">
           {{ fecha_desde.strftime('%d/%m/%Y') }} – {{ fecha_hasta.strftime('%d/%m/%Y') }}
         </span>
@@ -118,9 +126,6 @@
         {% with tour_id='coches_libres', tour_label=_('Tutorial'), tour_href=url_for('admin.vehiculos_libres', tour='coches_libres') %}
           {% include "components/_tour_cta.html" %}
         {% endwith %}
-        <a href="{{ url_for('admin.vehiculos') }}" class="btn-admin btn-admin-ghost">
-          <i class="fas fa-car"></i> {{ _('Flota') }}
-        </a>
         {% if flota_vacia and user_can(current_user, 'vehiculos', 'w') %}
         <a href="{{ url_for('admin.vehiculos_nuevo', next='coches_libres') }}" class="btn-admin btn-admin-primary">
           <i class="fas fa-plus"></i> {{ _('Añadir coche') }}
@@ -129,25 +134,27 @@
       </div>
     </div>
 
-    <p class="vl-hint">{{ _('Libre = sin conductor planificado, o el planificado de ausencia. Los tramos del mismo coche van juntos. Si no hay más plan hasta el horizonte, solo verás «Desde … en adelante» (sin hasta inventado).') }}</p>
+    <p class="vl-hint">{{ _('Coches sin conductor planificado o cuyo conductor está de ausencia. «En adelante» significa que no hay nada planificado después.') }}</p>
 
-    <div class="vl-kpis">
-      <div class="vl-kpi vl-kpi--free">
-        <span class="vl-kpi-label">{{ _('Tramos libres') }}</span>
-        <span class="vl-kpi-value">{{ summary.tramos }}</span>
+    <div class="list-kpis">
+      <div class="list-kpi">
+        <span class="list-kpi-ico list-kpi-ico--green"><i class="fas fa-car-side"></i></span>
+        <span><span class="list-kpi-val">{{ summary.tramos }}</span><br><span class="list-kpi-lab">{{ _('Tramos libres') }}</span></span>
       </div>
-      <div class="vl-kpi">
-        <span class="vl-kpi-label">{{ _('Vehículos') }}</span>
-        <span class="vl-kpi-value">{{ summary.vehiculos }}</span>
+      <div class="list-kpi" title="{{ _('Vehículos con algún hueco libre en el periodo') }}">
+        <span class="list-kpi-ico list-kpi-ico--blue"><i class="fas fa-car"></i></span>
+        <span><span class="list-kpi-val">{{ summary.vehiculos }}</span><br><span class="list-kpi-lab">{{ _('Vehículos con hueco') }}</span></span>
       </div>
-      <div class="vl-kpi vl-kpi--leave">
-        <span class="vl-kpi-label">{{ _('Por ausencia') }}</span>
-        <span class="vl-kpi-value">{{ summary.por_ausencia }}</span>
+      <div class="list-kpi" title="{{ _('Libres porque su conductor está de ausencia') }}">
+        <span class="list-kpi-ico {{ 'list-kpi-ico--amber' if summary.por_ausencia else '' }}"><i class="fas fa-user-clock"></i></span>
+        <span><span class="list-kpi-val">{{ summary.por_ausencia }}</span><br><span class="list-kpi-lab">{{ _('Por ausencia') }}</span></span>
       </div>
-      <div class="vl-kpi vl-kpi--plan">
-        <span class="vl-kpi-label">{{ _('Sin planificar') }}</span>
-        <span class="vl-kpi-value">{{ summary.sin_plan }}</span>
+      {% if summary.por_ausencia %}
+      <div class="list-kpi">
+        <span class="list-kpi-ico list-kpi-ico--violet"><i class="fas fa-calendar-times"></i></span>
+        <span><span class="list-kpi-val">{{ summary.sin_plan }}</span><br><span class="list-kpi-lab">{{ _('Sin planificar') }}</span></span>
       </div>
+      {% endif %}
     </div>
 
     <div class="vl-filters">
@@ -171,6 +178,11 @@
           <option value="sin_plan" {% if motivo_filtro == 'sin_plan' %}selected{% endif %}>{{ _('Sin planificar') }}</option>
           <option value="mixto" {% if motivo_filtro == 'mixto' %}selected{% endif %}>{{ _('Sin plan / Ausencia') }}</option>
         </select>
+        <label class="vl-check" title="{{ _('Por defecto solo se cuentan días laborables') }}">
+          <input type="checkbox" name="todos" value="1" {% if incluir_no_laborables %}checked{% endif %}
+                 onchange="this.form.submit()">
+          {{ _('Incluir fines de semana y festivos') }}
+        </label>
         <button type="submit" class="btn-admin btn-admin-primary btn-sm">
           <i class="fas fa-search"></i> {{ _('Filtrar') }}
         </button>
@@ -216,7 +228,8 @@
             {% for s in stretches %}
             <tr class="data-row" data-row-href="{{ url_for('admin.vehicle_panel', vehiculo_id=s.vehiculo_id) }}">
               <td class="col-identity" data-sort-value="{{ (s.vehiculo_label or '')|lower }}">
-                <span class="font-weight-bold">{{ s.vehiculo_label }}</span>
+                <span class="vl-plate">{{ s.vehiculo.matricula or s.vehiculo.nombre }}</span>
+                <span class="vl-model">{{ s.vehiculo.modelo_legible() }}{% if s.vehiculo.plazas %} · {{ s.vehiculo.plazas }} {{ _('plazas') }}{% endif %}</span>
               </td>
               <td data-sort-value="{{ s.fecha_inicio.isoformat() }}">{{ s.fecha_inicio.strftime('%d/%m/%Y') }}</td>
               <td class="col-mobile-hide" data-sort-value="{% if s.abierto %}9999-12-31{% else %}{{ s.fecha_fin.isoformat() }}{% endif %}">
@@ -235,7 +248,7 @@
               </td>
               <td class="col-status" data-sort-value="{{ s.motivo_label|lower }}{% if s.abierto %} sin mas plan{% endif %}">
                 <span class="vl-chip vl-chip--{{ s.motivo }}">{{ _(s.motivo_label) }}</span>
-                {% if s.abierto %}
+                {% if false %}{# «en adelante» en la columna Hasta ya lo dice #}
                 <span class="vl-chip vl-chip--abierto">{{ _('Sin más plan') }}</span>
                 {% endif %}
                 {% if s.ausencia_tipos %}
@@ -257,11 +270,8 @@
               </td>
               <td class="col-actions">
                 <div class="table-actions">
-                  <a href="{{ url_for('admin.vehicle_panel', vehiculo_id=s.vehiculo_id) }}" class="btn-table-action" title="{{ _('Abrir ficha y asignar') }}">
+                  <a href="{{ url_for('admin.vehicle_panel', vehiculo_id=s.vehiculo_id, fecha=s.fecha_inicio.isoformat()) }}" class="btn-table-action" title="{{ _('Abrir ficha para asignar') }}">
                     <i class="fas fa-user-plus"></i>
-                  </a>
-                  <a href="{{ url_for('admin.vehicle_panel', vehiculo_id=s.vehiculo_id) }}" class="btn-table-action" title="{{ _('Ficha del coche') }}">
-                    <i class="fas fa-eye"></i>
                   </a>
                 </div>
               </td>
@@ -295,7 +305,6 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{{ url_for('static', filename='js/common.js') }}?v=20260817a"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
   captureAdminTableOrder('freeVehiclesTable');

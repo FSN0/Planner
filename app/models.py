@@ -198,6 +198,12 @@ class Company(db.Model):
     # Precio hora override manual de certificación. Vacío = contrato de asistencia Odoo.
     precio_hora = db.Column(db.Numeric(10, 2), nullable=True)
     
+    @property
+    def codigo_visible(self):
+        """Código para pantalla: vacío si falta (algunas altas guardaron el texto «None»)."""
+        c = (self.code or '').strip()
+        return '' if c.lower() in ('', 'none', 'null') else c
+
     def __repr__(self):
         return f'<Company {self.nombre} ({self.code})>'
 
@@ -605,6 +611,16 @@ class Obra(db.Model):
     # Relación inversa
     asignaciones = db.relationship('Asignacion', backref='obra', lazy=True)
 
+    @property
+    def cliente_mostrar(self):
+        """Cliente visible: el campo propio o, en obras de Odoo antiguas, la descripción
+        (la sync guardaba ahí el cliente antes de rellenar `cliente`)."""
+        if self.cliente:
+            return self.cliente
+        if (self.external_ids or {}).get('odoo') and (self.descripcion or '').strip():
+            return self.descripcion.strip()[:100]
+        return None
+
     def __repr__(self):
         return f'<Obra {self.nombre}>'
 
@@ -1009,17 +1025,63 @@ class Vehiculo(db.Model):
     odoo_odometer_date = db.Column(db.Date, nullable=True)
     odoo_odometer_value = db.Column(db.Float, nullable=True)
 
+    # Ficha ampliada (v2.0, todo opcional; se edita en la app)
+    plazas = db.Column(db.Integer, nullable=True)
+    tipo = db.Column(db.String(40), nullable=True)          # furgoneta, turismo, camión…
+    combustible = db.Column(db.String(30), nullable=True)
+    itv_hasta = db.Column(db.Date, nullable=True)
+    seguro_hasta = db.Column(db.Date, nullable=True)
+    proxima_revision = db.Column(db.Date, nullable=True)
+    ubicacion_habitual = db.Column(db.String(120), nullable=True)
+    notas = db.Column(db.Text, nullable=True)
+
     created_at = db.Column(db.DateTime, default=_utc_now)
     updated_at = db.Column(db.DateTime, default=_utc_now, onupdate=_utc_now)
 
     asignaciones = db.relationship('AsignacionVehiculo', backref='vehiculo', lazy=True)
 
     def label(self):
+        # «0153MXV · Opel VIVARO» (antes «0153MXV — Opel/VIVARO/0153MXV», con la
+        # matrícula repetida porque Odoo la mete en el nombre).
         mat = (self.matricula or '').strip()
         nom = (self.nombre or '').strip()
-        if mat and nom:
-            return f"{mat} — {nom}"
-        return mat or nom or f"Vehículo #{self.id}"
+        if mat:
+            modelo = self.modelo_legible()
+            return f"{mat} · {modelo}" if modelo else mat
+        return nom or f"Vehículo #{self.id}"
+
+    def avisos_caducidad(self, dias=30):
+        """[(etiqueta, fecha, 'vencido'|'pronto')] para ITV, seguro y revisión."""
+        from datetime import timedelta
+        from app.utils.timezone_utils import today_local
+        hoy = today_local()
+        out = []
+        for etiqueta, fecha in (('ITV', self.itv_hasta), ('Seguro', self.seguro_hasta),
+                                ('Revisión', self.proxima_revision)):
+            if not fecha:
+                continue
+            if fecha < hoy:
+                out.append((etiqueta, fecha, 'vencido'))
+            elif fecha <= hoy + timedelta(days=dias):
+                out.append((etiqueta, fecha, 'pronto'))
+        return out
+
+    def modelo_legible(self):
+        """«Opel Vivaro» a partir de marca/modelo/nombre de Odoo («Opel/VIVARO/0153MXV»),
+        sin repetir marca ni matrícula."""
+        marca = (self.marca or '').strip()
+        modelo = (self.modelo or '').strip()
+        if not modelo:
+            nom = (self.nombre or '').strip()
+            mat = (self.matricula or '').strip()
+            partes = [p for p in nom.split('/') if p.strip() and p.strip() != mat]
+            modelo = ' '.join(partes)
+        if marca and modelo.lower().startswith(marca.lower() + '/'):
+            modelo = modelo[len(marca) + 1:]
+        modelo = modelo.replace('/', ' ').strip()
+        if marca and not modelo.lower().startswith(marca.lower()):
+            return f"{marca} {modelo}".strip()
+        return modelo or marca or ''
 
     def inactive_reason_label(self):
         """Texto para tooltip / ficha cuando active=False."""
@@ -1110,6 +1172,10 @@ class RegistroOdometro(db.Model):
     desvio = db.Column(db.Float, nullable=True)  # % desvío vs previsto
     viaje_code = db.Column(db.String(64), nullable=True)
     viaje_odoo_id = db.Column(db.Integer, nullable=True)
+    # Obra real del viaje según Odoo (antes se leía y se descartaba)
+    obra_origen_id = db.Column(db.Integer, nullable=True)
+    obra_destino_id = db.Column(db.Integer, nullable=True)
+    nota_viaje = db.Column(db.Text, nullable=True)
 
     # ok | mismatch_driver | sin_km | sin_planificar
     estado = db.Column(db.String(40), nullable=False, default='ok')

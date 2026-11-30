@@ -322,9 +322,8 @@
             t('<strong>Asignar solo días libres</strong>: lo habitual aquí; solo pone los días que no pisa.') + ' ' +
             t('<strong>Cancelar</strong>: no cambia nada.') +
             '</p>';
-          data = Object.assign({}, data || {}, {
-            message: hint + ((data && data.message) || ''),
-          });
+          // Ayuda del tour en campo aparte: el mensaje del servidor se escapa siempre.
+          data = Object.assign({}, data || {}, { hint_html: hint });
         }
       }
       return orig.call(this, data, payload, onRetry, onCancel);

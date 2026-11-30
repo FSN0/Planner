@@ -91,7 +91,7 @@
                       <i class="fas {{ item['icon'] }} fa-fw" aria-hidden="true"></i>
                       <span>{{ item['label'] }}</span>
                       {% if item.get('badge') and item['badge'] > 0 %}
-                      <span class="sidebar-badges"><span class="sidebar-badge sidebar-badge--danger">{{ item['badge'] }}</span></span>
+                      <span class="sidebar-badges"><span class="sidebar-badge sidebar-badge--danger">{{ '99+' if item['badge'] > 99 else item['badge'] }}</span></span>
                       {% endif %}
                     </a>
                     {% if item['children'] %}
@@ -114,7 +114,7 @@
                        {% if child['external'] %}target="_blank" rel="noopener"{% endif %}>
                       <i class="fas {{ child['icon'] }} fa-fw"></i><span>{{ child['label'] }}</span>
                       {% if child.get('badge') and child['badge'] > 0 %}
-                      <span class="sidebar-badges"><span class="sidebar-badge sidebar-badge--danger">{{ child['badge'] }}</span></span>
+                      <span class="sidebar-badges"><span class="sidebar-badge sidebar-badge--danger">{{ '99+' if child['badge'] > 99 else child['badge'] }}</span></span>
                       {% endif %}
                     </a>
                   </li>
@@ -136,7 +136,7 @@
                     {% if item['id'] == 'documentacion' %}
                       <span class="sidebar-badges" data-doc-badge-slot {% if not (item.get('badge') and item['badge'] > 0) and not (item.get('badge_warn') and item['badge_warn'] > 0) %}hidden{% endif %}>
                         {% if item.get('badge') and item['badge'] > 0 %}
-                        <span class="sidebar-badge sidebar-badge--danger" data-doc-badge-err>{{ item['badge'] }}</span>
+                        <span class="sidebar-badge sidebar-badge--danger" data-doc-badge-err>{{ '99+' if item['badge'] > 99 else item['badge'] }}</span>
                         {% endif %}
                         {% if item.get('badge_warn') and item['badge_warn'] > 0 %}
                         <span class="sidebar-badge sidebar-badge--laboral" data-doc-badge-warn title="{{ _('Caduca pronto') }}">!</span>
@@ -144,7 +144,7 @@
                       </span>
                     {% elif item.get('badge') and item['id'] not in ('solicitudes', 'logs') and item['badge'] > 0 %}
                       <span class="sidebar-badges">
-                        <span class="sidebar-badge sidebar-badge--danger">{{ item['badge'] }}</span>
+                        <span class="sidebar-badge sidebar-badge--danger">{{ '99+' if item['badge'] > 99 else item['badge'] }}</span>
                       </span>
                     {% endif %}
                     {% if item['id'] != 'documentacion' and item.get('badge_warn') and item['badge_warn'] > 0 %}
@@ -154,7 +154,7 @@
                     {% endif %}
                     {% if item['id'] == 'solicitudes' and item['badge'] and item['badge'] > 0 %}
                       <span class="sidebar-badges" title="{{ _('Personal') }}: {{ item.get('badge_personal') or 0 }} · {{ _('Vehículos') }}: {{ item.get('badge_vehiculos') or 0 }}">
-                        <span class="sidebar-badge">{{ item['badge'] }}</span>
+                        <span class="sidebar-badge">{{ '99+' if item['badge'] > 99 else item['badge'] }}</span>
                       </span>
                     {% endif %}
                     {% if item['id'] == 'logs' %}
@@ -163,10 +163,10 @@
                       {% if show_classic_badge or show_laboral_badge %}
                       <span class="sidebar-badges">
                         {% if show_classic_badge %}
-                          <span class="sidebar-badge sidebar-badge--danger" title="{{ _('Avisos clásicos') }}">{{ item['badge_logs'] }}</span>
+                          <span class="sidebar-badge sidebar-badge--danger" title="{{ _('Avisos clásicos') }}">{{ '99+' if item['badge_logs'] > 99 else item['badge_logs'] }}</span>
                         {% endif %}
                         {% if show_laboral_badge %}
-                          <span class="sidebar-badge sidebar-badge--laboral" title="{{ _('Logs laborales sin acusar') }}">{{ item['badge_laboral'] }}</span>
+                          <span class="sidebar-badge sidebar-badge--laboral" title="{{ _('Logs laborales sin acusar') }}">{{ '99+' if item['badge_laboral'] > 99 else item['badge_laboral'] }}</span>
                         {% endif %}
                       </span>
                       {% endif %}

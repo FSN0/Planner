@@ -43,7 +43,12 @@
 
         <div class="header-subtitle mt-1">
             <span>{{ item.obra.codigo or _('S/C') }}</span>
-            <span><strong>{{ item.workers|length }}</strong></span>
+            {% set _oc = (semana_ocup|default({})).get(item.obra.id, {}) %}
+            {% if semana_dias|default([]) %}
+            {% set _max = [(_oc.values()|max) if _oc else 0, 1]|max %}
+            <span class="kb-week" title="{{ _('Personas en los próximos 7 días') }}">{% for d in semana_dias %}{% set n = _oc.get(d.fecha, 0) %}<span class="kb-week-day{% if not d.laborable %} is-off{% endif %}{% if loop.first %} is-sel{% endif %}" title="{{ d.fecha.strftime('%d/%m') }}: {{ n }} {{ _('personas') }}"><span class="kb-week-bar"><span style="height: {{ (20 + 80 * n / _max)|round|int if n else 0 }}%"></span></span><i>{{ d.letra }}</i></span>{% endfor %}</span>
+            {% endif %}
+            <span class="kb-count" title="{{ _('Personas hoy') }}"><i class="fas fa-user"></i> <strong>{{ item.workers|length }}</strong></span>
         </div>
 
         <div class="mt-2 pt-2 border-top border-white-50">
@@ -75,7 +80,7 @@
         </div>
     </div>
 
-    <div class="worker-list-body" data-obra-id="{{ item.obra.id }}" data-obra-name="{{ item.obra.nombre }}">
+    <div class="worker-list-body" data-obra-id="{{ item.obra.id }}" data-obra-name="{{ item.obra.nombre }}" data-empty-label="{{ _('Sin personal hoy') }}">
         {% for worker in item.workers %}
         {% set en_leave = worker.temp_en_ausencia %}
         <div class="worker-chip{% if en_leave %} worker-chip--leave{% if not worker.temp_ausencia_aprobada %} worker-chip--leave-pending{% endif %}{% endif %}{% if worker.temp_es_inercia %} worker-chip--inercia{% endif %}"
@@ -102,20 +107,28 @@
                     {% endif %}
                 </div>
 
+                {% if tenant_has_valoraciones and user_can(current_user, 'valoraciones', 'r') %}
                 {% set rep = valoracion_media(worker) %}
                 {% set rcount = valoracion_count(worker) %}
-                {% if tenant_has_valoraciones and user_can(current_user, 'valoraciones', 'r') and rcount > 0 %}
+                {% if rcount > 0 and rep and rep > 0 %}
                     <span class="badge {{ 'badge-soft-green' if rep >= 4 else 'badge-soft-red' if rep <= 2 else 'badge-soft-slate' }}"
                           style="font-size: 0.65rem; padding: 1px 5px;">
                         {{ rep }}
                     </span>
-                {% endif %}
+                {% endif %}{% endif %}
             </div>
 
             <div class="worker-meta d-flex justify-content-between align-items-center mt-1">
                 <div class="text-truncate d-flex align-items-center" style="max-width: 55%;">
+                    {% if worker.temp_vehiculo %}
+                    <a href="{{ url_for('admin.vehicle_panel', vehiculo_id=worker.temp_vehiculo[0], fecha=selected_date.isoformat() if selected_date else None) }}"
+                       class="worker-chip-car" title="{{ _('Vehículo asignado este día') }}{% if worker.categoria_profesional %} · {{ worker.categoria_profesional }}{% endif %}">
+                        <i class="fas fa-car" aria-hidden="true"></i>{{ worker.temp_vehiculo[1] }}
+                    </a>
+                    {% else %}
                     <i class="fas fa-hard-hat text-warning mr-1" style="font-size: 0.7rem;"></i>
                     <span>{{ worker.categoria_profesional if worker.categoria_profesional else '-' }}</span>
+                    {% endif %}
                 </div>
 
                 <div class="text-truncate d-flex align-items-center" style="max-width: 40%;">
@@ -124,7 +137,7 @@
                         <a href="{{ url_for('admin.company_panel', company_id=worker.company_rel.id) }}"
                            class="text-secondary text-decoration-none hover-primary"
                            title="{{ worker.company_rel.nombre }}">
-                            {{ worker.company_rel.code }}
+                            {{ worker.company_rel.codigo_visible or (worker.company_rel.nombre or '')[:10] }}
                         </a>
                     {% else %}
                         <span>{{ _('Ext') }}</span>

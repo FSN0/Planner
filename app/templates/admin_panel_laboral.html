@@ -3,7 +3,7 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20260828f">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
 {% endblock %}
 
 {% block wrapper %}
@@ -35,40 +35,40 @@
     </div>
 
     <section class="dashboard-kpi-grid">
-      <article class="dashboard-kpi {% if ausencias_pendientes %}dashboard-kpi--alert{% endif %}">
+      <a href="{{ url_for('admin.ausencias_list') }}" title="{{ _('Ver ausencias') }}" class="dashboard-kpi dashboard-kpi--link {% if ausencias_pendientes %}dashboard-kpi--alert{% endif %}">
         <div class="dashboard-kpi-icon dashboard-kpi-icon--amber"><i class="fas fa-hourglass-half"></i></div>
         <div>
           <span class="dashboard-kpi-label">{{ _('Ausencias pendientes') }}</span>
           <span class="dashboard-kpi-value">{{ ausencias_pendientes }}</span>
           <span class="dashboard-kpi-meta">{{ _('por aprobar / validar') }}</span>
         </div>
-      </article>
-      <article class="dashboard-kpi {% if conflictos_pendientes %}dashboard-kpi--alert{% endif %}">
+      </a>
+      <a href="{{ url_for('admin.ausencias_list') }}" title="{{ _('Ver conflictos') }}" class="dashboard-kpi dashboard-kpi--link {% if conflictos_pendientes %}dashboard-kpi--alert{% endif %}">
         <div class="dashboard-kpi-icon dashboard-kpi-icon--red"><i class="fas fa-exclamation-triangle"></i></div>
         <div>
           <span class="dashboard-kpi-label">{{ _('Conflictos ausencia↔obra') }}</span>
           <span class="dashboard-kpi-value">{{ conflictos_pendientes }}</span>
           <span class="dashboard-kpi-meta">{{ _('pendientes de resolver') }}</span>
         </div>
-      </article>
+      </a>
       {% if puede_ver_auditoria %}
-      <article class="dashboard-kpi {% if audit_pendientes_total %}dashboard-kpi--alert{% endif %}">
+      <a href="{{ url_for('sync.auditoria_fichajes') }}" title="{{ _('Ir a auditoría') }}" class="dashboard-kpi dashboard-kpi--link {% if audit_pendientes_total %}dashboard-kpi--alert{% endif %}">
         <div class="dashboard-kpi-icon dashboard-kpi-icon--slate"><i class="fas fa-fingerprint"></i></div>
         <div>
           <span class="dashboard-kpi-label">{{ _('Fichajes pendientes') }}</span>
           <span class="dashboard-kpi-value">{{ audit_pendientes_total }}</span>
           <span class="dashboard-kpi-meta">{{ audit_conflictos }} {{ _('desv.') }} · {{ audit_paracaidistas }} {{ _('sin plan.') }} · {{ audit_ausencias }} {{ _('aus.') }}</span>
         </div>
-      </article>
+      </a>
       {% endif %}
-      <article class="dashboard-kpi">
+      <a href="{{ url_for('admin.ausencias_list') }}" title="{{ _('Ver ausencias') }}" class="dashboard-kpi dashboard-kpi--link">
         <div class="dashboard-kpi-icon dashboard-kpi-icon--blue"><i class="fas fa-calendar-alt"></i></div>
         <div>
           <span class="dashboard-kpi-label">{{ _('Próximas ausencias') }}</span>
           <span class="dashboard-kpi-value">{{ proximas_ausencias|length }}</span>
           <span class="dashboard-kpi-meta">{{ _('próximos') }} {{ horizon_days }} {{ _('días') }}</span>
         </div>
-      </article>
+      </a>
     </section>
 
     <div class="dashboard-main-grid" style="grid-template-columns: 1.4fr 1fr;">

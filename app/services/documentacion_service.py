@@ -935,12 +935,38 @@ def _fila(pack, tipo, bucket: dict, company_id, hoy, origen, *, user_id=None) ->
             hoy,
             periodo_anos=getattr(tipo, 'periodo_anos', None),
         ),
-        'historial': _historial_aportes(
-            tipo.id,
+        'historial': _historial_pack(
+            pack, tipo.id,
             company_id=None if user_id else company_id,
             user_id=user_id,
         ),
     }
+
+
+def _historial_pack(pack, tipo_id: int, *, company_id=None, user_id=None, limit: int = 12) -> list:
+    """
+    Igual que _historial_aportes, pero carga todo el historial una sola vez por
+    petición (antes: una consulta por fila → miles en el panel de documentación).
+    """
+    idx = getattr(pack, '_historial_idx', None)
+    if idx is None:
+        idx = {}
+        rows = (
+            DocumentoAporte.query
+            .order_by(DocumentoAporte.version.desc(), DocumentoAporte.id.desc())
+            .all()
+        )
+        for a in rows:
+            key = (a.tipo_id, a.user_id, None) if a.user_id else (a.tipo_id, None, a.company_id)
+            lst = idx.setdefault(key, [])
+            if len(lst) < limit:
+                lst.append(a)
+        try:
+            pack._historial_idx = idx
+        except Exception:
+            return _historial_aportes(tipo_id, company_id=company_id, user_id=user_id, limit=limit)
+    key = (tipo_id, user_id, None) if user_id else (tipo_id, None, company_id)
+    return list(idx.get(key, []))
 
 
 def _tipos_empresa_pack(pack: _DocPack, company: Company):
@@ -1402,6 +1428,14 @@ def archivar_aporte(aporte: DocumentoAporte) -> None:
 
 
 def validar(aporte: DocumentoAporte, *, actor_id, caduca_el, aceptado_caducado=False, nota=None) -> None:
+    # Igual que el formulario (campo obligatorio): un documento que se renueva no
+    # se valida sin fecha de caducidad; si no, quedaba «al día» para siempre.
+    tipo = getattr(aporte, 'tipo', None)
+    if tipo is None and getattr(aporte, 'tipo_id', None):
+        tipo = DocumentoTipo.query.get(aporte.tipo_id)
+    regla = (getattr(tipo, 'regla_renovacion', None) or 'ninguna') if tipo else 'ninguna'
+    if regla != 'ninguna' and caduca_el is None:
+        raise ValueError('Indica la fecha de caducidad para validar este documento.')
     aporte.estado = 'validado'
     aporte.caduca_el = caduca_el
     aporte.aceptado_caducado = bool(aceptado_caducado)

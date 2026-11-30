@@ -298,8 +298,11 @@ $(document).ready(function() {
             worker_id: workerId,
             target_obra_id: targetObraId,
             selected_dates: [getKanbanSelectedDate()],
-            overwrite_mode: fromObra ? 'overwrite' : 'check',
+            overwrite_mode: 'check',
         };
+        // Mover desde otra obra: el servidor no cuenta la obra origen como conflicto
+        // y la libera en el mismo paso (sin pop-up falso).
+        if (fromObra) payload.source_obra_id = sourceObraId;
         enviarAsignacionDiaKanban(payload, $chip, $targetCol);
     }
 
@@ -334,9 +337,10 @@ $(document).ready(function() {
                         });
                         return;
                     }
+                    // Mismo aviso que planificador y fichas: el mensaje del servidor.
                     Swal.fire({
                         toast: true, position: 'top-end', icon: 'success',
-                        title: t('Asignado'), showConfirmButton: false, timer: 1200
+                        title: data.message || t('Asignado'), showConfirmButton: false, timer: 1500
                     });
                     try {
                         $(document).trigger('sp-kanban-assigned', {

@@ -3,7 +3,7 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261006integ">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
 <style>
   .integ-grid {
     display: grid;
@@ -138,6 +138,32 @@
     font-size: 0.72rem;
     color: #94a3b8;
   }
+
+  .integ-status { display: grid; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin-top: 1rem; max-width: 72rem; }
+  .integ-panel { background: #fff; border: 1px solid #e5e9f0; border-radius: 14px; padding: .95rem 1.05rem; }
+  .integ-panel--wide { grid-column: 1 / -1; }
+  .integ-panel-title { display: flex; align-items: center; gap: .45rem; font-size: .82rem; font-weight: 700; color: #0f172a; margin: 0 0 .75rem; }
+  .integ-panel-title i { color: #94a3b8; }
+  .integ-panel-link { margin-left: auto; font-size: .72rem; font-weight: 650; color: #0369a1; }
+  .integ-panel-note { font-size: .72rem; color: #94a3b8; margin: .6rem 0 0; }
+  .integ-link-row + .integ-link-row { margin-top: .6rem; }
+  .integ-link-lab { display: flex; justify-content: space-between; font-size: .76rem; color: #334155; font-weight: 600; margin-bottom: .25rem; }
+  .integ-link-num { color: #64748b; font-variant-numeric: tabular-nums; font-weight: 500; }
+  .integ-bar { height: 7px; background: #f1f5f9; border-radius: 999px; overflow: hidden; }
+  .integ-bar span { display: block; height: 100%; background: #3b82f6; border-radius: 999px; }
+  .integ-bar span.is-full { background: #22c55e; }
+  .integ-bar span.is-warn { background: #f59e0b; }
+  .integ-list { list-style: none; margin: 0; padding: 0; }
+  .integ-list li { display: flex; align-items: center; gap: .55rem; padding: .42rem 0; border-bottom: 1px solid #f1f5f9; font-size: .76rem; }
+  .integ-list li:last-child { border-bottom: 0; }
+  .integ-list-main { font-weight: 650; color: #0f172a; min-width: 7rem; }
+  .integ-list-meta { color: #64748b; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .integ-list-when { color: #94a3b8; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .integ-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px; background: #22c55e; }
+  .integ-dot--parcial { background: #f59e0b; }
+  .integ-dot--error { background: #ef4444; }
+  .integ-err-pill { margin-left: auto; font-size: .64rem; font-weight: 700; background: #fee2e2; color: #b91c1c; border-radius: 999px; padding: .1rem .5rem; }
+  @media (max-width: 900px) { .integ-status { grid-template-columns: minmax(0, 1fr); } .integ-list-main { min-width: 5.5rem; } }
 </style>
 {% endblock %}
 
@@ -230,6 +256,62 @@
       </a>
       {% endif %}
     </div>
+
+    {% if odoo_estado %}
+    <div class="integ-status">
+      <section class="integ-panel">
+        <h2 class="integ-panel-title"><i class="fas fa-link"></i> {{ _('Datos enlazados con Odoo') }}</h2>
+        {% for lab, v, t in odoo_estado.vinculos %}
+        {% set pct = ((v / t * 100) if t else 0)|round|int %}
+        <div class="integ-link-row">
+          <div class="integ-link-lab"><span>{{ lab }}</span><span class="integ-link-num">{{ v }} / {{ t }}</span></div>
+          <div class="integ-bar"><span style="width: {{ pct }}%;" class="{{ 'is-full' if pct == 100 else 'is-warn' if pct < 80 else '' }}"></span></div>
+        </div>
+        {% endfor %}
+        <p class="integ-panel-note">{{ _('Lo que no está enlazado no se actualiza desde Odoo. Revísalo en Sincronización Odoo.') }}</p>
+      </section>
+
+      <section class="integ-panel">
+        <h2 class="integ-panel-title"><i class="fas fa-history"></i> {{ _('Última sincronización por tipo') }}
+          {% if odoo_estado.errores_7d %}<span class="integ-err-pill">{{ odoo_estado.errores_7d }} {{ _('errores en 7 días') }}</span>{% endif %}
+        </h2>
+        {% if odoo_estado.ultimo_por_tipo %}
+        <ul class="integ-list">
+          {% for log in odoo_estado.ultimo_por_tipo %}
+          <li>
+            <span class="integ-dot integ-dot--{{ log.estado or 'ok' }}"></span>
+            <span class="integ-list-main">{{ _(log.tipo or '—') }}</span>
+            <span class="integ-list-meta">{{ log.fecha|format_dt('%d/%m %H:%M') }} · {{ log.modo or '' }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="integ-panel-note">{{ _('Todavía no se ha sincronizado nada.') }}</p>
+        {% endif %}
+      </section>
+
+      <section class="integ-panel integ-panel--wide">
+        <h2 class="integ-panel-title"><i class="fas fa-stream"></i> {{ _('Actividad reciente') }}
+          {% if user_can(current_user, 'sync_odoo', 'r') %}<a href="{{ url_for('sync.odoo_panel') }}" class="integ-panel-link">{{ _('Ver todo') }} →</a>{% endif %}
+        </h2>
+        <ul class="integ-list">
+          {% for log in odoo_estado.recientes %}
+          <li>
+            <span class="integ-dot integ-dot--{{ log.estado or 'ok' }}"></span>
+            <span class="integ-list-main">{{ _(log.tipo or '—') }}</span>
+            <span class="integ-list-meta">
+              {% if log.estado == 'error' %}<span class="text-danger">{{ (log.mensaje_error or _('Error'))|truncate(70) }}</span>
+              {% else %}+{{ log.nuevos or 0 }} {{ _('nuevos') }} · {{ log.actualizados or 0 }} {{ _('actualizados') }}{% if log.errores %} · {{ log.errores }} {{ _('omitidos') }}{% endif %}{% endif %}
+            </span>
+            <span class="integ-list-when">{{ log.fecha|format_dt('%d/%m %H:%M') }}</span>
+          </li>
+          {% else %}
+          <li class="integ-panel-note">{{ _('Sin actividad.') }}</li>
+          {% endfor %}
+        </ul>
+      </section>
+    </div>
+    {% endif %}
     {% endif %}
   </main>
 </div>

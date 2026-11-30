@@ -3,7 +3,7 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20260828f">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
 {% endblock %}
 
 {% block wrapper %}
@@ -43,7 +43,7 @@
                     
                     <div class="custom-file" style="max-width: 300px; margin: 0 auto;">
                         <input type="file" class="custom-file-input" id="file" name="file" accept=".xlsx" required onchange="updateFileName(this)">
-                        <label class="custom-file-label text-left" for="file" id="file-label">{{ _('Seleccionar archivo...') }}</label>
+                        <label data-browse="{{ _('Elegir') }}" class="custom-file-label text-left" for="file" id="file-label">{{ _('Seleccionar archivo...') }}</label>
                     </div>
                 </div>
 

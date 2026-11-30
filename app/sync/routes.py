@@ -1,7 +1,7 @@
 import secrets
 import xmlrpc.client
 
-from flask import Blueprint, render_template, request, jsonify, flash, redirect, url_for, g
+from flask import Blueprint, render_template, request, jsonify, flash, redirect, url_for, g, current_app
 from flask_login import login_required, current_user
 from werkzeug.security import generate_password_hash
 from datetime import datetime, timedelta
@@ -181,10 +181,38 @@ def _require_integration_access():
 def panel():
     """Hub de integraciones: módulos activos o página de contacto si no hay ninguno."""
     modulos_activos = _tenant_modulos()
+    # v2.0: estado de un vistazo (sin llamar a Odoo: solo lo que hay en la BD).
+    odoo_estado = None
+    if modulos_activos.get('odoo'):
+        try:
+            from app.models import SyncLog
+            from app.services.entity_linkage_service import get_entity_linkage_summary
+            link = get_entity_linkage_summary()
+            recientes = SyncLog.query.order_by(SyncLog.fecha.desc()).limit(8).all()
+            ultimo_por_tipo = {}
+            for log in SyncLog.query.order_by(SyncLog.fecha.desc()).limit(200).all():
+                ultimo_por_tipo.setdefault(log.tipo or '—', log)
+            odoo_estado = {
+                'vinculos': [
+                    (translate('Obras'), link['obras']['vinculadas'], link['obras']['total']),
+                    (translate('Personal'), link['empleados']['vinculados'], link['empleados']['total']),
+                    (translate('Subcontratas'), link['empresas']['vinculadas'], link['empresas']['total']),
+                ],
+                'recientes': recientes,
+                'ultimo_por_tipo': sorted(ultimo_por_tipo.values(), key=lambda l: l.tipo or ''),
+                'errores_7d': SyncLog.query.filter(
+                    SyncLog.estado == 'error',
+                    SyncLog.fecha >= datetime.utcnow() - timedelta(days=7),
+                ).count(),
+            }
+        except Exception:
+            current_app.logger.exception('Integraciones: no se pudo leer el estado de Odoo')
+            db.session.rollback()
     return render_template(
         'sync/integrations_hub.html',
         modulos_activos=modulos_activos,
         tenant_has_integrations=_tenant_has_integrations(),
+        odoo_estado=odoo_estado,
     )
 
 
@@ -221,6 +249,23 @@ def odoo_panel():
     from app.services.odoo_hook_service import hook_dashboard_context
     ctx['odoo_hook'] = hook_dashboard_context()
     ctx['empleados_import_roles'] = _empleados_import_roles()
+    # v2.0: cabecera de estado (de un vistazo: ¿funciona? ¿cuándo fue la última? ¿qué falla?).
+    try:
+        from app.models import SyncLog
+        ctx['ultima_sync'] = SyncLog.query.order_by(SyncLog.fecha.desc()).first()
+        ctx['ultima_sync_ok'] = (
+            SyncLog.query.filter(SyncLog.estado == 'ok').order_by(SyncLog.fecha.desc()).first()
+        )
+        ctx['errores_24h'] = SyncLog.query.filter(
+            SyncLog.estado == 'error', SyncLog.fecha >= datetime.utcnow() - timedelta(hours=24),
+        ).count()
+        proximas = [m.get('next_run') if isinstance(m, dict) else getattr(m, 'next_run', None)
+                    for m in (ctx.get('modules') or [])]
+        proximas = [p_ for p_ in proximas if p_]
+        ctx['proxima_sync'] = min(proximas) if proximas else None
+    except Exception:
+        current_app.logger.exception('Odoo: no se pudo calcular la cabecera de estado')
+        db.session.rollback()
     return render_template('sync/odoo_dashboard.html', **ctx)
 
 
@@ -533,7 +578,7 @@ def commit_obras():
                 external_ids={'odoo': str(obj['odoo_id'])},
                 codigo=obj['codigo'],
                 nombre=obj['nombre'],
-                descripcion=obj.get('cliente', ''),
+                descripcion=obj.get('cliente', ''), cliente=((obj.get('cliente') or '').strip()[:100] or None),
                 fecha_inicio=fecha,
                 estado=estado,
                 jefe_obra_id=obj.get('jefe_obra_id'),
@@ -559,6 +604,7 @@ def commit_obras():
                 obra.codigo = obj['codigo']
                 obra.nombre = obj['nombre']
                 obra.descripcion = obj.get('cliente', '')
+                obra.cliente = (obj.get('cliente') or '').strip()[:100] or None
                 obra.fecha_importacion = ahora
                 db.session.add(obra)
                 if obj.get('fecha_inicio'):
@@ -2998,9 +3044,6 @@ def sync_vehiculos_manual():
             fecha_hasta = fecha_desde
 
         purged = 0
-        if limpiar_todo:
-            purged = purge_registros_uso()
-
         fleet = apply_diff(modo='Manual')
         odo = sync_odometros(
             fecha_desde=fecha_desde,
@@ -3008,6 +3051,19 @@ def sync_vehiculos_manual():
             modo='Manual',
             limpiar_rango=True,
         )
+        if (odo or {}).get('error'):
+            # Odoo no respondió: no se ha borrado nada (ni el rango ni el histórico).
+            return jsonify({
+                'success': False,
+                'error': translate('{error} No se ha borrado ni cambiado nada.', error=odo['error']),
+            }), 502
+        if limpiar_todo:
+            # Mismo resultado que «borrar todo y regenerar el rango», pero solo
+            # después de comprobar que Odoo ha respondido bien.
+            d_desde = datetime.strptime(str(fecha_desde)[:10], '%Y-%m-%d').date()
+            d_hasta = datetime.strptime(str(fecha_hasta)[:10], '%Y-%m-%d').date()
+            purged = purge_registros_uso(None, d_desde - timedelta(days=1))
+            purged += purge_registros_uso(d_hasta + timedelta(days=1), None)
         return jsonify({
             'success': True,
             'fleet': fleet,

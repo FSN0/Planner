@@ -324,12 +324,21 @@ def get_worker_vehicle_today(worker):
     info = day_map.get(today)
     if not info:
         return None
+    from app.models import Vehiculo
+    veh = Vehiculo.query.get(info['vehiculo_id']) if info.get('vehiculo_id') else None
+    conductor = info.get('conductor')
+    propio = f"{worker.name or ''} {worker.lastname or ''}".strip().lower()
+    if conductor and conductor.strip().lower() == propio:
+        conductor = None  # no repetir el nombre del propio trabajador
     return {
         'fecha': today,
         'vehiculo_id': info['vehiculo_id'],
         'vehiculo_label': info['label'],
+        'matricula': veh.matricula if veh else None,
+        'modelo': veh.modelo_legible() if veh else None,
+        'avisos': veh.avisos_caducidad() if veh else [],
         'km': info.get('km'),
-        'conductor': info.get('conductor'),
+        'conductor': conductor,
         'source': info.get('source'),
     }
 
@@ -425,10 +434,43 @@ def get_obra_vehicle_rows(obra, days=30):
             'fecha': a.fecha,
             'vehiculo_id': a.vehiculo_id,
             'vehiculo_label': v.label() if v else f'#{a.vehiculo_id}',
+            'matricula': (v.matricula or v.nombre) if v else f'#{a.vehiculo_id}',
+            'modelo': v.modelo_legible() if v else '',
+            'user_id': a.user_id,
             'operario': f'{u.name} {u.lastname}' if u else f'#{a.user_id}',
             'km': km,
         })
     return rows
+
+
+def agrupar_tramos_vehiculo(rows):
+    """
+    Junta las filas día a día (vehículo + operario) en tramos «del X al Y».
+    Un fin de semana en medio no corta el tramo. Más reciente primero.
+    """
+    por_par = {}
+    for r in rows:
+        por_par.setdefault((r['vehiculo_id'], r.get('user_id'), r['operario']), []).append(r)
+    tramos = []
+    for (vid, uid, operario), lst in por_par.items():
+        fechas = sorted({r['fecha'] for r in lst})
+        base = lst[0]
+        ini = fin = fechas[0]
+        n = 1
+        for d in fechas[1:]:
+            hueco = [fin + timedelta(days=i) for i in range(1, (d - fin).days)]
+            if all(x.weekday() >= 5 for x in hueco):
+                fin = d
+                n += 1
+            else:
+                tramos.append({'vehiculo_id': vid, 'matricula': base['matricula'], 'modelo': base['modelo'],
+                               'user_id': uid, 'operario': operario, 'desde': ini, 'hasta': fin, 'dias': n})
+                ini = fin = d
+                n = 1
+        tramos.append({'vehiculo_id': vid, 'matricula': base['matricula'], 'modelo': base['modelo'],
+                       'user_id': uid, 'operario': operario, 'desde': ini, 'hasta': fin, 'dias': n})
+    tramos.sort(key=lambda t: (t['hasta'], t['desde']), reverse=True)
+    return tramos
 
 
 def get_vehicle_panel_stats(vehiculo):
@@ -448,9 +490,12 @@ def get_vehicle_panel_stats(vehiculo):
             RegistroOdometro.odoo_driver_partner_id.isnot(None),
         )
 
-    planned_hoy = AsignacionVehiculo.query.filter_by(
-        vehiculo_id=veh_id, fecha=today
-    ).first()
+    # «En uso hoy» = la asignación efectiva; una «no_usada» es solo rastro.
+    planned_hoy = (
+        AsignacionVehiculo.query.filter_by(vehiculo_id=veh_id, fecha=today)
+        .order_by(db.case((AsignacionVehiculo.estado == 'efectiva', 0), else_=1))
+        .first()
+    )
     odo_hoy = (
         RegistroOdometro.query
         .filter(
@@ -669,6 +714,11 @@ def get_vehicle_history_rows(vehiculo, days=30):
                 obra_map[key] = a
 
     obra_ids = {a.obra_id for a in obra_map.values() if a.obra_id}
+    # Obra real del viaje (Odoo): prioridad sobre la planificada del conductor.
+    for _odo in odo_by_date.values():
+        for _oid in (getattr(_odo, 'obra_destino_id', None), getattr(_odo, 'obra_origen_id', None)):
+            if _oid:
+                obra_ids.add(_oid)
     obras = {o.id: o for o in Obra.query.filter(Obra.id.in_(obra_ids)).all()} if obra_ids else {}
 
     rows = []
@@ -704,6 +754,13 @@ def get_vehicle_history_rows(vehiculo, days=30):
 
         obra_asig = obra_map.get((user_id, fecha)) if user_id else None
         obra = obras.get(obra_asig.obra_id) if obra_asig and obra_asig.obra_id else None
+        obra_viaje = None
+        if odo is not None:
+            _dest = getattr(odo, 'obra_destino_id', None) or getattr(odo, 'obra_origen_id', None)
+            obra_viaje = obras.get(_dest) if _dest else None
+        obra_de_viaje = obra_viaje is not None
+        if obra_viaje is not None:
+            obra = obra_viaje
         km = odo.valor if odo and odo.valor is not None else None
         if km is None and vehiculo.odoo_odometer_date == fecha:
             km = vehiculo.odoo_odometer_value
@@ -723,6 +780,8 @@ def get_vehicle_history_rows(vehiculo, days=30):
             ),
             'km': km,
             'conductor': driver,
+            'obra_de_viaje': obra_de_viaje,
+            'nota_viaje': getattr(odo, 'nota_viaje', None) if odo else None,
         })
     return rows
 
@@ -736,6 +795,16 @@ def get_obra_panel_stats(obra):
 
     q_hoy = Asignacion.query.filter(Asignacion.obra_id == obra_id, Asignacion.fecha == today)
     operarios_hoy = q_hoy.with_entities(func.count(distinct(Asignacion.user_id))).scalar() or 0
+    # Mismo criterio que el tablero: planificados + los que «siguen» (inercia).
+    operarios_sigue = 0
+    try:
+        from app.services.inercia_service import presencias_en_fecha
+        _pres = [p for p in presencias_en_fecha(today) if p['obra_id'] == obra_id]
+        _total = len({p['user_id'] for p in _pres})
+        operarios_sigue = max(0, _total - operarios_hoy)
+        operarios_hoy = max(operarios_hoy, _total)
+    except Exception:
+        pass
     empresas_hoy = (
         q_hoy.filter(Asignacion.company_id.isnot(None))
         .with_entities(func.count(distinct(Asignacion.company_id)))
@@ -812,7 +881,10 @@ def get_obra_panel_stats(obra):
             'key': 'operarios_hoy',
             'label': 'Operarios hoy',
             'value': operarios_hoy,
-            'sub': 'Asignados a esta obra',
+            'sub': (
+                f'Asignados a esta obra · {operarios_sigue} siguen'
+                if operarios_sigue else 'Asignados a esta obra'
+            ),
             'icon': 'fa-users',
             'tone': 'green',
             'progress': None,
@@ -846,7 +918,12 @@ def get_obra_panel_stats(obra):
             'key': 'proximos_7',
             'label': 'Próx. 7 días',
             'value': proximos_7,
-            'sub': 'Asignaciones planificadas',
+            # Quien «sigue» no tiene asignaciones futuras explícitas: decirlo para
+            # que «0» no parezca que la obra se queda vacía.
+            'sub': (
+                f'Asignaciones planificadas · {operarios_sigue} siguen en la obra'
+                if operarios_sigue else 'Asignaciones planificadas'
+            ),
             'icon': 'fa-forward',
             'tone': 'slate',
         },

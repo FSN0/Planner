@@ -69,12 +69,12 @@
   </td>
   <td class="text-right" data-sort-value="{{ reg.valor if reg.valor is not none else '' }}">
     {% if reg.qty_km is not none %}
-      {{ '%.0f'|format(reg.qty_km) }} km
+      {{ reg.qty_km|miles }} km
       {% if reg.valor is not none %}
-        <span class="d-block text-muted small">{{ _('fin') }} {{ '%.0f'|format(reg.valor) }}</span>
+        <span class="d-block text-muted small">{{ _('fin') }} {{ reg.valor|miles }}</span>
       {% endif %}
     {% elif reg.valor is not none %}
-      {{ '%.0f'|format(reg.valor) }} km
+      {{ reg.valor|miles }} km
     {% else %}
       <span class="text-muted">—</span>
     {% endif %}
@@ -154,7 +154,8 @@
 {% endmacro %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20260828f">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/flota.css') }}?v=20261130d">
 <style>
   .audit-row--visto { opacity: 0.72; }
   .anomalia-historico { background: var(--color-bg-muted, #f8fafc); }
@@ -169,7 +170,8 @@
     <form method="GET" id="formAuditoriaVehiculos">
       <div class="page-toolbar">
         <div class="page-toolbar-left">
-          <h1 class="page-toolbar-title">{{ _('Auditoría de vehículos') }}</h1>
+          <h1 class="page-toolbar-title">{{ _('Flota') }}</h1>
+          {% with flota_tab = 'auditoria' %}{% include "components/_flota_tabs.html" %}{% endwith %}
           <span class="page-toolbar-count">{{ _('Plan vs viajes Odoo (tms.shipment)') }}</span>
         </div>
         <div class="page-toolbar-actions" style="align-items:center; flex-wrap:wrap;">
@@ -220,7 +222,7 @@
           </div>
           <div class="admin-filter-group" style="flex:1 1 160px; min-width:140px;">
             <label for="filtroQ">{{ _('Buscar') }}</label>
-            <input type="text" id="filtroQ" name="q" class="form-control" value="{{ filtros.q }}" placeholder="{{ _('Vehículo, conductor…') }}" style="min-width:12rem; width:100%;">
+            <input type="text" id="filtroQ" name="q" class="form-control" value="{{ filtros.q }}" placeholder="{{ _('Vehículo, conductor…') }}" style="width:100%;">
           </div>
           <div class="admin-filter-group" style="margin-left:auto; gap:0.4rem;">
             <button type="submit" class="btn-admin btn-admin-primary">
@@ -234,29 +236,30 @@
       </div>
     </form>
 
-    <div class="auditoria-stats">
-      <span class="auditoria-stat auditoria-stat--danger auditoria-stat-link" role="button" tabindex="0" data-audit-target="#collapseSaltos" title="{{ _('Saltos de odómetro pendientes') }}">
+{% set _sin_datos = (not total_filtrado and not total_pendientes) %}
+    <div class="auditoria-stats"{% if _sin_datos %} hidden{% endif %}>
+      <span class="auditoria-stat auditoria-stat--danger auditoria-stat-link{% if not saltos %} is-zero{% endif %}" role="button" tabindex="0" data-audit-target="#collapseSaltos" title="{{ _('Saltos de odómetro pendientes') }}">
         <i class="fas fa-bolt"></i> {{ saltos|length }} {{ _('saltos km') }}
       </span>
-      <span class="auditoria-stat auditoria-stat--danger auditoria-stat-link" role="button" tabindex="0" data-audit-target="#collapseDesvios" title="{{ _('Desvío vs km previsto del viaje') }}">
+      <span class="auditoria-stat auditoria-stat--danger auditoria-stat-link{% if not desvios %} is-zero{% endif %}" role="button" tabindex="0" data-audit-target="#collapseDesvios" title="{{ _('Desvío vs km previsto del viaje') }}">
         <i class="fas fa-percentage"></i> {{ desvios|length }} {{ _('desvío') }}
       </span>
-      <span class="auditoria-stat auditoria-stat--danger auditoria-stat-link" role="button" tabindex="0" data-audit-target="#collapseEnAusencia" title="{{ _('Vehículo planificado o reportado en día de ausencia aprobada') }}">
+      <span class="auditoria-stat auditoria-stat--danger auditoria-stat-link{% if not vehiculo_en_ausencia %} is-zero{% endif %}" role="button" tabindex="0" data-audit-target="#collapseEnAusencia" title="{{ _('Vehículo planificado o reportado en día de ausencia aprobada') }}">
         <i class="fas fa-umbrella-beach"></i> {{ vehiculo_en_ausencia|length }} {{ _('en ausencia') }}
       </span>
-      <span class="auditoria-stat auditoria-stat--danger auditoria-stat-link" role="button" tabindex="0" data-audit-target="#collapseVehiculoDistinto" title="{{ _('Planificado en un vehículo, reporta en otro') }}">
+      <span class="auditoria-stat auditoria-stat--danger auditoria-stat-link{% if not vehiculo_distinto %} is-zero{% endif %}" role="button" tabindex="0" data-audit-target="#collapseVehiculoDistinto" title="{{ _('Planificado en un vehículo, reporta en otro') }}">
         <i class="fas fa-exchange-alt"></i> {{ vehiculo_distinto|length }} {{ _('vehículo distinto') }}
       </span>
-      <span class="auditoria-stat auditoria-stat--danger auditoria-stat-link" role="button" tabindex="0" data-audit-target="#collapseMismatch" title="{{ _('Conductor distinto') }}">
+      <span class="auditoria-stat auditoria-stat--danger auditoria-stat-link{% if not mismatch %} is-zero{% endif %}" role="button" tabindex="0" data-audit-target="#collapseMismatch" title="{{ _('Conductor distinto') }}">
         <i class="fas fa-user-slash"></i> {{ mismatch|length }} {{ _('conductor distinto') }}
       </span>
-      <span class="auditoria-stat auditoria-stat--warning auditoria-stat-link" role="button" tabindex="0" data-audit-target="#collapseSinKm" title="{{ _('Sin kilómetros') }}">
+      <span class="auditoria-stat auditoria-stat--warning auditoria-stat-link{% if not sin_km %} is-zero{% endif %}" role="button" tabindex="0" data-audit-target="#collapseSinKm" title="{{ _('Sin kilómetros') }}">
         <i class="fas fa-tachometer-alt"></i> {{ sin_km|length }} {{ _('sin km') }}
       </span>
-      <span class="auditoria-stat auditoria-stat--info auditoria-stat-link" role="button" tabindex="0" data-audit-target="#collapseSinPlan" title="{{ _('Sin planificar') }}">
+      <span class="auditoria-stat auditoria-stat--info auditoria-stat-link{% if not sin_planificar %} is-zero{% endif %}" role="button" tabindex="0" data-audit-target="#collapseSinPlan" title="{{ _('Sin planificar') }}">
         <i class="fas fa-route"></i> {{ sin_planificar|length }} {{ _('sin planificar') }}
       </span>
-      <span class="auditoria-stat auditoria-stat--muted auditoria-stat-link" role="button" tabindex="0" data-audit-target="#collapseOk" title="{{ _('Histórico OK') }}">
+      <span class="auditoria-stat auditoria-stat--muted auditoria-stat-link{% if not historial_ok %} is-zero{% endif %}" role="button" tabindex="0" data-audit-target="#collapseOk" title="{{ _('Histórico OK') }}">
         <i class="fas fa-check"></i> {{ historial_ok|length }} {{ _('OK recientes') }}
       </span>
     </div>
@@ -272,7 +275,14 @@
     </p>
     {% endif %}
 
-    <div class="accordion auditoria-accordion" id="accordionVehiculos">
+    {% if not total_filtrado and not total_pendientes %}
+    <div class="auditoria-empty-range">
+      <i class="fas fa-info-circle"></i>
+      {{ _('No hay datos de uso de vehículos en este rango.') }}
+      <span>{{ _('Pulsa «Sincronizar» para traer los viajes de Odoo o cambia las fechas.') }}</span>
+    </div>
+    {% endif %}
+    <div class="accordion auditoria-accordion" id="accordionVehiculos"{% if _sin_datos %} hidden{% endif %}>
 
       <div class="auditoria-section card-modern card" style="overflow: hidden;">
         <div class="auditoria-section-header card-header {% if not saltos %}collapsed{% endif %}" data-target="#collapseSaltos" role="button" aria-expanded="{{ 'true' if saltos else 'false' }}">
@@ -311,12 +321,12 @@
                     {{ link_vehiculo_cal(j.vehiculo) }}
                   </td>
                   <td data-sort-value="{{ j.km_anterior }}">
-                    {{ '%.0f'|format(j.km_anterior) }} → {{ '%.0f'|format(j.km_actual) }}
+                    {{ j.km_anterior|miles }} → {{ j.km_actual|miles }}
                   </td>
                   <td class="text-right font-weight-bold {% if j.delta_km < 0 %}text-danger{% endif %}" data-sort-value="{{ j.delta_km }}">
-                    {% if j.delta_km >= 0 %}+{% endif %}{{ '%.0f'|format(j.delta_km) }}
+                    {% if j.delta_km >= 0 %}+{% endif %}{{ j.delta_km|miles }}
                   </td>
-                  <td class="text-right" data-sort-value="{{ j.km_dia }}">{{ '%.0f'|format(j.km_dia) }}</td>
+                  <td class="text-right" data-sort-value="{{ j.km_dia }}">{{ j.km_dia|miles }}</td>
                   <td data-sort-value="{{ (j.conductor_odoo or '')|lower }}">{{ j.conductor_odoo or '—' }}</td>
                   <td>
                     {% for m in j.motivos %}
@@ -357,7 +367,7 @@
                   <tr class="audit-data-row audit-row--visto">
                     <td>{{ j.fecha_actual.strftime('%d/%m/%Y') }}</td>
                     <td>{% if j.vehiculo %}{{ j.vehiculo.matricula or j.vehiculo.nombre }}{% else %}—{% endif %}</td>
-                    <td>{% if j.delta_km >= 0 %}+{% endif %}{{ '%.0f'|format(j.delta_km) }} ({{ '%.0f'|format(j.km_dia) }}/d)</td>
+                    <td>{% if j.delta_km >= 0 %}+{% endif %}{{ j.delta_km|miles }} ({{ j.km_dia|miles }}/d)</td>
                     <td>{{ j.motivos|join(', ') }}</td>
                      <td class="text-center">{{ btn_visto(
                         j.anomalia_kind, j.anomalia_clave, true,
@@ -409,10 +419,10 @@
                   </td>
                   <td data-sort-value="{{ (a.viaje_code or '')|lower }}">{{ a.viaje_code or '—' }}</td>
                   <td class="text-right" data-sort-value="{{ a.qty_km if a.qty_km is not none else '' }}">
-                    {% if a.qty_km is not none %}{{ '%.0f'|format(a.qty_km) }}{% else %}—{% endif %}
+                    {% if a.qty_km is not none %}{{ a.qty_km|miles }}{% else %}—{% endif %}
                   </td>
                   <td class="text-right" data-sort-value="{{ a.km_previsto if a.km_previsto is not none else '' }}">
-                    {% if a.km_previsto is not none %}{{ '%.0f'|format(a.km_previsto) }}{% else %}—{% endif %}
+                    {% if a.km_previsto is not none %}{{ a.km_previsto|miles }}{% else %}—{% endif %}
                   </td>
                   <td class="text-right font-weight-bold text-danger" data-sort-value="{{ a.desvio }}">
                     {% if a.desvio >= 0 %}+{% endif %}{{ '%.1f'|format(a.desvio) }}%
@@ -526,7 +536,7 @@
                     {% endif %}
                   </td>
                   <td class="text-right" data-sort-value="{{ a.km if a.km is not none else '' }}">
-                    {% if a.km is not none %}{{ '%.0f'|format(a.km) }}{% else %}—{% endif %}
+                    {% if a.km is not none %}{{ a.km|miles }}{% else %}—{% endif %}
                   </td>
                   <td>{{ a.conductor_odoo or '—' }}</td>
                   <td class="text-center">{{ btn_visto(a.anomalia_kind, a.anomalia_clave) }}</td>
@@ -612,7 +622,7 @@
                     {{ link_vehiculo_cal(a.vehiculo_reportado) }}
                   </td>
                   <td class="text-right" data-sort-value="{{ a.km if a.km is not none else '' }}">
-                    {% if a.km is not none %}{{ '%.0f'|format(a.km) }}{% else %}—{% endif %}
+                    {% if a.km is not none %}{{ a.km|miles }}{% else %}—{% endif %}
                   </td>
                   <td>{{ a.conductor_odoo or '—' }}</td>
                   <td class="text-center">
@@ -702,8 +712,8 @@
                   </td>
                   <td>{{ reg.odoo_driver_name or '—' }}</td>
                   <td class="text-right">
-                    {% if reg.qty_km is not none %}{{ '%.0f'|format(reg.qty_km) }} km
-                    {% elif reg.valor is not none %}{{ '%.0f'|format(reg.valor) }} km
+                    {% if reg.qty_km is not none %}{{ reg.qty_km|miles }} km
+                    {% elif reg.valor is not none %}{{ reg.valor|miles }} km
                     {% else %}—{% endif %}
                   </td>
                   <td><span class="badge badge-success">{{ _('OK') }}</span></td>
@@ -750,7 +760,7 @@
 
 {% block extra_js %}
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script src="{{ url_for('static', filename='js/universal_calendar.js') }}?v=20261002veh"></script>
+<script src="{{ url_for('static', filename='js/universal_calendar.js') }}?v=20261130b"></script>
 <script>
 document.querySelectorAll('.auditoria-section-header[data-target]').forEach(function(header) {
   header.addEventListener('click', function() {
@@ -948,5 +958,23 @@ function forzarSyncVehiculos(limpiarTodo) {
     });
   });
 }
+</script>
+<style>
+/* v2.0 — Apartados vacíos compactos y al final */
+.auditoria-accordion .auditoria-section.is-empty { opacity: .6; }
+.auditoria-accordion .auditoria-section.is-empty .auditoria-section-header { padding-top: .35rem; padding-bottom: .35rem; }
+.auditoria-accordion .auditoria-section.is-empty .auditoria-section-title { font-size: .72rem; }
+</style>
+<script>
+(function () {
+  var acc = document.getElementById('accordionVehiculos');
+  if (!acc) return;
+  var vacios = [];
+  acc.querySelectorAll(':scope > .auditoria-section').forEach(function (sec) {
+    var b = sec.querySelector('.auditoria-section-title .badge-count');
+    if (b && b.textContent.trim() === '0') { sec.classList.add('is-empty'); vacios.push(sec); }
+  });
+  vacios.forEach(function (sec) { acc.appendChild(sec); });
+})();
 </script>
 {% endblock %}

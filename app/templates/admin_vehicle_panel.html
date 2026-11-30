@@ -3,7 +3,8 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20260828f">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/flota.css') }}?v=20261130d">
 <style>
   .vehicle-history-acc {
     background: #fff;
@@ -120,9 +121,9 @@
         </div>
         <div class="entity-panel-actions">
           {% if user_can(current_user, 'vehiculos', 'w') %}
-          <button type="button" class="btn-admin btn-admin-primary" id="vehicleEditToggle">
+          <a href="{{ url_for('admin.vehiculos_editar', vehiculo_id=vehiculo.id) }}" class="btn-admin btn-admin-primary">
             <i class="fas fa-pen"></i> {{ _('Editar') }}
-          </button>
+          </a>
           {% endif %}
           {% if user_can(current_user, 'auditoria_vehiculos', 'r') and tenant_has_odoo and tenant_has_auditoria_vehiculos %}
           <a href="{{ url_for('sync.auditoria_vehiculos') }}" class="btn-admin btn-admin-ghost">
@@ -142,13 +143,14 @@
               </div>
             </div>
             <div class="entity-hero-title-text">
-              <h1 class="entity-hero-name">{{ vehiculo.label() }}</h1>
+              <h1 class="entity-hero-name">{{ vehiculo.matricula or vehiculo.nombre }}{% if vehiculo.matricula and vehiculo.modelo_legible() %} <span class="entity-hero-name-sub">· {{ vehiculo.modelo_legible() }}</span>{% endif %}</h1>
               <p class="entity-hero-subtitle">
-                {% set marca_modelo = ((vehiculo.marca or '') ~ ' ' ~ (vehiculo.modelo or ''))|trim %}
-                {% if marca_modelo %}
-                  <span>{{ marca_modelo }}</span>
-                {% else %}
+                {% set marca_modelo = vehiculo.modelo_legible() %}
+                {% if not marca_modelo %}
                   <span class="text-muted">{{ _('Sin marca/modelo') }}</span>
+                {% endif %}
+                {% if vehiculo.tipo or vehiculo.plazas %}
+                  <span>{{ vehiculo.tipo or '' }}{% if vehiculo.tipo and vehiculo.plazas %} · {% endif %}{% if vehiculo.plazas %}{{ vehiculo.plazas }} {{ _('plazas') }}{% endif %}</span>
                 {% endif %}
                 {% if vehiculo.active %}
                   <span class="entity-status-badge entity-status-badge--active">{{ _('Activo') }}</span>
@@ -181,22 +183,49 @@
               </span>
             </div>
             {% endif %}
+            {% if vehiculo.odoo_odometer_value is not none %}
             <div class="entity-meta-item">
-              <span class="entity-meta-item-label">{{ _('Estado') }}</span>
-              <span class="entity-meta-item-value"
-                    {% if not vehiculo.active %}title="{{ vehiculo.inactive_reason_label() or _('Inactivo') }}"{% endif %}>
-                {{ _('Activo') if vehiculo.active else _('Inactivo') }}
+              <span class="entity-meta-item-label">{{ _('Kilómetros') }}</span>
+              <span class="entity-meta-item-value">
+                {{ '{:,.0f}'.format(vehiculo.odoo_odometer_value).replace(',', '.') }} km
+                {% if vehiculo.odoo_odometer_date %}<small class="text-muted">· {{ vehiculo.odoo_odometer_date.strftime('%d/%m/%Y') }}</small>{% endif %}
               </span>
             </div>
+            {% endif %}
+            {% set ficha = [
+              (_('Tipo'), vehiculo.tipo), (_('Plazas'), vehiculo.plazas), (_('Combustible'), vehiculo.combustible),
+              (_('Dónde suele estar'), vehiculo.ubicacion_habitual),
+            ] %}
+            {% for etiqueta, valor in ficha if valor %}
+            <div class="entity-meta-item">
+              <span class="entity-meta-item-label">{{ etiqueta }}</span>
+              <span class="entity-meta-item-value">{{ valor }}</span>
+            </div>
+            {% endfor %}
+            {% set avisos = vehiculo.avisos_caducidad() %}
+            {% for etiqueta, fecha in [(_('ITV hasta'), vehiculo.itv_hasta), (_('Seguro hasta'), vehiculo.seguro_hasta), (_('Próxima revisión'), vehiculo.proxima_revision)] if fecha %}
+            <div class="entity-meta-item">
+              <span class="entity-meta-item-label">{{ etiqueta }}</span>
+              <span class="entity-meta-item-value">{{ fecha.strftime('%d/%m/%Y') }}</span>
+            </div>
+            {% endfor %}
           </div>
 
-          {% if user_can(current_user, 'vehiculos', 'w') %}
-          <div class="mt-3">
-            <a href="{{ url_for('admin.vehiculos_editar', vehiculo_id=vehiculo.id) }}" class="btn-admin btn-admin-primary">
-              <i class="fas fa-pen"></i> {{ _('Editar vehículo') }}
-            </a>
+          {% if avisos %}
+          <div class="veh-avisos">
+            {% for etiqueta, fecha, nivel in avisos %}
+            <span class="veh-aviso veh-aviso--{{ nivel }}">
+              <i class="fas fa-{{ 'exclamation-circle' if nivel == 'vencido' else 'clock' }}"></i>
+              {% if nivel == 'vencido' %}{{ _('{que}: venció el {fecha}', que=_(etiqueta), fecha=fecha.strftime('%d/%m/%Y')) }}
+              {% else %}{{ _('{que}: vence el {fecha}', que=_(etiqueta), fecha=fecha.strftime('%d/%m/%Y')) }}{% endif %}
+            </span>
+            {% endfor %}
           </div>
           {% endif %}
+          {% if vehiculo.notas %}
+          <div class="veh-notas"><i class="fas fa-sticky-note"></i> {{ vehiculo.notas }}</div>
+          {% endif %}
+
         </div>
       </div>
 
@@ -262,22 +291,9 @@
 {% block extra_js %}
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="{{ url_for('static', filename='js/select2_fixed_dropdown.js') }}"></script>
-<script src="{{ url_for('static', filename='js/universal_calendar.js') }}?v=20261002vehUnassign"></script>
+<script src="{{ url_for('static', filename='js/universal_calendar.js') }}?v=20261130b"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    var editBtn = document.getElementById('vehicleEditToggle');
-    var editCard = document.getElementById('vehicleEditCard');
-    if (editBtn && editCard) {
-        editBtn.addEventListener('click', function() {
-            var open = !editCard.classList.contains('is-open');
-            editCard.classList.toggle('is-open', open);
-            editBtn.classList.toggle('btn-admin-primary', !open);
-            editBtn.classList.toggle('btn-admin-ghost', open);
-            editBtn.innerHTML = open
-                ? '<i class="fas fa-times"></i> ' + {{ _('Cerrar edición')|tojson }}
-                : '<i class="fas fa-pen"></i> ' + {{ _('Editar')|tojson }};
-        });
-    }
 
     window.vehicleCalendar = new UniversalCalendarManager('vehicle-calendar', {
         context: 'vehiculo',
@@ -286,7 +302,8 @@ document.addEventListener('DOMContentLoaded', function() {
         entityName: {{ vehiculo.label()|tojson }},
         hideTitle: true,
         readonly: {{ (not can_edit_calendar)|tojson }},
-        canEditPast: {{ (can_unassign_cuadrante_pasado|default(false))|tojson }}
+        canEditPast: {{ (can_unassign_cuadrante_pasado|default(false))|tojson }},
+        initialDate: {{ (request.args.get('fecha') or '')[:10]|tojson }} || null
     });
 
     var acc = document.getElementById('vehicleHistoryAcc');

@@ -253,7 +253,7 @@
                     </form>
                     <button type="button" class="btn btn-sm btn-outline-dark mb-1" data-toggle="modal" data-target="#modalRellenar_{{ t.id }}">{{ _('Rellenar datos') }}</button>
                     <form action="{{ url_for('superadmin.desactivar_tenant', id_tenant=t.id) }}" method="POST" class="d-inline"
-                          onsubmit="return confirm({{ _('¿Desactivar {nombre}? Dejará de ser accesible.', nombre=t.nombre)|tojson }});">
+                          onsubmit="return spConfirm(this, {{ _('¿Desactivar {nombre}? Dejará de ser accesible.', nombre=t.nombre)|tojson|forceescape }});">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button type="submit" class="btn btn-sm btn-outline-secondary mb-1">{{ _('Desactivar') }}</button>
                     </form>
@@ -264,7 +264,7 @@
                     </form>
                     {% endif %}
                     <form action="{{ url_for('superadmin.purgar_tenant', id_tenant=t.id) }}" method="POST" class="mt-2 p-2 border border-danger rounded"
-                          onsubmit="return confirm({{ _('Esto BORRA PARA SIEMPRE el tenant {nombre} y su base ({schema}). No se puede deshacer. ¿Continuar?', nombre=t.nombre, schema=t.schema_name)|tojson }});">
+                          onsubmit="return spConfirm(this, {{ _('Esto BORRA PARA SIEMPRE el tenant {nombre} y su base ({schema}). No se puede deshacer. ¿Continuar?', nombre=t.nombre, schema=t.schema_name)|tojson|forceescape }});">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <label class="small text-danger font-weight-bold d-block mb-1">{{ _('Eliminar permanentemente') }}</label>
                         <input type="text" name="confirm_subdominio" class="form-control form-control-sm mb-1"

@@ -13,7 +13,7 @@ from app.services.geocerca_service import (
     radio_default_metros,
 )
 from app.services.panel_scope_service import PANEL_MAPA, apply_obra_scope_filter
-from app.utils.timezone_utils import today_local
+from app.utils.timezone_utils import format_time, today_local
 
 
 MAX_RANGO_DIAS = 90
@@ -127,7 +127,7 @@ def fichajes_mapa_obra(obra_id, user, fecha_desde=None, fecha_hasta=None, solo_d
             'user_id': ev.user_id,
             'user_nombre': nombre,
             'fecha': ev.fecha_laboral.isoformat(),
-            'hora': ev.ocurrido_en.strftime('%H:%M') if ev.ocurrido_en else '',
+            'hora': format_time(ev.ocurrido_en) if ev.ocurrido_en else '',  # UTC → hora local
             'geo_estado': estado,
             'distancia_metros': ev.distancia_obra_metros,
             'nota': (ev.nota_ubicacion or '').strip() or None,

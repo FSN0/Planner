@@ -813,14 +813,15 @@ def get_universal_calendar_events():
                 if not worker and a.user_id: worker = User.query.get(a.user_id)
                 if not worker: continue
 
-                if a.company:
-                    c_name, c_color = a.company.nombre, a.company.color
-                elif worker.company_rel:
-                    c_name, c_color = worker.company_rel.nombre, worker.company_rel.color
+                _comp = a.company or worker.company_rel
+                if _comp:
+                    c_name, c_color = _comp.nombre, _comp.color
                 else:
                     c_name, c_color = "Sin Empresa", "#10b981"
 
-                base_title = f"{worker.name} {worker.lastname} ({c_name})"
+                # v2.0: la empresa propia no se repite en cada barra (solo aporta en subcontratas).
+                base_title = (f"{worker.name} {worker.lastname}" if getattr(_comp, 'is_internal', False)
+                              else f"{worker.name} {worker.lastname} ({c_name})")
                 leave = leave_covering(leaves_idx.get(worker.id, []), a.fecha)
                 title, overlay_color, is_overlay = apply_leave_overlay_title(
                     base_title, leave, name_first=True
@@ -868,7 +869,9 @@ def get_universal_calendar_events():
                         c_name, c_color = worker.company_rel.nombre, worker.company_rel.color
                     else:
                         c_name, c_color = "Sin Empresa", "#10b981"
-                    base_title = f"{worker.name} {worker.lastname} ({c_name})"
+                    base_title = (f"{worker.name} {worker.lastname}"
+                                  if getattr(worker.company_rel, 'is_internal', False)
+                                  else f"{worker.name} {worker.lastname} ({c_name})")
                     raw_events.append({
                         'title': base_title,
                         'start_date': bloque['fecha_inicio'],
@@ -1196,16 +1199,17 @@ def get_universal_calendar_events():
 
         def _veh_tip(estado_label, motivo, extra=None, notas=None):
             """Tooltip HTML + texto plano para el hover del evento."""
-            lines = [f'<b>{estado_label}</b>', motivo]
+            from markupsafe import escape as _esc
+            # Nombres/notas vienen de usuarios y de Odoo: escapar siempre.
+            partes = [str(estado_label or ''), str(motivo or '')]
             if extra:
-                lines.append(extra)
+                partes.append(str(extra))
+            html_lines = [f'<b>{_esc(partes[0])}</b>'] + [str(_esc(x)) for x in partes[1:]]
             if notas:
-                lines.append(f'<i>{notas}</i>')
-            html = '<br>'.join(lines)
-            plain = ' · '.join(
-                p.replace('<b>', '').replace('</b>', '').replace('<i>', '').replace('</i>', '')
-                for p in lines
-            )
+                html_lines.append(f'<i>{_esc(notas)}</i>')
+                partes.append(str(notas))
+            html = '<br>'.join(html_lines)
+            plain = ' · '.join(partes)
             return html, plain
 
         def _append_veh(title, fecha, color, props, tip_html, tip_plain):

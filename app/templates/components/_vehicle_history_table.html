@@ -28,11 +28,13 @@
           <a href="{{ url_for('admin.obra_panel', obra_id=row.obra_id) }}" class="table-link-primary">
             {{ row.obra_label }}
           </a>
+          {% if row.obra_de_viaje %}<span class="badge-soft badge-soft-slate ml-1" title="{{ _('Obra del viaje registrada en Odoo') }}">{{ _('viaje') }}</span>{% endif %}
+          {% if row.nota_viaje %}<div class="text-muted small">{{ row.nota_viaje }}</div>{% endif %}
           {% else %}
             —
           {% endif %}
         </td>
-        <td>{% if row.km is not none %}{{ '%.0f'|format(row.km) }}{% else %}—{% endif %}</td>
+        <td>{% if row.km is not none %}{{ '{:,.0f}'.format(row.km).replace(',', '.') }}{% else %}—{% endif %}</td>
         <td>{{ row.conductor or '—' }}</td>
       </tr>
       {% endfor %}

@@ -3,7 +3,7 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20260828f">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
 <style>
   .import-stepper { display: flex; gap: .75rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
   .import-step {
@@ -141,7 +141,7 @@
                 <input type="file" class="custom-file-input" id="file" name="file"
                        accept=".xlsx,.xls,.csv" required onchange="updateImportFileName(this)"
                        data-tour="import-file">
-                <label class="custom-file-label text-left" for="file" id="file-label">{{ _('Seleccionar archivo…') }}</label>
+                <label data-browse="{{ _('Elegir') }}" class="custom-file-label text-left" for="file" id="file-label">{{ _('Seleccionar archivo…') }}</label>
               </div>
             </div>
 

@@ -3,7 +3,7 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20260901a">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
 {% endblock %}
 
 {% block wrapper %}
@@ -28,6 +28,36 @@
           <i class="fas fa-plus"></i> {{ _('Nueva') }}
         </a>
         {% endif %}
+      </div>
+    </div>
+
+    {# v2.0 — Resumen: pulsa para filtrar por estado #}
+    {% set _ob_curso = obras|selectattr('estado', 'equalto', 'En Curso')|list|length %}
+    {% set _ob_gar = obras|selectattr('estado', 'equalto', 'En Garantía')|list|length %}
+    {% set _ob_fin = obras|selectattr('estado', 'equalto', 'Finalizada')|list|length %}
+    {% set _ob_sin_jefe = obras|rejectattr('jefe_obra_id')|list|length %}
+    {% set _ob_hoy = personal_hoy|default({})|length %}
+    {% set _pers_hoy = personal_hoy|default({})|dictsort|map(attribute=1)|sum %}
+    <div class="list-kpis">
+      <a href="#" class="list-kpi" data-kpi-table="obrasTable" data-kpi-col="5" data-kpi-value="{{ _('En curso') }}">
+        <span class="list-kpi-ico list-kpi-ico--green"><i class="fas fa-hard-hat"></i></span>
+        <span><span class="list-kpi-val">{{ _ob_curso }}</span><br><span class="list-kpi-lab">{{ _('En curso') }}</span></span>
+      </a>
+      <a href="#" class="list-kpi" data-kpi-table="obrasTable" data-kpi-col="5" data-kpi-value="{{ _('En Garantía') }}">
+        <span class="list-kpi-ico list-kpi-ico--blue"><i class="fas fa-shield-alt"></i></span>
+        <span><span class="list-kpi-val">{{ _ob_gar }}</span><br><span class="list-kpi-lab">{{ _('En garantía') }}</span></span>
+      </a>
+      <a href="#" class="list-kpi" data-kpi-table="obrasTable" data-kpi-col="5" data-kpi-value="{{ _('Finalizada') }}">
+        <span class="list-kpi-ico"><i class="fas fa-flag-checkered"></i></span>
+        <span><span class="list-kpi-val">{{ _ob_fin }}</span><br><span class="list-kpi-lab">{{ _('Finalizadas') }}</span></span>
+      </a>
+      <a href="#" class="list-kpi" data-kpi-table="obrasTable" data-kpi-col="4" data-kpi-value="{{ _('Sin asignar') }}">
+        <span class="list-kpi-ico {{ 'list-kpi-ico--amber' if _ob_sin_jefe else '' }}"><i class="fas fa-user-slash"></i></span>
+        <span><span class="list-kpi-val">{{ _ob_sin_jefe }}</span><br><span class="list-kpi-lab">{{ _('Sin jefe') }}</span></span>
+      </a>
+      <div class="list-kpi">
+        <span class="list-kpi-ico list-kpi-ico--violet"><i class="fas fa-users"></i></span>
+        <span><span class="list-kpi-val">{{ _ob_hoy }}</span><br><span class="list-kpi-lab">{{ _('Con personal hoy') }}</span><br><span class="list-kpi-sub">{{ _pers_hoy }} {{ _('personas') }}</span></span>
       </div>
     </div>
 
@@ -57,13 +87,13 @@
           <colgroup>
             <col style="width: 3%">
             <col style="width: 7%">
-            <col style="width: 19%">
-            <col style="width: 11%">
+            <col style="width: 17%">
+            <col style="width: 10%">
             <col style="width: 14%">
             <col style="width: 9%">
             <col style="width: 7%">
             <col style="width: 7%">
-            <col style="width: 10%">
+            <col style="width: 13%">
             {% if not jefe_obra_assigns_direct %}
             <col style="width: 5%">
             {% endif %}
@@ -95,26 +125,27 @@
               <th class="sortable-col col-mobile-hide" data-col-index="7" data-sort="none" data-sort-type="date" onclick="sortAdminTable(this)" title="{{ _('Ordenar') }}">
                 <span class="sortable-label">{{ _('Fin') }}</span><i class="fas fa-sort sort-icon"></i>
               </th>
-              <th class="sortable-col col-mobile-hide" data-col-index="8" data-sort="none" onclick="sortAdminTable(this)" title="{{ _('Ordenar') }}">
-                <span class="sortable-label">{{ _('Import.') }}</span><i class="fas fa-sort sort-icon"></i>
+              <th class="sortable-col col-mobile-hide ob-th-strip" data-col-index="8" data-sort="none" onclick="sortAdminTable(this)" title="{{ _('Personas asignadas cada día (próximos 10 días)') }}">
+                <span class="sortable-label">{{ _('Próximos 10 días') }}</span><i class="fas fa-sort sort-icon"></i>
+                <span class="ob-strip ob-strip--head">{% for d in dias10|default([]) %}<i class="{{ '' if d.laborable else 'is-off' }}{{ ' is-today' if d.es_hoy else '' }}">{{ d.letra }}</i>{% endfor %}</span>
               </th>
               {% if not jefe_obra_assigns_direct %}
-              <th class="sortable-col col-mobile-hide" data-col-index="9" data-sort="none" onclick="sortAdminTable(this)" title="{{ _('Ordenar') }}">
-                <span class="sortable-label">{{ _('Sols.') }}</span><i class="fas fa-sort sort-icon"></i>
+              <th class="sortable-col col-mobile-hide" data-col-index="9" data-sort="none" onclick="sortAdminTable(this)" title="{{ _('Solicitudes de personal pendientes') }}">
+                <span class="sortable-label">{{ _('Solic.') }}</span><i class="fas fa-sort sort-icon"></i>
               </th>
               {% endif %}
               <th class="col-actions col-mobile-hide"></th>
             </tr>
             <tr class="filter-row">
               <th></th>
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('obrasTable', 1, this.value)" placeholder="…" title="{{ _('Filtrar código') }}"></th>
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('obrasTable', 2, this.value)" placeholder="…" title="{{ _('Filtrar nombre') }}"></th>
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('obrasTable', 3, this.value)" placeholder="…" title="{{ _('Filtrar cliente') }}"></th>
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('obrasTable', 4, this.value)" placeholder="…" title="{{ _('Filtrar jefe') }}"></th>
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('obrasTable', 5, this.value)" placeholder="…" title="{{ _('Filtrar estado') }}"></th>
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('obrasTable', 6, this.value)" placeholder="…" title="{{ _('Filtrar inicio') }}"></th>
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('obrasTable', 7, this.value)" placeholder="…" title="{{ _('Filtrar fin') }}"></th>
-              <th><input type="text" class="table-filter-input" onkeyup="filterTable('obrasTable', 8, this.value)" placeholder="…" title="{{ _('Filtrar importación') }}"></th>
+              <th><input type="text" class="table-filter-input" onkeyup="filterTable('obrasTable', 1, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar código') }}"></th>
+              <th><input type="text" class="table-filter-input" onkeyup="filterTable('obrasTable', 2, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar nombre') }}"></th>
+              <th><input type="text" class="table-filter-input" onkeyup="filterTable('obrasTable', 3, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar cliente') }}"></th>
+              <th><input type="text" class="table-filter-input" onkeyup="filterTable('obrasTable', 4, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar jefe') }}"></th>
+              <th><input type="text" class="table-filter-input" onkeyup="filterTable('obrasTable', 5, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar estado') }}"></th>
+              <th><input type="text" class="table-filter-input" onkeyup="filterTable('obrasTable', 6, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar inicio') }}"></th>
+              <th><input type="text" class="table-filter-input" onkeyup="filterTable('obrasTable', 7, this.value)" placeholder="{{ _('Filtrar') }}" title="{{ _('Filtrar fin') }}"></th>
+              <th></th>
               {% if not jefe_obra_assigns_direct %}
               <th></th>
               {% endif %}
@@ -127,11 +158,13 @@
                 <td class="col-check text-center">
                   <input type="checkbox" class="obra-checkbox" value="{{ obra.id }}">
                 </td>
-                <td data-sort-value="{{ obra.codigo or obra.id }}"><span class="cell-code">{{ obra.codigo or obra.id }}</span></td>
+                <td data-sort-value="{{ obra.codigo or obra.id }}"><span class="cell-code" title="{% if obra.fecha_importacion %}{{ _('Importada de Odoo el {f}').replace('{f}', obra.fecha_importacion|format_dt('%d/%m/%y %H:%M')) }}{% else %}{{ _('Manual') }}{% endif %}">{{ obra.codigo or obra.id }}</span></td>
                 <td class="col-identity" data-sort-value="{{ obra.nombre|lower }}">
+                  {% set _n_hoy = personal_hoy.get(obra.id, 0) if personal_hoy is defined else 0 %}
+                  {% if _n_hoy %}<span class="obra-hoy-badge" title="{{ _n_hoy }} {{ _('personas hoy') }}"><i class="fas fa-user"></i> {{ _n_hoy }}</span>{% endif %}
                   <span class="font-weight-bold" title="{{ obra.nombre }}">{{ obra.nombre }}</span>
                 </td>
-                <td class="col-mobile-hide" data-sort-value="{{ (obra.cliente or '')|lower }}">{{ obra.cliente or '—' }}</td>
+                <td class="col-mobile-hide" data-sort-value="{{ (obra.cliente_mostrar or '')|lower }}">{{ obra.cliente_mostrar or '—' }}</td>
 
                 <td class="editable-jefe-cell col-mobile-hide"
                     data-obra-id="{{ obra.id }}"
@@ -170,17 +203,11 @@
                 <td class="text-nowrap col-mobile-hide" data-sort-value="{{ obra.fecha_inicio.strftime('%Y%m%d') if obra.fecha_inicio else '' }}">{{ obra.fecha_inicio.strftime('%d/%m/%y') if obra.fecha_inicio else '—' }}</td>
                 <td class="text-nowrap col-mobile-hide" data-sort-value="{{ obra.fecha_fin.strftime('%Y%m%d') if obra.fecha_fin else '' }}">{{ obra.fecha_fin.strftime('%d/%m/%y') if obra.fecha_fin else '—' }}</td>
 
-                {% set sort_value = obra.fecha_importacion.strftime('%Y%m%d%H%M%S') if obra.fecha_importacion else '00000000000000' %}
-                <td class="text-center col-mobile-omit" data-sort-value="{{ sort_value }}">
-                  {% if obra.fecha_importacion %}
-                    <span class="badge-soft badge-soft-blue" title="{{ _('Importada a las {time}', time=obra.fecha_importacion|format_time) }}">
-                      <i class="fas fa-cloud-download-alt"></i> {{ obra.fecha_importacion|format_dt('%d/%m/%y') }}
-                    </span>
-                  {% else %}
-                    <span class="badge-soft badge-soft-gray">
-                      <i class="fas fa-keyboard"></i> {{ _('Manual') }}
-                    </span>
-                  {% endif %}
+                {% set _oc = (ocup10|default({})).get(obra.id, {}) %}
+                {% set _tot = _oc.values()|sum %}
+                <td class="col-mobile-omit" data-sort-value="{{ '%05d'|format(_tot) }}">
+                  {% set _max = [(_oc.values()|max) if _oc else 0, 1]|max %}
+                  <span class="ob-strip">{% for d in dias10|default([]) %}{% set n = _oc.get(d.fecha, 0) %}<span class="ob-bar{% if not d.laborable %} is-off{% elif n == 0 %} is-none{% endif %}{% if d.es_hoy %} is-today{% endif %}" title="{{ d.fecha.strftime('%d/%m') }}: {{ n }} {{ _('personas') }}{% if not d.laborable %} ({{ _('no laborable') }}){% endif %}"><span style="height: {{ (25 + 75 * n / _max)|round|int if n else 0 }}%"></span></span>{% endfor %}</span>
                 </td>
 
                 {% if not jefe_obra_assigns_direct %}
@@ -234,7 +261,6 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{{ url_for('static', filename='js/common.js') }}?v=20260817a"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
 <script>

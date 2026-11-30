@@ -23,6 +23,15 @@ def parse_date(date_str):
     except (ValueError, TypeError):
         return date.today()
 
+_DIAS_CORTOS = ('Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom')
+
+
+def _dia_semana_corto(d):
+    """Abreviatura del día en el idioma del usuario (strftime('%a') sale en inglés)."""
+    from app.services.i18n_service import translate
+    return translate(_DIAS_CORTOS[d.weekday()])
+
+
 def get_dashboard_data(user, date_arg, view_param='mis'):
     """
     Función MAESTRA unificada.
@@ -155,6 +164,30 @@ def get_dashboard_data(user, date_arg, view_param='mis'):
             u.temp_en_ausencia = bool(meta)
             u.temp_ausencia_tipo = meta['label_prefix'] if meta else None
             u.temp_ausencia_aprobada = meta['aprobada'] if meta else False
+
+    # Coche asignado ese día (para ver en la tarjeta quién lleva qué vehículo).
+    veh_de = {}
+    if worker_ids_hoy:
+        try:
+            from app.models import AsignacionVehiculo, Vehiculo
+            rows = (
+                AsignacionVehiculo.query
+                .join(Vehiculo, Vehiculo.id == AsignacionVehiculo.vehiculo_id)
+                .filter(
+                    AsignacionVehiculo.user_id.in_(worker_ids_hoy),
+                    AsignacionVehiculo.fecha == selected_date,
+                    AsignacionVehiculo.estado == 'efectiva',
+                )
+                .with_entities(AsignacionVehiculo.user_id, Vehiculo.id, Vehiculo.matricula, Vehiculo.nombre)
+                .all()
+            )
+            for uid, vid, mat, nom in rows:
+                veh_de.setdefault(uid, (vid, (mat or nom or '').strip()))
+        except Exception:
+            veh_de = {}
+    for workers in mapa_asig.values():
+        for u in workers:
+            u.temp_vehiculo = veh_de.get(u.id)
     
     # --- DIVISIÓN: PINEADAS vs NO PINEADAS ---
     # Recuperamos configuración del usuario
@@ -193,17 +226,25 @@ def get_dashboard_data(user, date_arg, view_param='mis'):
     from app.services.inercia_service import ocupados_por_dia as ocupados_presencia
     ocupados_por_dia = ocupados_presencia(month_start, month_end)
 
+    # Ausencias aprobadas del mes: un ausente no está «libre» para planificar.
+    from app.services.leave_service import build_leaves_by_user
+    _cuadrante_ids = [uid for (uid,) in query_cuadrante().with_entities(User.id).all()]
+    leaves_mes = build_leaves_by_user(_cuadrante_ids, month_start, month_end)
+
+    def _ausentes_en(dia):
+        return {uid for uid, ls in leaves_mes.items() if any(l.covers(dia) for l in ls)}
+
     for day in range(1, num_days + 1):
         current = date(year, month, day)
         ocupados = ocupados_por_dia.get(current, 0)
-        libres = max(0, all_operarios_count - ocupados)
+        libres = max(0, all_operarios_count - ocupados - len(_ausentes_en(current)))
         
         header_days.append({
             'date': current,
             'date_str': current.strftime('%Y-%m-%d'),
             'date_human': current.strftime('%d/%m/%Y'),
             'day_num': day,
-            'weekday': current.strftime('%a'),
+            'weekday': _dia_semana_corto(current),
             'is_weekend': current.weekday() >= 5,
             'is_selected': current == selected_date,
             'is_today': current == today,
@@ -252,15 +293,29 @@ def get_dashboard_data(user, date_arg, view_param='mis'):
     
     free_workers = []
     busy_workers = []
-    
+    absent_workers = []
+
+    if month_start <= selected_date <= month_end:
+        leaves_sel = leaves_mes
+    else:
+        leaves_sel = build_leaves_by_user(
+            [w.id for w in all_operarios], selected_date, selected_date
+        )
+    from app.services.leave_service import leave_covering
+
     for w in all_operarios:
         # Inyectamos estado de fichaje al usuario libre/ocupado
         w.temp_estado_fichaje = fichajes_dict.get(w.id, 'Sin_Registro') if ve_estado_fichaje else None
-        
-        if w.id not in busy_ids:
-            free_workers.append(w)
-        else:
+
+        if w.id in busy_ids:
             busy_workers.append(w)
+            continue
+        leave = leave_covering(leaves_sel.get(w.id), selected_date)
+        if leave is not None:
+            w.temp_ausencia = leave
+            absent_workers.append(w)
+        else:
+            free_workers.append(w)
 
     jefes_list = User.query.filter(User.role.in_([ROLE_JEFE, ROLE_ADMIN]), User.is_deleted==False, User.active==True).all()
     companies_list = Company.query.filter_by(active=True).all()
@@ -277,7 +332,17 @@ def get_dashboard_data(user, date_arg, view_param='mis'):
         for o in obras:
             notification_counts[o.id] = temp_map.get(o.id, 0)
 
+    # v2.0: mini-agenda de 7 días por obra (cabecera de cada tarjeta del tablero).
+    try:
+        from app.services.mini_agenda_service import dias_cabecera, ocupacion_obras
+        semana_dias = dias_cabecera(desde=selected_date, n=7)
+        semana_ocup = ocupacion_obras(obra_ids, semana_dias) if obra_ids else {}
+    except Exception:
+        semana_dias, semana_ocup = [], {}
+
     return {
+        'semana_dias': semana_dias,
+        'semana_ocup': semana_ocup,
         'selected_date': selected_date,
         'year': year,
         'month': month,
@@ -288,6 +353,7 @@ def get_dashboard_data(user, date_arg, view_param='mis'):
         'timeline_data': timeline_data,
         'free_workers': free_workers,
         'busy_workers': busy_workers,
+        'absent_workers': absent_workers,
         'jefes': jefes_list,
         'companies': companies_dict,
         'company_colors': company_colors,

@@ -698,7 +698,7 @@ def certificacion_avisos_quitar():
         dismiss_aviso(scope, anio, mes)
         flash(translate('Avisos de este mes ocultos en este alcance.'), 'success')
     nxt = (request.form.get('next') or '').strip()
-    if nxt.startswith('/'):
+    if nxt.startswith('/') and not nxt.startswith('//') and '\\' not in nxt:
         return redirect(nxt)
     return redirect(url_for('compliance.certificacion_lista', anio=anio or None, mes=mes or None))
 
@@ -2035,11 +2035,15 @@ def _aplicar_lineas(prop, solo_id=None, *, bloquear_precio=False, excluir_users=
             continue
 
         if bloquear_precio:
-            # Hidden del form o valor ya guardado; nunca bloquear el save por Odoo.
-            posted = request.form.get(pref + 'precio')
-            precio = cuantizar(posted) if posted not in (None, '') else None
-            if precio is None or precio <= 0:
-                precio = ln.precio_hora if ln.precio_hora is not None else Decimal('0.00')
+            # Precio bloqueado = el guardado; lo enviado por el formulario no cuenta
+            # (antes se aceptaba cualquier valor >0 y se podía cambiar el €/h).
+            if ln.precio_hora is not None:
+                precio = ln.precio_hora
+            else:
+                posted = request.form.get(pref + 'precio')
+                precio = cuantizar(posted) if posted not in (None, '') else None
+                if precio is None or precio <= 0:
+                    precio = Decimal('0.00')
         else:
             precio = request.form.get(pref + 'precio')
             if (precio is None or str(precio).strip() == '') and ln.precio_hora is not None:
@@ -2063,6 +2067,11 @@ def certificacion_pdf(company_id, propuesta_id):
 
     prop = cargar_propuesta_para_pdf(propuesta_id)
     if prop is None or prop.company_id != company_id:
+        abort(404)
+    # Mismo alcance por obra que la pantalla de la propuesta.
+    from app.services.panel_scope_service import certificacion_obra_ids
+    _permitidas = certificacion_obra_ids(current_user)
+    if _permitidas is not None and prop.obra_id not in _permitidas:
         abort(404)
     # Caché caliente: sirve el fichero sin regenerar (ms, no minutos).
     cached = pdf_cache_path_if_ready(prop)

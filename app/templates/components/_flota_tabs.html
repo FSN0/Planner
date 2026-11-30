@@ -1,0 +1,21 @@
+{# Pestañas comunes del módulo Flota (mismas en Flota, Parrilla, Coches libres y Auditoría).
+   Requiere: flota_tab = 'listado' | 'parrilla' | 'libres' | 'auditoria' #}
+{% set _tab = flota_tab|default('listado') %}
+<nav class="fl-seg fl-seg--modulo" aria-label="{{ _('Flota') }}">
+  <a href="{{ url_for('admin.vehiculos') }}" class="fl-seg-btn{% if _tab == 'listado' %} is-active{% endif %}">
+    <i class="fas fa-list"></i> {{ _('Listado') }}
+  </a>
+  <a href="{{ url_for('admin.vehiculos', vista='parrilla') }}" class="fl-seg-btn{% if _tab == 'parrilla' %} is-active{% endif %}">
+    <i class="fas fa-th"></i> {{ _('Parrilla') }}
+  </a>
+  {% if user_can(current_user, 'vehiculos_libres', 'r') or user_can(current_user, 'vehiculos', 'r') %}
+  <a href="{{ url_for('admin.vehiculos_libres') }}" class="fl-seg-btn{% if _tab == 'libres' %} is-active{% endif %}">
+    <i class="fas fa-car-side"></i> {{ _('Coches libres') }}
+  </a>
+  {% endif %}
+  {% if user_can(current_user, 'auditoria_vehiculos', 'r') and tenant_has_odoo and tenant_has_auditoria_vehiculos %}
+  <a href="{{ url_for('sync.auditoria_vehiculos') }}" class="fl-seg-btn{% if _tab == 'auditoria' %} is-active{% endif %}">
+    <i class="fas fa-clipboard-check"></i> {{ _('Auditoría') }}
+  </a>
+  {% endif %}
+</nav>

@@ -1,4 +1,5 @@
-from flask import Blueprint, render_template, request, jsonify, redirect, url_for, flash, g, send_file, abort
+from flask import Blueprint, render_template, request, jsonify, redirect, url_for, flash, g, send_file, abort, current_app
+from app.utils.errores import mensaje_error_usuario
 from flask_login import login_required, current_user
 from app import db
 from datetime import datetime
@@ -7,6 +8,7 @@ import os
 from sqlalchemy import or_, and_
 from app.models import Nota, Obra, User, nota_obra, nota_user, Asignacion
 from app.services.permission_service import user_can
+from app.services.i18n_service import translate
 from app.services.panel_scope_service import (
     PANEL_PLANIFICADOR,
     apply_obra_scope_filter,
@@ -111,7 +113,18 @@ def centro_mando():
     obras = _obras_visibles_notas_query().order_by(Obra.nombre).all()
     usuarios = User.query.filter_by(is_deleted=False).order_by(User.name).all()
     
-    return render_template('notas/centro_mando.html', notas=notas, obras=obras, usuarios=usuarios)
+    # Mismo criterio que el servidor al editar/borrar (autor u oficina).
+    editables = {n.id for n in notas if _puede_eliminar_nota(n)}
+    from app.utils.timezone_utils import today_local
+    hoy = today_local()
+    resumen_notas = {
+        'total': len(notas),
+        'mes': sum(1 for n in notas if n.fecha and n.fecha.year == hoy.year and n.fecha.month == hoy.month),
+        'mias': sum(1 for n in notas if n.autor_id == current_user.id),
+        'con_obra': sum(1 for n in notas if list(n.obras)),
+    }
+    return render_template('notas/centro_mando.html', notas=notas, obras=obras, usuarios=usuarios,
+                           notas_editables=editables, resumen_notas=resumen_notas)
 
 @notas_bp.route('/crear', methods=['POST'])
 @login_required
@@ -163,7 +176,7 @@ def crear_nota():
     
     except Exception as e:
         db.session.rollback()
-        return jsonify({'success': False, 'message': str(e)}), 500
+        return jsonify({'success': False, 'message': mensaje_error_usuario(e, request.path)}), 500
     
     
 @notas_bp.route('/<int:nota_id>/datos', methods=['GET'])
@@ -205,6 +218,7 @@ def obtener_nota(nota_id):
         'obras_ids': [o.id for o in nota.obras],
         'users_ids': [u.id for u in nota.usuarios_implicados],
         'sugerencias': sugerencias,
+        'puede_editar': _puede_eliminar_nota(nota),
         'tiene_informe_pdf': bool(
             (nota.informe_pdf_path or '').strip()
             and os.path.isfile(nota.informe_pdf_path)
@@ -245,8 +259,13 @@ def editar_nota(nota_id):
     if not _can_write_reuniones():
         return jsonify({'success': False, 'message': 'No autorizado'}), 403
 
-    if not _puede_ver_nota(nota):
-        return jsonify({'success': False, 'message': 'No autorizado para editar esta nota'}), 403
+    # Editar (incluida la privacidad) = mismo criterio que borrar: autor u oficina.
+    # Antes cualquier implicado podía cambiar un acta ajena.
+    if not _puede_ver_nota(nota) or not _puede_eliminar_nota(nota):
+        return jsonify({
+            'success': False,
+            'message': translate('Solo quien creó la reunión (u oficina) puede editarla.'),
+        }), 403
 
     try:
         nota.titulo = request.form.get('titulo')
@@ -268,10 +287,16 @@ def editar_nota(nota_id):
         nota.usuarios_implicados = User.query.filter(User.id.in_(users_ids)).all() if users_ids else []
 
         db.session.commit()
+        # El PDF del acta se regenera en la próxima descarga con el contenido nuevo.
+        try:
+            from app.services.nota_informe_service import clear_informe_pdf_file
+            clear_informe_pdf_file(nota)
+        except Exception:
+            current_app.logger.exception('No se pudo invalidar el PDF de la nota %s', nota.id)
         return jsonify({'success': True, 'message': 'Nota actualizada correctamente.'})
     except Exception as e:
         db.session.rollback()
-        return jsonify({'success': False, 'message': str(e)}), 500
+        return jsonify({'success': False, 'message': mensaje_error_usuario(e, request.path)}), 500
     
     
 @notas_bp.route('/<int:nota_id>/eliminar', methods=['POST'])
@@ -296,7 +321,7 @@ def eliminar_nota(nota_id):
         return jsonify({'success': True, 'message': 'Nota eliminada correctamente.'})
     except Exception as e:
         db.session.rollback()
-        return jsonify({'success': False, 'message': str(e)}), 500
+        return jsonify({'success': False, 'message': mensaje_error_usuario(e, request.path)}), 500
 
 
 @notas_bp.route('/audio/subir', methods=['POST'])
@@ -353,10 +378,10 @@ def subir_audio_nota():
             'message': 'Audio recibido. Procesando transcripción…',
         })
     except ValueError as e:
-        return jsonify({'success': False, 'message': str(e)}), 400
+        return jsonify({'success': False, 'message': mensaje_error_usuario(e, request.path)}), 400
     except Exception as e:
         db.session.rollback()
-        return jsonify({'success': False, 'message': str(e)}), 500
+        return jsonify({'success': False, 'message': mensaje_error_usuario(e, request.path)}), 500
 
 
 @notas_bp.route('/audio/<int:job_id>/estado', methods=['GET'])
@@ -366,7 +391,8 @@ def estado_audio_nota(job_id):
     from app.services.nota_audio_service import job_to_status_dict
 
     job = NotaAudioJob.query.get_or_404(job_id)
-    if job.autor_id != current_user.id and not _can_write_reuniones():
+    # Solo el autor (u oficina) ve el estado de una transcripción.
+    if job.autor_id != current_user.id and not (_can_write_reuniones() and _vision_oficina_notas()):
         return jsonify({'success': False, 'message': 'No autorizado'}), 403
 
     return jsonify({'success': True, **job_to_status_dict(job)})
@@ -381,7 +407,7 @@ def cancelar_audio_nota(job_id):
     job = NotaAudioJob.query.get_or_404(job_id)
     if not _can_write_reuniones():
         return jsonify({'success': False, 'message': 'No autorizado'}), 403
-    if job.autor_id != current_user.id and not _can_delete_reuniones():
+    if job.autor_id != current_user.id and not (_can_delete_reuniones() and _vision_oficina_notas()):
         return jsonify({'success': False, 'message': 'No autorizado'}), 403
 
     if job.estado in (NotaAudioJob.ESTADO_COMPLETADO,):
@@ -399,7 +425,7 @@ def cancelar_audio_nota(job_id):
         })
     except Exception as e:
         db.session.rollback()
-        return jsonify({'success': False, 'message': str(e)}), 500
+        return jsonify({'success': False, 'message': mensaje_error_usuario(e, request.path)}), 500
 
 
 @notas_bp.route('/audio/prompt', methods=['GET', 'POST'])
@@ -466,10 +492,10 @@ def audio_summary_prompt():
             'message': 'Prompt guardado.',
         })
     except ValueError as e:
-        return jsonify({'success': False, 'message': str(e)}), 400
+        return jsonify({'success': False, 'message': mensaje_error_usuario(e, request.path)}), 400
     except Exception as e:
         db.session.rollback()
-        return jsonify({'success': False, 'message': str(e)}), 500
+        return jsonify({'success': False, 'message': mensaje_error_usuario(e, request.path)}), 500
 
 
 @notas_bp.route('/audio/activos', methods=['GET'])

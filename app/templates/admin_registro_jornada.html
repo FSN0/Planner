@@ -3,7 +3,7 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20260828f">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
 <style>
   .rj-kpis {
     display: grid;
@@ -274,7 +274,7 @@
                   <th>{{ _('Fecha') }}</th>
                   <th>{{ _('Entrada') }}</th>
                   <th>{{ _('Salida') }}</th>
-                  <th>{{ _('Horas') }}</th>
+                  <th title="{{ _('Calculadas con los fichajes del registro (entradas, pausas y salidas). Pueden diferir de las horas de Odoo que se ven en Auditoría.') }}">{{ _('Horas (fichajes)') }}</th>
                   <th>{{ _('Obra') }}</th>
                   <th>{{ _('Conforme') }}</th>
                   <th></th>

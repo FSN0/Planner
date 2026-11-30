@@ -101,6 +101,88 @@ def test_mark_cumplida_desde_solicitud_no_es_auto(monkeypatch):
     assert 'paco' in txt
 
 
+def test_resolucion_info_por_asignacion(monkeypatch):
+    from app.services.solicitud_service import get_solicitud_resolucion_info
+
+    class _Now:
+        def isoformat(self, timespec='seconds'):
+            return '2026-10-01T12:00:00'
+
+    monkeypatch.setattr(
+        'app.services.solicitud_service.utc_now',
+        lambda: _Now(),
+    )
+
+    class _Q:
+        @staticmethod
+        def get(_id):
+            return SimpleNamespace(id=5, name='Ana', lastname='López')
+
+    class _User:
+        query = _Q()
+
+    monkeypatch.setattr('app.services.solicitud_service.User', _User)
+
+    sol = SimpleNamespace(
+        estado='EN_PROCESO',
+        tipo='CONCRETA',
+        auto_fulfilled=False,
+        resolved_at=None,
+        resolved_by_id=None,
+        resolved_by=None,
+        comentarios=build_comentarios_config([date(2026, 10, 1)]),
+        cantidad_solicitada=1,
+        cantidad_cubierta=0,
+    )
+    _mark_auto_cumplida(sol, resolved_by_id=5, automatico=True)
+    sol.resolved_by = SimpleNamespace(name='Ana', lastname='López')
+    info = get_solicitud_resolucion_info(sol)
+    assert info is not None
+    assert info['por'] == 'Ana López'
+    assert info['via'] == 'asignacion'
+
+
+def test_resolucion_info_desde_solicitud(monkeypatch):
+    from app.services.solicitud_service import get_solicitud_resolucion_info
+
+    class _Now:
+        def isoformat(self, timespec='seconds'):
+            return '2026-10-04T10:36:05'
+
+    monkeypatch.setattr(
+        'app.services.solicitud_service.utc_now',
+        lambda: _Now(),
+    )
+
+    class _Q:
+        @staticmethod
+        def get(_id):
+            return SimpleNamespace(id=7, name='paco', lastname='navarrp')
+
+    class _User:
+        query = _Q()
+
+    monkeypatch.setattr('app.services.solicitud_service.User', _User)
+
+    sol = SimpleNamespace(
+        estado='EN_PROCESO',
+        tipo='GENERICA',
+        auto_fulfilled=False,
+        resolved_at=None,
+        resolved_by_id=None,
+        resolved_by=None,
+        comentarios=build_comentarios_config([date(2026, 10, 4)]),
+        cantidad_solicitada=2,
+        cantidad_cubierta=0,
+    )
+    _mark_auto_cumplida(sol, resolved_by_id=7, automatico=False)
+    sol.resolved_by = SimpleNamespace(name='paco', lastname='navarrp')
+    info = get_solicitud_resolucion_info(sol)
+    assert info is not None
+    assert info['por'] == 'paco navarrp'
+    assert info['via'] == 'solicitud'
+
+
 def test_clear_auto_cierre_marker():
     sol = SimpleNamespace(
         auto_fulfilled=True,

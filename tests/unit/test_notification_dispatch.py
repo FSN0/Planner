@@ -196,3 +196,36 @@ def test_save_matrix_from_form_clears_recipients(session, tenant_soltec, app):
         st = get_event_settings('asignacion')
         assert st['mode'] == MODE_OFF
         assert st['recipients'] == []
+
+
+def test_debounce_si_falla_el_envio_no_se_pierde(session, tenant_soltec, company_internal, app):
+    """v2.0: si el SMTP falla, el aviso agrupado se reintenta en vez de borrarse."""
+    from app.models import EmailNotifQueue
+    from app.services.notification_dispatch_service import (
+        set_event_settings, dispatch_notification, ensure_notif_queue_table,
+        flush_debounce_due, get_debounce_minutes,
+    )
+    from app.services.config_service import set_tenant_config
+    from app.services.notification_catalog import CONFIG_DEBOUNCE_MINUTES
+
+    ensure_notif_queue_table()
+    admin = _make_admin(session, tenant_soltec, company_internal, 'admin-fail@test.com', '90000009Z')
+    set_tenant_config(CONFIG_DEBOUNCE_MINUTES, '15')
+    set_event_settings('asignacion', 'debounce', ['admin'])
+
+    with app.app_context():
+        with patch('app.services.email_service.send_email', return_value=False):
+            dispatch_notification('asignacion', subject='A', body='B', summary='S',
+                                  users=[admin], batch_key='fail-batch')
+            row = EmailNotifQueue.query.filter_by(event_key='asignacion',
+                                                  recipient_user_id=admin.id).first()
+            row.flush_after = row.flush_after - timedelta(minutes=get_debounce_minutes() + 1)
+            session.add(row)
+            session.commit()
+            assert flush_debounce_due() == 0
+
+        session.expire_all()
+        row = EmailNotifQueue.query.filter_by(event_key='asignacion',
+                                              recipient_user_id=admin.id).first()
+        assert row is not None, 'el aviso fallido no debe borrarse'
+        assert (row.payload or {}).get('intentos') == 1

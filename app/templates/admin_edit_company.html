@@ -3,7 +3,7 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261005pick">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
 {% endblock %}
 
 {% block wrapper %}
@@ -24,7 +24,7 @@
     <section class="admin-panel admin-form-panel">
       <div class="admin-panel-header">
         <h2 class="admin-panel-title">{{ company.nombre }}</h2>
-        <span class="admin-panel-subtitle">{{ company.code }}</span>
+        <span class="admin-panel-subtitle">{{ company.codigo_visible }}</span>
       </div>
 
       <form method="POST">
@@ -32,7 +32,7 @@
         <div class="form-row">
           <div class="form-group col-md-4">
             <label class="admin-form-label">{{ _('Código interno') }}</label>
-            <input type="text" name="code" class="form-control" value="{{ company.code }}" required>
+            <input type="text" name="code" class="form-control" value="{{ company.codigo_visible }}" required>
             <small class="form-text text-muted" style="font-size: 0.72rem;">{{ _('Identificador único') }}</small>
           </div>
           <div class="form-group col-md-8">

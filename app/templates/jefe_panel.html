@@ -3,7 +3,7 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20260907m">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/person_day_timeline.css') }}">
 {% endblock %}
 
@@ -37,15 +37,15 @@
       </div>
     </div>
 
-    <section class="dashboard-kpi-grid" style="grid-template-columns: repeat(5, minmax(0, 1fr));">
-      <article class="dashboard-kpi dashboard-kpi--primary">
+    <section class="dashboard-kpi-grid">
+      <a class="dashboard-kpi dashboard-kpi--primary dashboard-kpi--link" href="{{ url_for('admin.obras_list') }}" title="{{ _('Ver mis obras') }}">
         <div class="dashboard-kpi-icon"><i class="fas fa-building"></i></div>
         <div>
           <span class="dashboard-kpi-label">{{ _('Mis obras en curso') }}</span>
           <span class="dashboard-kpi-value">{{ obras_en_curso }}</span>
           <span class="dashboard-kpi-meta">{{ total_obras }} {{ _('asignadas en total') }}</span>
         </div>
-      </article>
+      </a>
       <article class="dashboard-kpi dashboard-kpi--clickable"
                role="button" tabindex="0"
                data-kpi-detail="asignaciones" data-kpi-fecha="{{ today.strftime('%Y-%m-%d') }}"
@@ -58,14 +58,14 @@
         </div>
       </article>
       {% if not user_assigns_direct %}
-      <article class="dashboard-kpi">
+      <a class="dashboard-kpi dashboard-kpi--link" href="{{ url_for('admin.solicitudes_list') }}" title="{{ _('Ver solicitudes abiertas') }}">
         <div class="dashboard-kpi-icon dashboard-kpi-icon--amber"><i class="fas fa-clipboard-list"></i></div>
         <div>
           <span class="dashboard-kpi-label">{{ _('Solicitudes abiertas') }}</span>
           <span class="dashboard-kpi-value">{{ solicitudes_abiertas }}</span>
           <span class="dashboard-kpi-meta">{{ solicitudes_por_estado.get('PENDIENTE', 0) }} {{ _('pendientes') }} · {{ solicitudes_por_estado.get('EN_PROCESO', 0) }} {{ _('en proceso') }}</span>
         </div>
-      </article>
+      </a>
       {% endif %}
       {% if muestra_auditoria_fichajes %}
       <article class="dashboard-kpi dashboard-kpi--clickable {% if audit_pendientes_total %}dashboard-kpi--alert{% endif %}"
@@ -99,12 +99,22 @@
           <h2 class="admin-panel-title">{{ _('Planificación · 14 días') }}</h2>
           <span class="admin-panel-subtitle">{{ _('Asignaciones en mis obras') }}</span>
         </div>
+        {% if chart_plan_values and chart_plan_values|sum > 0 %}
         <div class="dashboard-chart-wrap">
           <canvas id="chartPlanificacion" height="120"></canvas>
         </div>
+        {% else %}
+        <div class="dashboard-empty-chart">
+          <i class="far fa-calendar"></i>
+          <p>{{ _('No hay personal planificado en tus obras en estas dos semanas.') }}</p>
+          <a href="{{ url_for('admin.planificador_jo') }}" class="btn-admin btn-admin-ghost">{{ _('Abrir planificador') }}</a>
+        </div>
+        {% endif %}
       </section>
 
-      {% if not user_assigns_direct %}
+      {% if flota_hoy %}
+      {% include "components/_flota_hoy_panel.html" %}
+      {% elif not user_assigns_direct %}
       <section class="admin-panel dashboard-panel">
         <div class="dashboard-panel-head">
           <h2 class="admin-panel-title">{{ _('Solicitudes por estado') }}</h2>
@@ -139,7 +149,7 @@
             <span class="cell-code">{{ obra.codigo or obra.id }}</span>
             <span class="dashboard-activity-body">
               <strong>{{ obra.nombre|truncate(36) }}</strong>
-              <span class="text-muted">— {{ obra.ubicacion or _('Sin ubicación') }}</span>
+              {% if obra.ubicacion %}<span class="text-muted">— {{ obra.ubicacion }}</span>{% endif %}
             </span>
             <a href="{{ url_for('jefe.obras_detailed', selected_date=today.strftime('%Y-%m-%d')) }}" class="btn-admin btn-admin-ghost" style="font-size:0.62rem;padding:0.15rem 0.4rem;">{{ _('Gestionar') }}</a>
           </li>
@@ -284,7 +294,7 @@
 
 {% block extra_js %}
 <script src="{{ url_for('static', filename='js/person_day_timeline.js') }}"></script>
-<script src="{{ url_for('static', filename='js/panel_kpi_detail.js') }}?v=20260907m"></script>
+<script src="{{ url_for('static', filename='js/panel_kpi_detail.js') }}?v=20261130a"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
 function dashboardResolverFichaje(id, accion) {

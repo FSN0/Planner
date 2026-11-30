@@ -301,7 +301,9 @@
   function pendingInputKey(form, input) {
     var tipo = form.querySelector('input[name="tipo_id"]');
     var uid = form.querySelector('input[name="user_id"]');
+    // Clave por usuario conectado: en un PC compartido nadie recupera ficheros ajenos.
     return [
+      'v' + (window.SP_VIEWER_ID || '0'),
       window.location.pathname,
       't' + (tipo ? tipo.value : ''),
       'u' + (uid ? uid.value : '0'),
@@ -337,6 +339,7 @@
     var file = input.files && input.files[0];
     if (!file) return idbPut(key, null).catch(function () {});
     return idbPut(key, {
+      savedAt: Date.now(),
       name: file.name,
       type: file.type,
       lastModified: file.lastModified,
@@ -383,6 +386,10 @@
           chain = chain.then(function () {
             return idbGet(pendingInputKey(form, input)).then(function (row) {
               if (!row || !row.blob) return;
+              // Caducan a las 24 h (DNI y similares no deben quedarse en el navegador).
+              if (!row.savedAt || Date.now() - row.savedAt > 24 * 3600 * 1000) {
+                return idbPut(pendingInputKey(form, input), null).catch(function () {});
+              }
               var file = row.blob;
               if (!(file instanceof File)) {
                 file = new File([row.blob], row.name || 'archivo', {

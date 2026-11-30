@@ -1154,11 +1154,17 @@ def delete_manual_leave(leave_id, actor_user):
             'Esta ausencia viene del ERP/Odoo; no se borra en SignaPlan.'
         )
     if not actor_puede_gestionar_ausencias(actor_user):
+        if leave.user_id != getattr(actor_user, 'id', None):
+            raise ValueError('Solo puedes cancelar tus propias ausencias.')
         if leave.estado == LEAVE_STATUS_APROBADA:
             raise ValueError(
                 'No puedes borrar una ausencia ya aprobada. '
                 'Pide a administración que la anule.'
             )
+    # Los conflictos ligados a esta ausencia dejan de tener sentido: borrarlos antes
+    # (sin esto el borrado fallaba con un error de integridad y no se podía eliminar).
+    from app.models import AusenciaConflicto
+    AusenciaConflicto.query.filter_by(ausencia_id=leave.id).delete(synchronize_session=False)
     db.session.delete(leave)
     db.session.commit()
     return True
