@@ -1930,5 +1930,20 @@
   "Ausente": "Ausente",
   "Personas asignadas": "Pessoas atribuídas",
   "Sin nadie": "Ninguém",
-  "Personas en obra los próximos 7 días": "Pessoas em obra nos próximos 7 dias"
+  "Personas en obra los próximos 7 días": "Pessoas em obra nos próximos 7 dias",
+  "Empresa": "Empresa",
+  "Horario y planificación": "Horário e planeamento",
+  "Alertas de vehículos": "Alertas de veículos",
+  "Comunicación": "Comunicação",
+  "Correos automáticos": "E-mails automáticos",
+  "Documentos": "Documentos",
+  "Ayuda": "Ajuda",
+  "Mis preferencias": "As minhas preferências",
+  "Acceso": "Acesso",
+  "entrar en la pantalla": "entrar no ecrã",
+  "crear, cambiar, resolver": "criar, alterar, resolver",
+  "capacidad especial": "capacidade especial",
+  "Últimas {n} ejecuciones": "Últimas {n} execuções",
+  "ninguna reciente": "nenhuma recente",
+  "OK": "OK"
 }

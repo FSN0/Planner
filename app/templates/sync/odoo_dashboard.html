@@ -3,7 +3,7 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261201g">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_features.css') }}?v=20260930a">
 <style>
   .sync-module-result-pre {
@@ -56,6 +56,31 @@
   .sync-hist-filters button.is-active { background: #fff; color: #0f172a; box-shadow: 0 1px 2px rgba(15,23,42,.08); }
   .sync-hist-more { text-align: center; padding-top: .6rem; }
   @media (max-width: 768px) { .sync-hero-facts { gap: .9rem; } }
+
+  .sync-health { background: #f8fafc; border: 1px solid #eef2f6; border-radius: 10px; padding: .5rem .6rem; margin: .35rem 0 .55rem; }
+  .sync-health-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: .35rem; }
+  .sync-health-lab { font-size: .62rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #94a3b8; }
+  .sync-health-pct { font-size: .68rem; font-weight: 800; border-radius: 999px; padding: .05rem .45rem; }
+  .sync-health-pct--ok { background: #dcfce7; color: #15803d; }
+  .sync-health-pct--mid { background: #fef3c7; color: #92400e; }
+  .sync-health-pct--bad { background: #fee2e2; color: #b91c1c; }
+  .sync-health-strip { display: flex; gap: 2px; align-items: flex-end; height: 22px; }
+  .sync-hb { flex: 1 1 0; min-width: 3px; height: 100%; border-radius: 2px; background: #22c55e; transition: transform .1s; }
+  .sync-hb--parcial { background: #f59e0b; height: 75%; }
+  .sync-hb--error { background: #ef4444; height: 55%; }
+  .sync-hb:hover { transform: scaleY(1.12); }
+  .sync-health-foot { font-size: .66rem; color: #64748b; margin-top: .3rem; }
+
+  .sync-hook-card { background: #fff !important; border: 1px solid #e5e9f0 !important; border-left: 4px solid #f59e0b !important; border-radius: 14px !important; box-shadow: none !important; }
+  .sync-hook-card summary h2 { color: #0f172a !important; }
+  .sync-kpi-card { position: relative; border-left: 4px solid #e2e8f0 !important; }
+  .sync-kpi-card:has(.sync-kpi-value--danger) { border-left-color: #ef4444 !important; }
+  .sync-kpi-card:has(.sync-kpi-value--warn) { border-left-color: #f59e0b !important; }
+  .sync-kpi-sub { font-size: .66rem !important; line-height: 1.35; }
+  .sync-entity-chip { border-radius: 10px !important; background: #fff !important; border: 1px solid #e5e9f0 !important; }
+  .sync-entity-chip--warn { border-color: #fde68a !important; background: #fffbeb !important; }
+  .sync-section-title { font-size: .72rem !important; letter-spacing: .07em; color: #16a34a !important; }
+  .sync-card { border-radius: 14px !important; border: 1px solid #e5e9f0 !important; box-shadow: none !important; }
 </style>
 {% endblock %}
 
@@ -506,6 +531,16 @@ Content-Type: application/json
             </span>
           </div>
         </div>
+        {% if mod.historial %}
+        <div class="sync-health">
+          <div class="sync-health-top">
+            <span class="sync-health-lab">{{ _('Últimas {n} ejecuciones').replace('{n}', mod.historial|length|string) }}</span>
+            <span class="sync-health-pct sync-health-pct--{{ 'ok' if mod.salud_pct >= 80 else 'mid' if mod.salud_pct >= 40 else 'bad' }}">{{ mod.salud_pct }}% {{ _('OK') }}</span>
+          </div>
+          <div class="sync-health-strip">{% for h in mod.historial %}<span class="sync-hb sync-hb--{{ h.estado }}" title="{{ h.fecha|format_dt('%d/%m %H:%M') }} · {{ h.estado }}{% if h.estado == 'error' and h.msg %} — {{ h.msg }}{% else %} · +{{ h.nuevos }} / ~{{ h.actualizados }}{% endif %}"></span>{% endfor %}</div>
+          <div class="sync-health-foot">{{ _('Última correcta') }}: <b>{{ mod.ultima_ok|format_dt('%d/%m %H:%M') if mod.ultima_ok else _('ninguna reciente') }}</b></div>
+        </div>
+        {% endif %}
         <p class="sync-module-desc">{{ _(mod.description) }}</p>
         <dl class="sync-module-meta">
           <div><dt>{{ _('Programación') }}</dt><dd>{{ _(mod.schedule) }}</dd></div>

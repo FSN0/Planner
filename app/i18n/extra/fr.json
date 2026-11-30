@@ -1930,5 +1930,20 @@
   "Ausente": "Absent",
   "Personas asignadas": "Personnes affectées",
   "Sin nadie": "Personne",
-  "Personas en obra los próximos 7 días": "Personnes sur chantier les 7 prochains jours"
+  "Personas en obra los próximos 7 días": "Personnes sur chantier les 7 prochains jours",
+  "Empresa": "Entreprise",
+  "Horario y planificación": "Horaires et planification",
+  "Alertas de vehículos": "Alertes véhicules",
+  "Comunicación": "Communication",
+  "Correos automáticos": "E-mails automatiques",
+  "Documentos": "Documents",
+  "Ayuda": "Aide",
+  "Mis preferencias": "Mes préférences",
+  "Acceso": "Accès",
+  "entrar en la pantalla": "accéder à l’écran",
+  "crear, cambiar, resolver": "créer, modifier, résoudre",
+  "capacidad especial": "capacité spéciale",
+  "Últimas {n} ejecuciones": "{n} dernières exécutions",
+  "ninguna reciente": "aucune récente",
+  "OK": "OK"
 }

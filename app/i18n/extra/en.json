@@ -1935,5 +1935,20 @@
   "Ausente": "Absent",
   "Personas asignadas": "People assigned",
   "Sin nadie": "Nobody",
-  "Personas en obra los próximos 7 días": "People on site over the next 7 days"
+  "Personas en obra los próximos 7 días": "People on site over the next 7 days",
+  "Empresa": "Company",
+  "Horario y planificación": "Schedule and planning",
+  "Alertas de vehículos": "Vehicle alerts",
+  "Comunicación": "Communication",
+  "Correos automáticos": "Automatic emails",
+  "Documentos": "Documents",
+  "Ayuda": "Help",
+  "Mis preferencias": "My preferences",
+  "Acceso": "Access",
+  "entrar en la pantalla": "open the screen",
+  "crear, cambiar, resolver": "create, change, resolve",
+  "capacidad especial": "special capability",
+  "Últimas {n} ejecuciones": "Last {n} runs",
+  "ninguna reciente": "none recently",
+  "OK": "OK"
 }

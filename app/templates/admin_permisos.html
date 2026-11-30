@@ -3,7 +3,7 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261130z">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261201g">
 <style>
   .perm-page .perm-top-card {
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem);
@@ -112,6 +112,11 @@ main input[type="checkbox"].js-row-r:indeterminate, main input[type="checkbox"].
     <section class="perm-top-card">
       <div class="perm-top-main">
         <h1 class="perm-top-title">{{ _('Permisos por rol') }}</h1>
+        <div class="perm-legend">
+          <span><b>{{ _('Ver') }}</b> {{ _('entrar en la pantalla') }}</span>
+          <span><b>{{ _('Editar') }}</b> {{ _('crear, cambiar, resolver') }}</span>
+          <span><b>{{ _('Activo') }}</b> {{ _('capacidad especial') }}</span>
+        </div>
         <p class="perm-top-hints">
           <strong>{{ _('Lectura') }}</strong> — {{ _('entrar al panel.') }}
           · <strong>{{ _('Escritura') }}</strong> — {{ _('mutar (crear, editar, resolver…).') }}
@@ -219,6 +224,7 @@ main input[type="checkbox"].js-row-r:indeterminate, main input[type="checkbox"].
       {% endif %}
 
       {% if modules %}
+      <div class="perm-sections">
         {% set ns = namespace(prev_group='', section_id=0) %}
         {% set ticks = binary_tick_modules if binary_tick_modules is defined else [] %}
         {% for module, label, group in modules %}
@@ -330,11 +336,12 @@ main input[type="checkbox"].js-row-r:indeterminate, main input[type="checkbox"].
           </tr>
         {% endfor %}
         </tbody></table></div>
+      </div>{# /perm-sections #}
 
       <div class="perm-actions">
         <button type="submit" class="btn-admin btn-admin-primary">{{ _('Guardar permisos') }}</button>
         <button type="submit" name="reset_defaults" value="1" class="btn-admin btn-admin-ghost"
-                onclick="return spConfirm(this, '{{ _('¿Restaurar todos los roles a los permisos por defecto de SignaPlan?') }}')">
+                onclick="return spConfirm(this, {{ _('¿Restaurar todos los roles a los permisos por defecto de SignaPlan?')|tojson|forceescape }})">
           {{ _('Restaurar defaults') }}
         </button>
       </div>

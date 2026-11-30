@@ -159,8 +159,24 @@ def get_sync_panel_context():
             next_run = SyncConfigService.estimate_next_master(cfg)
             retro_next_run = None
 
+        # v2.0: últimas 24 ejecuciones del módulo (tira de salud) y última correcta.
+        recientes = (
+            SyncLog.query.filter(SyncLog.tipo.like(f"{mod['tipo_log']}%"))
+            .order_by(SyncLog.fecha.desc()).limit(24).all()
+        )
+        historial = [
+            {'estado': (l.estado or 'ok'), 'fecha': l.fecha, 'nuevos': l.nuevos or 0,
+             'actualizados': l.actualizados or 0, 'msg': (l.mensaje_error or '')[:120]}
+            for l in reversed(recientes)
+        ]
+        n_ok = sum(1 for h in historial if h['estado'] == 'ok')
+        ultima_ok = next((l for l in recientes if (l.estado or 'ok') == 'ok'), None)
+
         modules.append({
             **mod,
+            'historial': historial,
+            'salud_pct': round(100 * n_ok / len(historial)) if historial else None,
+            'ultima_ok': ultima_ok.fecha if ultima_ok else None,
             'enabled': enabled,
             'schedule': schedule,
             'last_log': last,

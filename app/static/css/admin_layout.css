@@ -5243,3 +5243,109 @@ table.dataTable tbody td { border-top: 0; border-bottom: 1px solid #eef2f6; vert
 /* v2.0 — Obras: el acceso al historial de solicitudes solo aparece al pasar por la fila. */
 .obras-table .sols-link-muted { opacity: 0; transition: opacity .15s; }
 .obras-table tbody tr:hover .sols-link-muted { opacity: .7; }
+
+/* =====================================================================
+   v2.0 — Configuración: menú lateral + una sección cada vez.
+   ===================================================================== */
+.config-page .cfg-shell { display: grid; grid-template-columns: 15.5rem minmax(0, 1fr); gap: 1.1rem; align-items: start; }
+.config-page .cfg-side {
+  position: sticky; top: .5rem; display: flex; flex-direction: column; gap: 1px;
+  background: #fff; border: 1px solid #e5e9f0; border-radius: 14px; padding: .6rem .5rem;
+}
+.config-page .cfg-side-group {
+  font-size: .6rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #94a3b8;
+  padding: .7rem .6rem .25rem;
+}
+.config-page .cfg-side-group:first-child { padding-top: .2rem; }
+.config-page .cfg-side a {
+  display: flex; align-items: center; gap: .55rem; padding: .45rem .6rem; border-radius: 9px;
+  font-size: .8rem; font-weight: 600; color: #334155; text-decoration: none; transition: background .12s, color .12s;
+}
+.config-page .cfg-side a > i:first-child { width: 1rem; text-align: center; color: #94a3b8; font-size: .78rem; }
+.config-page .cfg-side a:hover { background: #f1f5f9; color: #0f172a; }
+.config-page .cfg-side a.is-active { background: #f0fdf4; color: #15803d; box-shadow: inset 3px 0 0 #22c55e; }
+.config-page .cfg-side a.is-active > i:first-child { color: #16a34a; }
+.config-page .cfg-side-go { margin-left: auto; font-size: .62rem; color: #cbd5e1; }
+.config-page .cfg-main { min-width: 0; }
+
+.config-page .config-block { border-radius: 16px; border-color: #e5e9f0; box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 12px 32px -20px rgba(15,23,42,.2); }
+.config-page .config-block-head { padding: 1.1rem 1.4rem; gap: .9rem; background: #fff; border-bottom-color: #eef2f6; }
+.config-page .config-block-icon { width: 2.6rem; height: 2.6rem; border-radius: 12px; font-size: 1rem; }
+.config-page .config-block-head h2 { font-size: 1.05rem; }
+.config-page .config-block-head p { font-size: .78rem; margin-top: .2rem; }
+.config-page .config-block-body { padding: 1.2rem 1.4rem 1.3rem; }
+.config-page .config-fields-grid { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem 1.3rem; }
+.config-page .config-field label { font-size: .76rem; text-transform: none; letter-spacing: 0; color: #334155; margin-bottom: .35rem; }
+.config-page .config-field .form-control,
+.config-page .config-field .custom-select,
+.config-page .config-block-body .form-control { font-size: .86rem; min-height: 2.4rem; border-radius: 10px; border-color: #dbe2ea; }
+.config-page .config-block-body .form-control:focus { border-color: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.16); }
+.config-page .config-field-hint { font-size: .72rem; color: #94a3b8; margin-top: .3rem; }
+.config-page .config-block-body .btn-admin-primary { padding: .5rem 1.05rem; border-radius: 10px; font-size: .82rem; }
+.config-page .config-section-label { display: none; }
+@media (max-width: 900px) {
+  .config-page .cfg-shell { grid-template-columns: 1fr; }
+  .config-page .cfg-side { position: static; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; gap: .25rem; padding: .4rem; }
+  .config-page .cfg-side-group { display: none; }
+  .config-page .cfg-side a { white-space: nowrap; flex: 0 0 auto; }
+}
+/* Matriz de correos: nombres de rol completos y casillas centradas */
+.config-page .config-email-table th.cfg-rol-th {
+  white-space: normal !important; overflow: visible !important; text-overflow: clip !important;
+  line-height: 1.15; font-size: .56rem !important; text-align: center; vertical-align: bottom; word-break: break-word; hyphens: auto;
+}
+.config-page .config-email-table td { text-align: center; }
+.config-page .config-email-table td:first-child { text-align: left; }
+.config-page .config-email-table td:nth-child(2) { text-align: left; }
+.config-page .config-email-table input[type="checkbox"] { width: 1rem; height: 1rem; accent-color: #16a34a; cursor: pointer; }
+.config-page .config-email-table select { font-size: .74rem; border-radius: 7px; border: 1px solid #dbe2ea; padding: .15rem .3rem; }
+.config-page .config-email-group-title { font-size: .68rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: #16a34a; margin: 1rem 0 .4rem; }
+.config-page .config-email-table .table-info, .config-page .config-email-table .table-info > td { background: #f0fdf4 !important; }
+.config-page .config-email-table th.cfg-rol-th { text-transform: none !important; letter-spacing: 0 !important; hyphens: manual; word-break: normal; overflow-wrap: normal; font-size: .62rem !important; font-weight: 700; color: #475569; padding-left: .15rem !important; padding-right: .15rem !important; }
+.config-page .config-email-table th.cfg-rol-th { font-size: .58rem !important; overflow-wrap: anywhere; }
+.config-page .config-email-table thead th:first-child { width: 21% !important; }
+.config-page .config-email-table thead th:nth-child(2) { width: 12% !important; }
+.config-page .config-email-table select { max-width: 100%; }
+.config-page .config-email-table th.cfg-rol-th {
+  writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap !important; overflow-wrap: normal;
+  font-size: .64rem !important; height: 6.6rem; vertical-align: middle; text-align: left; padding: .45rem 0 !important;
+}
+.config-page .config-email-table thead th:first-child { width: 30% !important; }
+.config-page .config-email-table thead th:nth-child(2) { width: 15% !important; }
+.config-page .config-email-table td:first-child { white-space: normal !important; overflow: visible !important; }
+.config-page .config-email-table th.cfg-rol-th { height: 8.6rem; }
+
+/* =====================================================================
+   v2.0 — Permisos por rol: roles a la izquierda, permisos a la derecha.
+   ===================================================================== */
+@media (min-width: 1100px) {
+  main.perm-page { display: grid; grid-template-columns: 17rem minmax(0, 1fr); column-gap: 1.1rem; align-content: start; }
+  main.perm-page > * { grid-column: 2; }
+  main.perm-page > .perm-top-card {
+    grid-column: 1; grid-row: 1 / span 20; position: sticky; top: .5rem; align-self: start;
+    display: flex !important; flex-direction: column; gap: .9rem;
+  }
+}
+.perm-page .perm-top-card { border-radius: 14px; border-color: #e5e9f0; }
+.perm-page .perm-top-title { font-size: 1.05rem; font-weight: 750; }
+.perm-page .perm-top-hints { display: none; }
+.perm-page .perm-legend { display: flex; flex-direction: column; gap: .25rem; font-size: .7rem; color: #64748b; margin: .35rem 0 .8rem; }
+.perm-page .perm-legend b { display: inline-block; min-width: 3.4rem; color: #0f172a; }
+.perm-page .perm-role-tabs { display: flex; flex-direction: column; gap: 2px; }
+.perm-page .perm-role-tabs a {
+  display: block; padding: .45rem .65rem; border-radius: 9px; font-size: .8rem; font-weight: 600; color: #334155;
+  background: transparent !important; border: 0 !important; text-decoration: none;
+}
+.perm-page .perm-role-tabs a:hover { background: #f1f5f9 !important; }
+.perm-page .perm-role-tabs a.is-active { background: #f0fdf4 !important; color: #15803d !important; box-shadow: inset 3px 0 0 #22c55e; }
+.perm-page .perm-admin-panel { border-top: 1px solid #eef2f6; padding-top: .8rem; background: transparent; border-radius: 0; }
+.perm-page .perm-matrix-title { font-size: 1.15rem; font-weight: 750; margin: .2rem 0 .8rem; }
+.perm-page .perm-sections { display: grid; grid-template-columns: repeat(auto-fit, minmax(26rem, 1fr)); gap: .8rem; align-items: start; }
+.perm-page .perm-section { margin: 0 !important; border-radius: 14px !important; border: 1px solid #e5e9f0 !important; overflow: hidden; background: #fff; }
+.perm-page .perm-section-head { background: #f8fafc; padding: .65rem .85rem !important; }
+.perm-page .perm-section-head h3 { font-size: .85rem; font-weight: 750; }
+.perm-page .perm-actions {
+  position: sticky; bottom: 0; z-index: 5; display: flex; gap: .5rem; justify-content: flex-end;
+  background: rgba(255,255,255,.92); backdrop-filter: blur(6px); border: 1px solid #e5e9f0; border-radius: 12px;
+  padding: .6rem .8rem; margin-top: .9rem;
+}
