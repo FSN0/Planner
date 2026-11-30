@@ -66,4 +66,5 @@ class TestImpersonationHttp:
 
         with authenticated_client.session_transaction() as sess:
             assert sess.get(SESSION_IMPERSONATOR_KEY)
-            assert sess.get('_user_id') == str(user_operario.id)
+            # El id de sesión va ligado al tenant: "<tenant_id>:<user_id>".
+            assert str(sess.get('_user_id')).split(':')[-1] == str(user_operario.id)

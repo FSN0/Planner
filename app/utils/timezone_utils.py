@@ -5,7 +5,7 @@
 #   - Visualización y lógica de negocio ("hoy", cortes) usan la zona del tenant.
 
 from datetime import datetime, date, timezone
-from functools import lru_cache
+import time
 from zoneinfo import ZoneInfo, available_timezones
 
 DEFAULT_TIMEZONE = 'Europe/Madrid'
@@ -35,21 +35,50 @@ def _safe_zone(name):
         return DEFAULT_TIMEZONE
 
 
-@lru_cache(maxsize=1)
+# Caché por esquema (tenant). Antes era lru_cache(maxsize=1) global: el primer
+# tenant que llegaba a cada proceso fijaba su zona horaria para todos los demás.
+_TZ_CACHE = {}
+_TZ_CACHE_TTL = 300  # segundos; el cambio desde ajustes invalida al momento
+
+
+def _current_schema_key():
+    try:
+        from flask import g, has_app_context
+        if has_app_context():
+            tenant = getattr(g, 'current_tenant', None)
+            schema = getattr(tenant, 'schema_name', None)
+            if schema:
+                return schema
+        from sqlalchemy import text
+        from app import db
+        return db.session.execute(text('SELECT current_schema()')).scalar() or 'public'
+    except Exception:
+        return None
+
+
 def get_app_timezone():
-    """Zona horaria global de la aplicación (lógica de negocio y fichajes)."""
+    """Zona horaria del tenant activo (lógica de negocio y fichajes)."""
+    key = _current_schema_key()
+    now = time.monotonic()
+    if key is not None:
+        hit = _TZ_CACHE.get(key)
+        if hit and now - hit[1] < _TZ_CACHE_TTL:
+            return hit[0]
+    tz = DEFAULT_TIMEZONE
     try:
         from app.models import ConfiguracionGlobal
         conf = ConfiguracionGlobal.query.filter_by(clave=CONFIG_KEY_TIMEZONE).first()
         if conf and conf.valor:
-            return _safe_zone(conf.valor.strip())
+            tz = _safe_zone(conf.valor.strip())
     except Exception:
-        pass
-    return DEFAULT_TIMEZONE
+        return DEFAULT_TIMEZONE
+    if key is not None:
+        _TZ_CACHE[key] = (tz, now)
+    return tz
 
 
 def invalidate_app_timezone_cache():
-    get_app_timezone.cache_clear()
+    _TZ_CACHE.clear()
 
 
 def get_user_timezone(user=None):

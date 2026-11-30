@@ -1,3 +1,4 @@
+import os
 import secrets
 import xmlrpc.client
 
@@ -224,8 +225,17 @@ def odoo_panel():
     if not _require_odoo_module():
         return redirect(url_for('admin.panel'))
     ctx = get_sync_panel_context()
+    from app.sync.adapters.odoo_soltec import get_odoo_api_url, get_odoo_connection_mode
     has_password = bool(get_tenant_config('odoo_password', default=''))
+    has_tenant_token = bool(get_tenant_config('odoo_api_token', default=''))
+    has_env_token = bool((os.environ.get('ODOO_API_TOKEN') or '').strip())
+    base_url = get_tenant_config('odoo_url', default=os.environ.get('ODOO_URL', '')) or ''
     ctx['odoo_credentials'] = {
+        'connection_mode': get_odoo_connection_mode(),
+        'has_api_token': has_tenant_token or has_env_token,
+        'api_token_from_env': has_env_token and not has_tenant_token,
+        'api_url': get_tenant_config('odoo_api_url', default=''),
+        'api_url_effective': get_odoo_api_url(base_url),
         'url': get_tenant_config('odoo_url', default=''),
         'db': get_tenant_config('odoo_db', default=''),
         'user': get_tenant_config('odoo_user', default=''),
@@ -325,6 +335,15 @@ def odoo_save_config():
             set_tenant_config('odoo_user', user)
         if password:
             set_tenant_config('odoo_password', password, encriptar=True)
+
+        connection_mode = 'xmlrpc' if request.form.get('connection_mode') == 'xmlrpc' else 'api'
+        set_tenant_config('odoo_connection_mode', connection_mode)
+        api_token = (request.form.get('api_token') or '').strip()
+        if api_token:
+            set_tenant_config('odoo_api_token', api_token, encriptar=True)
+        if 'api_url' in request.form:
+            # Vacío = se deduce de la URL del servidor (/ai_tools/api/v1).
+            set_tenant_config('odoo_api_url', (request.form.get('api_url') or '').strip().rstrip('/'))
         external_auth_provider = (request.form.get('external_auth_provider') or '').strip()
         external_auth_odoo_url = (request.form.get('external_auth_odoo_url') or '').strip()
         set_tenant_config('external_auth_provider', external_auth_provider)

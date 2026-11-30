@@ -3,7 +3,7 @@
 Solo columnas nuevas y opcionales: no cambia nada de lo existente.
 
 Revision ID: b5c6d7e8f9a0
-Revises: a4b5c6d7e8f9
+Revises: cbdcc1a73db1
 Create Date: 2026-11-30
 """
 from alembic import op
@@ -12,7 +12,7 @@ from sqlalchemy import inspect, text
 
 
 revision = 'b5c6d7e8f9a0'
-down_revision = 'a4b5c6d7e8f9'
+down_revision = 'cbdcc1a73db1'
 branch_labels = None
 depends_on = None
 

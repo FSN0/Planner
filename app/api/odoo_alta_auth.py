@@ -1,4 +1,6 @@
 """Autenticación para la app externa Alta Odoo (mismas credenciales que SignaPlan)."""
+import hmac
+
 from flask import request, jsonify, g, current_app
 from sqlalchemy import text
 from werkzeug.security import check_password_hash
@@ -15,7 +17,7 @@ def register_odoo_alta_auth_routes(api_bp):
     def odoo_alta_login():
         shared_key = request.headers.get('X-Odoo-Alta-Key', '')
         expected = current_app.config.get('SSO_SECRET_KEY') or ''
-        if not expected or shared_key != expected:
+        if not expected or not hmac.compare_digest(shared_key.encode(), expected.encode()):
             return jsonify({'success': False, 'error': translate('No autorizado')}), 401
 
         data = request.get_json(silent=True) or {}

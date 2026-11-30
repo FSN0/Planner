@@ -168,6 +168,20 @@ def create_app():
             abort(404, description="La organización solicitada no existe o se encuentra inactiva.")
         db.session.execute(text("SET search_path TO public"))
 
+    @app.before_request
+    def drop_foreign_tenant_session():
+        """SEGURIDAD SAAS: una cookie de sesión copiada de otro tenant no vale aquí.
+
+        La sesión va firmada con la misma SECRET_KEY en todos los subdominios,
+        así que sin esto claves como tour_admin_user_id o impersonator_user_id
+        de un tenant podrían usarse en otro.
+        """
+        from flask import session
+        tenant = getattr(g, 'current_tenant', None)
+        stored = session.get('tenant_id')
+        if tenant is not None and stored is not None and stored != tenant.id:
+            session.clear()
+
     # LoginManager DESPUÉS del tenant: así load_user ya tiene g.current_tenant.
     login_manager.init_app(app)
     migrate.init_app(app, db)

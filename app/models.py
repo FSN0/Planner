@@ -313,6 +313,17 @@ class User(UserMixin, db.Model):
     # Relación con documentos
     
     
+    def get_id(self):
+        """Id para Flask-Login ligado al tenant: "<tenant_id>:<user_id>".
+
+        La cookie remember_token firma este valor; sin el tenant, la cookie de
+        un usuario del tenant A servía para entrar como el mismo id en B.
+        """
+        tenant = getattr(g, 'current_tenant', None) if has_app_context() else None
+        if tenant is not None:
+            return f"{tenant.id}:{self.id}"
+        return str(self.id)
+
     @property
     def is_active(self):
         """Flask-Login usa esta propiedad para permitir/denegar el login.
@@ -464,7 +475,7 @@ def _user_visible_cuadrante_por_rol(target, args, kwargs):
     kwargs['visible_en_cuadrante'] = role in (ROLE_OPERARIO, ROLE_ADMIN_SUBCONTRATA)
 
 
-from flask import g, session
+from flask import g, has_app_context, session
 
 @login_manager.user_loader
 def load_user(user_id):
@@ -478,6 +489,20 @@ def load_user(user_id):
     stored = session.get('tenant_id')
     if stored is not None and stored != g.current_tenant.id:
         return None
+
+    # El id lleva el tenant ("<tenant_id>:<user_id>"); debe ser el del host.
+    # Formato antiguo (solo user_id): únicamente con sesión del mismo tenant,
+    # nunca solo con la cookie remember_token, que no dice de qué tenant es.
+    raw = str(user_id)
+    if ':' in raw:
+        tid, _, raw = raw.partition(':')
+        if not tid.isdigit() or int(tid) != g.current_tenant.id:
+            return None
+    elif stored is None:
+        return None
+    if not raw.isdigit():
+        return None
+    user_id = raw
 
     # Si una query anterior dejó la transacción abortada (p. ej. columna
     # pendiente de migración), recuperamos la sesión antes de cargar el user.

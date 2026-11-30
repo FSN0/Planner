@@ -274,7 +274,6 @@ def jornadas_sin_cerrar(user_id, fecha_actual, dias=7):
 
 def estado_para_pantalla(user, fecha=None):
     """Todo lo que necesita la pantalla de fichaje en una sola llamada."""
-    import json
 
     from app.services.geocerca_service import (
         geocerca_activa,
@@ -308,7 +307,7 @@ def estado_para_pantalla(user, fecha=None):
         'modo_geo': modo_geolocalizacion(),
         'geo_exigir': geolocalizacion_exigir(),
         'geocerca_activa': geocerca_activa(),
-        'obras_geo_json': json.dumps(serializar_obras_geo(todas)),
+        'obras_geo': serializar_obras_geo(todas),
         'obra_preseleccionada_id': obra_preseleccionada_id,
         'ultima_obra_entrada_id': ultima_obra_id,
         'eventos': eventos_del_dia(user.id, fecha),

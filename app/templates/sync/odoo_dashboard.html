@@ -128,6 +128,7 @@
       </div>
     </header>
 
+    {% set conn_is_api = (connection.mode == 'rest_api') if connection.connected else (odoo_credentials.connection_mode == 'api') %}
 {% set _bloque_conexion %}
     <details class="sync-credentials-card card-modern card mb-4" {% if not connection.connected %}open{% endif %}>
       <summary class="card-body d-flex flex-wrap align-items-center justify-content-between" style="cursor:pointer; gap:0.75rem; list-style:none;">
@@ -137,7 +138,10 @@
             <i class="fas {{ 'fa-check-circle' if connection.connected else 'fa-exclamation-triangle' }}"></i>
             <span id="syncConnStatusText">{{ _('Conectado') if connection.connected else _('Sin conexión') }}</span>
           </span>
-          <span class="text-muted small" id="syncConnMeta">{{ connection.url or _('ODOO_URL no configurada') }} · {{ _('BD') }}: {{ connection.db or '—' }}</span>
+          <span class="text-muted small" id="syncConnMeta">
+            {% if conn_is_api %}{{ _('API con token') }}{% else %}{{ _('Usuario y contraseña') }} · {{ _('BD') }}: {{ connection.db or '—' }}{% endif %}
+            · {{ connection.url or _('URL no configurada') }}
+          </span>
         </div>
         <span class="text-muted small" id="syncConnMsg">{{ connection.message }}</span>
       </summary>
@@ -146,7 +150,7 @@
           <div>
             <p class="text-muted small mb-0">
               {% if can_write_sync %}
-              {{ _('Credenciales XML-RPC del tenant. Se guardan cifradas en la configuración del cliente.') }}
+              {{ _('La sincronización entra en Odoo con un token de API. Usuario y contraseña quedan solo como respaldo. Todo se guarda cifrado.') }}
               {% else %}
               {{ _('Estado de la conexión (solo lectura). No puedes editar credenciales con tu permiso actual.') }}
               {% endif %}
@@ -162,27 +166,65 @@
         <form action="{{ url_for('sync.odoo_save_config') }}" method="POST" class="sync-credentials-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <div class="row">
-            <div class="col-md-6 col-lg-3 form-group">
+            <div class="col-md-6 col-lg-4 form-group">
               <label class="form-label-sm">{{ _('URL servidor') }}</label>
               <input type="url" class="form-control form-control-sm" name="url"
                      value="{{ odoo_credentials.url }}" placeholder="https://odoo.empresa.com" required>
             </div>
-            <div class="col-md-6 col-lg-3 form-group">
-              <label class="form-label-sm">{{ _('Base de datos') }}</label>
-              <input type="text" class="form-control form-control-sm" name="db"
-                     value="{{ odoo_credentials.db }}" placeholder="nombre_bd" required>
-            </div>
-            <div class="col-md-6 col-lg-3 form-group">
-              <label class="form-label-sm">{{ _('Usuario API') }}</label>
-              <input type="text" class="form-control form-control-sm" name="user"
-                     value="{{ odoo_credentials.user }}" placeholder="admin@empresa.com" required>
-            </div>
-            <div class="col-md-6 col-lg-3 form-group">
-              <label class="form-label-sm">{{ _('Contraseña') }}</label>
-              <input type="password" class="form-control form-control-sm" name="password"
-                     placeholder="{% if odoo_credentials.has_password %}•••••••• {{ _('(dejar vacío para mantener)') }}{% else %}{{ _('Contraseña API') }}{% endif %}">
+            <div class="col-md-6 col-lg-4 form-group">
+              <label class="form-label-sm">{{ _('Tipo de conexión') }}</label>
+              <select class="form-control form-control-sm" name="connection_mode" id="odooConnectionMode">
+                <option value="api" {% if odoo_credentials.connection_mode == 'api' %}selected{% endif %}>{{ _('API con token (recomendado)') }}</option>
+                <option value="xmlrpc" {% if odoo_credentials.connection_mode == 'xmlrpc' %}selected{% endif %}>{{ _('Usuario y contraseña (XML-RPC)') }}</option>
+              </select>
             </div>
           </div>
+
+          <div class="row" data-odoo-mode="api">
+            <div class="col-md-6 col-lg-4 form-group">
+              <label class="form-label-sm">{{ _('Token API') }}</label>
+              <input type="password" class="form-control form-control-sm" name="api_token" autocomplete="new-password"
+                     placeholder="{% if odoo_credentials.has_api_token %}•••••••• {{ _('(dejar vacío para mantener)') }}{% else %}{{ _('Pega aquí el token de Odoo') }}{% endif %}">
+              <small class="form-text text-muted">
+                {% if odoo_credentials.api_token_from_env %}
+                <i class="fas fa-server"></i> {{ _('Ahora se usa el token de la configuración del servidor. Si pegas uno aquí, tiene prioridad.') }}
+                {% elif odoo_credentials.has_api_token %}
+                <i class="fas fa-lock"></i> {{ _('Token configurado') }}
+                {% else %}
+                <span class="text-warning"><i class="fas fa-exclamation-circle"></i> {{ _('Falta el token') }}</span>
+                {% endif %}
+              </small>
+            </div>
+            <div class="col-md-6 col-lg-5 form-group">
+              <label class="form-label-sm">{{ _('URL de la API') }} <span class="text-muted">({{ _('opcional') }})</span></label>
+              <input type="url" class="form-control form-control-sm" name="api_url"
+                     value="{{ odoo_credentials.api_url }}"
+                     placeholder="{{ odoo_credentials.api_url_effective or 'https://odoo.empresa.com/ai_tools/api/v1' }}">
+              <small class="form-text text-muted">{{ _('Vacío: se usa la URL del servidor + /ai_tools/api/v1.') }}</small>
+            </div>
+          </div>
+
+          <div class="row" data-odoo-mode="xmlrpc">
+            <div class="col-md-6 col-lg-4 form-group">
+              <label class="form-label-sm">{{ _('Base de datos') }}</label>
+              <input type="text" class="form-control form-control-sm" name="db"
+                     value="{{ odoo_credentials.db }}" placeholder="nombre_bd">
+            </div>
+            <div class="col-md-6 col-lg-4 form-group">
+              <label class="form-label-sm">{{ _('Usuario') }}</label>
+              <input type="text" class="form-control form-control-sm" name="user"
+                     value="{{ odoo_credentials.user }}" placeholder="admin@empresa.com">
+            </div>
+            <div class="col-md-6 col-lg-4 form-group">
+              <label class="form-label-sm">{{ _('Contraseña') }}</label>
+              <input type="password" class="form-control form-control-sm" name="password" autocomplete="new-password"
+                     placeholder="{% if odoo_credentials.has_password %}•••••••• {{ _('(dejar vacío para mantener)') }}{% else %}{{ _('Contraseña') }}{% endif %}">
+              <small class="form-text text-muted">
+                {% if odoo_credentials.has_password %}<i class="fas fa-lock"></i> {{ _('Contraseña configurada') }}{% else %}{{ _('Sin contraseña') }}{% endif %}
+              </small>
+            </div>
+          </div>
+          <hr>
           <div class="row">
             <div class="col-md-6 col-lg-3 form-group">
               <label class="form-label-sm">{{ _('Login externo') }}</label>
@@ -232,35 +274,29 @@
           </div>
           <div class="d-flex flex-wrap align-items-center" style="gap:0.5rem;">
             <button type="submit" class="btn-admin btn-admin-primary">
-              <i class="fas fa-save"></i>{{ _('Guardar credenciales') }}</button>
-            {% if odoo_credentials.has_password %}
-            <span class="text-muted small"><i class="fas fa-lock"></i> {{ _('Contraseña configurada') }}</span>
-            {% else %}
-            <span class="text-warning small"><i class="fas fa-exclamation-circle"></i> {{ _('Falta configurar la contraseña') }}</span>
-            {% endif %}
+              <i class="fas fa-save"></i>{{ _('Guardar') }}</button>
           </div>
         </form>
         {% else %}
         <div class="sync-credentials-readonly">
           <div class="row">
-            <div class="col-md-6 col-lg-3 form-group">
+            <div class="col-md-6 col-lg-4 form-group">
               <label class="form-label-sm">{{ _('URL servidor') }}</label>
               <p class="form-control-plaintext form-control-sm mb-0">{{ odoo_credentials.url or '—' }}</p>
             </div>
-            <div class="col-md-6 col-lg-3 form-group">
-              <label class="form-label-sm">{{ _('Base de datos') }}</label>
-              <p class="form-control-plaintext form-control-sm mb-0">{{ odoo_credentials.db or '—' }}</p>
+            <div class="col-md-6 col-lg-4 form-group">
+              <label class="form-label-sm">{{ _('Tipo de conexión') }}</label>
+              <p class="form-control-plaintext form-control-sm mb-0">
+                {% if odoo_credentials.connection_mode == 'api' %}{{ _('API con token') }}{% else %}{{ _('Usuario y contraseña (XML-RPC)') }}{% endif %}
+              </p>
             </div>
-            <div class="col-md-6 col-lg-3 form-group">
-              <label class="form-label-sm">{{ _('Usuario API') }}</label>
-              <p class="form-control-plaintext form-control-sm mb-0">{{ odoo_credentials.user or '—' }}</p>
-            </div>
-            <div class="col-md-6 col-lg-3 form-group">
-              <label class="form-label-sm">{{ _('Contraseña') }}</label>
-              {% if odoo_credentials.has_password %}
-              <p class="form-control-plaintext form-control-sm mb-0 text-muted"><i class="fas fa-lock"></i> {{ _('Contraseña configurada') }}</p>
+            <div class="col-md-6 col-lg-4 form-group">
+              <label class="form-label-sm">{{ _('Credencial') }}</label>
+              {% set cred_ok = odoo_credentials.has_api_token if odoo_credentials.connection_mode == 'api' else odoo_credentials.has_password %}
+              {% if cred_ok %}
+              <p class="form-control-plaintext form-control-sm mb-0 text-muted"><i class="fas fa-lock"></i> {{ _('Configurada') }}</p>
               {% else %}
-              <p class="form-control-plaintext form-control-sm mb-0 text-warning"><i class="fas fa-exclamation-circle"></i> {{ _('Falta configurar la contraseña') }}</p>
+              <p class="form-control-plaintext form-control-sm mb-0 text-warning"><i class="fas fa-exclamation-circle"></i> {{ _('Falta configurarla') }}</p>
               {% endif %}
             </div>
           </div>
@@ -425,7 +461,7 @@ Content-Type: application/json
         <div>
           <div class="sync-hero-title">{{ _('Conectado con Odoo') if _ok else _('Sin conexión con Odoo') }}</div>
           <div class="sync-hero-sub">
-            {% if _ok %}{{ connection.url }} · {{ _('BD') }}: {{ connection.db }}
+            {% if _ok %}{% if connection.mode == 'rest_api' %}{{ _('API con token') }}{% else %}{{ _('BD') }}: {{ connection.db }}{% endif %} · {{ connection.url }}
             {% else %}{{ connection.message or _('Revisa las credenciales.') }}{% endif %}
           </div>
         </div>
@@ -871,46 +907,6 @@ Content-Type: application/json
 </div>
 
 {% if can_write_sync %}
-<div class="modal fade admin-note-modal" id="odooCredentialsModal" tabindex="-1">
-  <div class="modal-dialog">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title mb-0"><i class="fas fa-key mr-2"></i> {{ _('Credenciales Odoo') }}</h5>
-        <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
-      </div>
-      <form action="{{ url_for('sync.odoo_save_config') }}" method="POST">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="modal-body">
-          <div class="form-group">
-            <label class="form-label-sm">{{ _('URL servidor') }}</label>
-            <input type="url" class="form-control" name="url" value="{{ odoo_credentials.url }}" required>
-          </div>
-          <div class="form-group">
-            <label class="form-label-sm">{{ _('Base de datos') }}</label>
-            <input type="text" class="form-control" name="db" value="{{ odoo_credentials.db }}" required>
-          </div>
-          <div class="form-group">
-            <label class="form-label-sm">{{ _('Usuario API') }}</label>
-            <input type="text" class="form-control" name="user" value="{{ odoo_credentials.user }}" required>
-          </div>
-          <div class="form-group mb-0">
-            <label class="form-label-sm">{{ _('Contraseña') }}</label>
-            <input type="password" class="form-control" name="password"
-                   placeholder="{% if odoo_credentials.has_password %}{{ _('Dejar vacío para mantener la actual') }}{% else %}{{ _('Contraseña API') }}{% endif %}">
-            <small class="text-muted">{{ _('Se guarda cifrada en la configuración del tenant.') }}</small>
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn-admin btn-admin-ghost" data-dismiss="modal">{{ _('Cancelar') }}</button>
-          <button type="submit" class="btn-admin btn-admin-primary"><i class="fas fa-save"></i>{{ _('Guardar') }}</button>
-        </div>
-      </form>
-    </div>
-  </div>
-</div>
-{% endif %}
-
-{% if can_write_sync %}
 <div class="modal fade admin-note-modal" id="syncConfigModal" tabindex="-1">
   <div class="modal-dialog modal-xl">
     <div class="modal-content">
@@ -1134,6 +1130,18 @@ function showSyncLoader(tipo) {
   document.getElementById('sync-loading-overlay').classList.remove('d-none');
   document.getElementById('sync-loading-text').innerHTML = {{ _('Analizando <b>{name}</b> en Odoo…')|tojson }}.replace('{name}', tipo);
 }
+
+function syncOdooModeFields() {
+  const sel = document.getElementById('odooConnectionMode');
+  if (!sel) return;
+  document.querySelectorAll('[data-odoo-mode]').forEach(el => {
+    el.style.display = el.getAttribute('data-odoo-mode') === sel.value ? '' : 'none';
+  });
+}
+document.addEventListener('DOMContentLoaded', () => {
+  const sel = document.getElementById('odooConnectionMode');
+  if (sel) { sel.addEventListener('change', syncOdooModeFields); syncOdooModeFields(); }
+});
 
 function testOdooConnection() {
   fetch('{{ url_for("sync.api_test_connection") }}', { method: 'POST', headers: { 'Content-Type': 'application/json' } })

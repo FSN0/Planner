@@ -44,12 +44,17 @@ def test_odoo_connection():
     try:
         from app.sync.dispatcher import get_sync_adapter
         adapter = get_sync_adapter()
+        mode = getattr(adapter, 'connection_mode', 'xmlrpc')
         return {
             'connected': True,
+            'mode': mode,
             'url': getattr(adapter, 'url', '') or os.environ.get('ODOO_URL', ''),
             'db': getattr(adapter, 'db_name', '') or os.environ.get('ODOO_DB', ''),
             'uid': getattr(adapter, 'uid', None),
-            'message': 'Conexión XML-RPC establecida correctamente.',
+            'message': (
+                'Conectado por API con token.' if mode == 'rest_api'
+                else 'Conectado por usuario y contraseña (XML-RPC).'
+            ),
         }
     except Exception as e:
         # Mostrar la URL/BD configuradas en la empresa (antes las de entorno, y salía

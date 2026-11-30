@@ -5,14 +5,25 @@
 # Sin bind mounts, con healthchecks, Gunicorn, y Caddy con HTTPS automático.
 # =============================================================================
 
+# Rotación de logs: sin esto json-file crece sin límite.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
 services:
   web:
+    logging: *default-logging
     build: .
     restart: always
     expose:
       - "5000"
     volumes:
       - uploads_data:/app/uploads
+    # Odoo solo accesible por VPN: resolver el dominio a su IP privada.
+    extra_hosts:
+      - "odoo.soltecgrupo.es:10.0.0.10"
     environment:
       - SECRET_KEY=${SECRET_KEY}
       - ENCRYPTION_KEY=${ENCRYPTION_KEY}
@@ -29,6 +40,8 @@ services:
       - ODOO_DB=${ODOO_DB}
       - ODOO_USER=${ODOO_USER}
       - ODOO_PASSWORD=${ODOO_PASSWORD}
+      - ODOO_API_URL=${ODOO_API_URL:-}
+      - ODOO_API_TOKEN=${ODOO_API_TOKEN:-}
       - SSO_SECRET_KEY=${SSO_SECRET_KEY}
       - ODOO_ALTA_APP_URL=${ODOO_ALTA_APP_URL}
       - ODOO_ALTA_TENANT_SLUG=${ODOO_ALTA_TENANT_SLUG}
@@ -38,11 +51,12 @@ services:
       - LEGAL_RAZON_SOCIAL=${LEGAL_RAZON_SOCIAL:-}
       - LEGAL_NIF=${LEGAL_NIF:-}
       - LEGAL_DOMICILIO=${LEGAL_DOMICILIO:-}
-      - LEGAL_EMAIL=${LEGAL_EMAIL:-}
+      - LEGAL_EMAIL=${LEGAL_EMAIL:-${LEGAL_MAIL:-}}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - NOTA_AUDIO_MAX_BYTES=${NOTA_AUDIO_MAX_BYTES:-536870912}
       - NOTA_AUDIO_MAX_SECONDS=${NOTA_AUDIO_MAX_SECONDS:-10800}
       - GUNICORN_TIMEOUT=${GUNICORN_TIMEOUT:-600}
+      - GUNICORN_WORKERS=${GUNICORN_WORKERS:-3}
       # Sin esta línea el .env no llega al contenedor: gaId queda "" y GA no carga.
       - GOOGLE_ANALYTICS_ID=${GOOGLE_ANALYTICS_ID:-}
       - SIGNAPLAN_PUBLIC_ORIGIN=${SIGNAPLAN_PUBLIC_ORIGIN:-https://signaplan.com}
@@ -61,9 +75,13 @@ services:
     deploy:
       resources:
         limits:
-          memory: 512M
+          # 4 workers en 512M → 7 OOM kills en 3 días (nov-2026). Ahora 3 workers
+          # que se reciclan cada ~1000 peticiones (entrypoint.prod.sh).
+          # 768M → 2 OOM kills más (19 y 20-nov-2026). Subido a 1280M.
+          memory: 1280M
 
   db:
+    logging: *default-logging
     image: postgres:13
     restart: always
     environment:
@@ -87,6 +105,7 @@ services:
           memory: 256M
 
   redis:
+    logging: *default-logging
     image: redis:6-alpine
     restart: always
     expose:
@@ -102,12 +121,17 @@ services:
           memory: 64M
 
   celery_worker:
+    logging: *default-logging
     build: .
     restart: always
-    # concurrency=1: ffmpeg+Whisper for 2–3h audio needs RAM; avoid two jobs OOMing together
-    command: celery -A app.celery_worker.celery worker --loglevel=info --concurrency=1
+    # Cola general: sync Odoo, cortes, notificaciones, emails. El audio va aparte
+    # (celery_audio) para que una nota de 3 h no bloquee al resto.
+    command: celery -A app.celery_worker.celery worker --loglevel=info --concurrency=1 -Q celery -n general@%h
     volumes:
       - uploads_data:/app/uploads
+    # Odoo solo accesible por VPN: resolver el dominio a su IP privada.
+    extra_hosts:
+      - "odoo.soltecgrupo.es:10.0.0.10"
     environment:
       - SECRET_KEY=${SECRET_KEY}
       - ENCRYPTION_KEY=${ENCRYPTION_KEY}
@@ -122,6 +146,49 @@ services:
       - ODOO_DB=${ODOO_DB}
       - ODOO_USER=${ODOO_USER}
       - ODOO_PASSWORD=${ODOO_PASSWORD}
+      - ODOO_API_URL=${ODOO_API_URL:-}
+      - ODOO_API_TOKEN=${ODOO_API_TOKEN:-}
+      - SSO_SECRET_KEY=${SSO_SECRET_KEY}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - NOTA_AUDIO_MAX_BYTES=${NOTA_AUDIO_MAX_BYTES:-536870912}
+      - NOTA_AUDIO_MAX_SECONDS=${NOTA_AUDIO_MAX_SECONDS:-10800}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+
+  celery_audio:
+    logging: *default-logging
+    build: .
+    restart: always
+    # Notas de voz: ffmpeg + Whisper, hasta 3 h. concurrency=1 para no duplicar RAM.
+    command: celery -A app.celery_worker.celery worker --loglevel=info --concurrency=1 -Q audio -n audio@%h
+    volumes:
+      - uploads_data:/app/uploads
+    # Odoo solo accesible por VPN: resolver el dominio a su IP privada.
+    extra_hosts:
+      - "odoo.soltecgrupo.es:10.0.0.10"
+    environment:
+      - SECRET_KEY=${SECRET_KEY}
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY}
+      - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/gestion_obra_saas
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_TASK_ALWAYS_EAGER=false
+      - MAIL_SERVER=${MAIL_SERVER}
+      - MAIL_PORT=${MAIL_PORT}
+      - MAIL_USERNAME=${MAIL_USERNAME}
+      - MAIL_PASSWORD=${MAIL_PASSWORD}
+      - ODOO_URL=${ODOO_URL}
+      - ODOO_DB=${ODOO_DB}
+      - ODOO_USER=${ODOO_USER}
+      - ODOO_PASSWORD=${ODOO_PASSWORD}
+      - ODOO_API_URL=${ODOO_API_URL:-}
+      - ODOO_API_TOKEN=${ODOO_API_TOKEN:-}
       - SSO_SECRET_KEY=${SSO_SECRET_KEY}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - NOTA_AUDIO_MAX_BYTES=${NOTA_AUDIO_MAX_BYTES:-536870912}
@@ -138,6 +205,7 @@ services:
           memory: 1536M
 
   celery_beat:
+    logging: *default-logging
     build: .
     restart: always
     command: celery -A app.celery_worker.celery beat --loglevel=info --schedule=/tmp/celerybeat-schedule
@@ -156,9 +224,11 @@ services:
     deploy:
       resources:
         limits:
-          memory: 128M
+          # Iba a 123/128M.
+          memory: 192M
 
   caddy:
+    logging: *default-logging
     image: caddy:2-alpine
     restart: always
     ports:

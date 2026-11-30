@@ -37,6 +37,28 @@ def _b64url_decode(raw):
     return base64.urlsafe_b64decode(raw + padding)
 
 
+def _claim_jti(jti, keep_until, now_ts):
+    """Marca el jti como usado. False si ya lo estaba.
+
+    Se guarda en Redis (compartido por todos los workers y reinicios); el dict
+    en memoria solo es respaldo si Redis no responde.
+    """
+    ttl = max(1, int(keep_until - now_ts))
+    try:
+        import redis
+        from flask import current_app
+        url = current_app.config.get('CELERY_BROKER_URL') or 'redis://redis:6379/0'
+        client = redis.from_url(url, socket_connect_timeout=0.4, socket_timeout=0.4)
+        return bool(client.set(f'soltec_sso:jti:{jti}', '1', nx=True, ex=ttl))
+    except Exception:
+        pass
+    _cleanup_used_jtis(now_ts)
+    if jti in _USED_JTIS:
+        return False
+    _USED_JTIS[jti] = keep_until
+    return True
+
+
 def _cleanup_used_jtis(now_ts):
     expired = [jti for jti, exp in _USED_JTIS.items() if exp < now_ts]
     for jti in expired:
@@ -199,10 +221,9 @@ def verify_soltec_sso_token(token):
     jti = (payload.get('jti') or '').strip()
     if not jti:
         raise SoltecSsoError('Token SSO sin jti.')
-    _cleanup_used_jtis(now_ts)
-    if jti in _USED_JTIS:
+    keep_until = exp + int(timedelta(minutes=2).total_seconds())
+    if not _claim_jti(jti, keep_until, now_ts):
         raise SoltecSsoError('Token SSO ya usado.')
-    _USED_JTIS[jti] = exp + int(timedelta(minutes=2).total_seconds())
 
     next_path = payload.get('next') or '/'
     if not isinstance(next_path, str) or not next_path.startswith('/'):

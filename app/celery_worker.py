@@ -132,28 +132,61 @@ def _for_each_tenant(callback, *, solo_odoo=True):
             _cleanup_db_session()
 
 
-# --- COLA RÁPIDA (opcional) ---
-# Con un único worker (concurrencia 1), una transcripción de audio larga retrasa
-# avisos, hora de corte y sincronizaciones. Con CELERY_COLA_RAPIDA=1 estas tareas
-# van a la cola «rapida», que debe atender un segundo worker:
-#   celery -A app.celery_worker.celery worker -Q rapida --concurrency=2
-# La variable debe estar en web, beat y workers. Sin ella todo sigue como antes.
-if os.environ.get('CELERY_COLA_RAPIDA', '').strip().lower() in ('1', 'true', 'yes', 'on'):
-    _RAPIDA = {'queue': 'rapida'}
-    celery.conf.task_routes = {
-        'app.celery_worker.flush_notification_queues': _RAPIDA,
-        'app.celery_worker.verificar_hora_corte': _RAPIDA,
-        'app.celery_worker.sweep_solicitudes_abiertas': _RAPIDA,
-        'app.celery_worker.sync_scheduler': _RAPIDA,
-        'app.celery_worker.fichajes_en_vivo': _RAPIDA,
-        'app.celery_worker.vehiculos_en_vivo': _RAPIDA,
-        'app.celery_worker.process_odoo_hook_task': _RAPIDA,
-        'app.celery_worker.send_async_email': _RAPIDA,
-        'app.celery_worker.send_nota_reunion_informe_task': _RAPIDA,
-    }
-
-
 # --- CONFIGURACIÓN DE TAREAS PROGRAMADAS AUTOMÁTICAS ---
+# Límite para tareas que hablan con Odoo: si algo se cuelga, Celery la corta
+# en vez de bloquear el único worker (concurrency=1) durante horas.
+ODOO_TASK_SOFT_LIMIT = 15 * 60
+ODOO_TASK_HARD_LIMIT = 17 * 60
+
+# Las notas de voz (ffmpeg + Whisper, hasta 3 h) van a su propia cola y worker:
+# antes compartían el único worker y bloqueaban sync y notificaciones de todos.
+celery.conf.task_routes = {
+    'app.celery_worker.process_nota_audio_task': {'queue': 'audio'},
+}
+
+
+def _exclusive(lock_name):
+    """Impide que la misma familia de tareas corra dos veces a la vez.
+
+    Sin esto, el scheduler volvía a encolar mientras la anterior seguía en
+    marcha (el 17-nov hubo 35 syncs de master data seguidas). Candado en Redis
+    con caducidad = límite duro de la tarea; si Redis no responde, se ejecuta.
+    """
+    import functools
+    import uuid
+
+    def deco(fn):
+        @functools.wraps(fn)
+        def wrapper(*args, **kwargs):
+            client = None
+            key = f'celery:lock:{lock_name}'
+            token = uuid.uuid4().hex
+            try:
+                import redis
+                client = redis.from_url(
+                    app.config['CELERY_BROKER_URL'],
+                    socket_connect_timeout=1, socket_timeout=1,
+                )
+                if not client.set(key, token, nx=True, ex=ODOO_TASK_HARD_LIMIT + 60):
+                    app.logger.warning('>>> %s omitida: ya hay una ejecución de "%s" en marcha.',
+                                       fn.__name__, lock_name)
+                    return 'skipped'
+            except Exception as e:
+                client = None
+                app.logger.warning('Candado %s no disponible (%s); se ejecuta igualmente.', lock_name, e)
+            try:
+                return fn(*args, **kwargs)
+            finally:
+                if client is not None:
+                    try:
+                        if client.get(key) == token.encode():
+                            client.delete(key)
+                    except Exception:
+                        pass
+        return wrapper
+    return deco
+
+
 celery.conf.beat_schedule = {
     'sync-scheduler': {
         'task': 'app.celery_worker.sync_scheduler',
@@ -281,7 +314,8 @@ def flush_notification_queues():
             _cleanup_db_session()
 
 
-@celery.task
+@celery.task(soft_time_limit=ODOO_TASK_SOFT_LIMIT, time_limit=ODOO_TASK_HARD_LIMIT)
+@_exclusive('corte')
 def verificar_hora_corte():
     with app.app_context():
         from app.models import ConfiguracionGlobal
@@ -343,7 +377,8 @@ def verificar_hora_corte():
             _cleanup_db_session()
 
 
-@celery.task
+@celery.task(soft_time_limit=ODOO_TASK_SOFT_LIMIT, time_limit=ODOO_TASK_HARD_LIMIT)
+@_exclusive('fichajes')
 def fichajes_en_vivo():
     with app.app_context():
         from app.services.sync_service import procesar_fichajes_diarios
@@ -396,7 +431,8 @@ def fichajes_en_vivo():
             _cleanup_db_session()
 
 
-@celery.task
+@celery.task(soft_time_limit=ODOO_TASK_SOFT_LIMIT, time_limit=ODOO_TASK_HARD_LIMIT)
+@_exclusive('fichajes')
 def fichajes_retroactivos():
     with app.app_context():
         from app.services.sync_runner_service import run_fichajes_retro_sync
@@ -416,7 +452,8 @@ def fichajes_retroactivos():
             _cleanup_db_session()
 
 
-@celery.task
+@celery.task(soft_time_limit=ODOO_TASK_SOFT_LIMIT, time_limit=ODOO_TASK_HARD_LIMIT)
+@_exclusive('vehiculos')
 def vehiculos_en_vivo():
     with app.app_context():
         from app.services.vehicle_sync_service import run_vehiculos_en_vivo
@@ -458,7 +495,8 @@ def vehiculos_en_vivo():
             _cleanup_db_session()
 
 
-@celery.task
+@celery.task(soft_time_limit=ODOO_TASK_SOFT_LIMIT, time_limit=ODOO_TASK_HARD_LIMIT)
+@_exclusive('vehiculos')
 def vehiculos_retroactivos():
     with app.app_context():
         from app.services.vehicle_sync_service import run_vehiculos_retro
@@ -480,7 +518,8 @@ def vehiculos_retroactivos():
             _cleanup_db_session()
 
 
-@celery.task
+@celery.task(soft_time_limit=ODOO_TASK_SOFT_LIMIT, time_limit=ODOO_TASK_HARD_LIMIT)
+@_exclusive('master')
 def auto_sync_obras():
     with app.app_context():
         from app.services.sync_runner_service import run_auto_sync_obras
@@ -496,7 +535,8 @@ def auto_sync_obras():
             _cleanup_db_session()
 
 
-@celery.task
+@celery.task(soft_time_limit=ODOO_TASK_SOFT_LIMIT, time_limit=ODOO_TASK_HARD_LIMIT)
+@_exclusive('master')
 def auto_sync_empleados():
     with app.app_context():
         from app.services.sync_runner_service import run_auto_sync_empleados
@@ -512,7 +552,8 @@ def auto_sync_empleados():
             _cleanup_db_session()
 
 
-@celery.task
+@celery.task(soft_time_limit=ODOO_TASK_SOFT_LIMIT, time_limit=ODOO_TASK_HARD_LIMIT)
+@_exclusive('master')
 def auto_sync_subcontratas():
     with app.app_context():
         from app.services.sync_runner_service import run_auto_sync_subcontratas
@@ -528,7 +569,8 @@ def auto_sync_subcontratas():
             _cleanup_db_session()
 
 
-@celery.task
+@celery.task(soft_time_limit=ODOO_TASK_SOFT_LIMIT, time_limit=ODOO_TASK_HARD_LIMIT)
+@_exclusive('master')
 def auto_sync_ausencias():
     with app.app_context():
         from app.services.sync_runner_service import run_auto_sync_ausencias
@@ -544,7 +586,8 @@ def auto_sync_ausencias():
             _cleanup_db_session()
 
 
-@celery.task
+@celery.task(soft_time_limit=ODOO_TASK_SOFT_LIMIT, time_limit=ODOO_TASK_HARD_LIMIT)
+@_exclusive('master')
 def auto_sync_odoo():
     with app.app_context():
         from app.services.sync_config_service import SyncConfigService

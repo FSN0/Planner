@@ -591,15 +591,19 @@ def tour_volver_admin():
     from app.models import User, ROLE_ADMIN
 
     admin_id = session.pop('tour_admin_user_id', None)
+    tour_tenant = session.get('tenant_id')
     next_url = (request.args.get('next') or '').strip()
     logout_user()
+    tenant = getattr(g, 'current_tenant', None)
+    if not tenant or tour_tenant != tenant.id:
+        admin_id = None
     if admin_id:
         admin = User.query.get(admin_id)
         if admin and admin.role == ROLE_ADMIN and not admin.is_deleted:
             login_user(admin, remember=True)
             if getattr(g, 'current_tenant', None):
                 session['tenant_id'] = g.current_tenant.id
-            if next_url.startswith('/') and not next_url.startswith('//'):
+            if next_url.startswith('/') and not next_url.startswith(('//', '/\\')):
                 return redirect(next_url)
             return redirect(url_for('admin.obras_detailed', tour='fichaje_done'))
     return redirect(url_for('auth.login'))
