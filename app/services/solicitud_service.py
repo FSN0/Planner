@@ -254,16 +254,23 @@ def get_solicitud_resolucion_info(solicitud):
             via = 'solicitud'
 
     cuando = None
+    # v2.0: fecha en hora local y formato legible (antes «2026-11-04 02:00» en UTC).
+    from datetime import datetime as _dt
+    from app.utils.timezone_utils import format_datetime
+    momento = None
     at = ac.get('at')
     if at:
-        cuando = str(at).replace('T', ' ')[:16]
+        try:
+            momento = _dt.fromisoformat(str(at).replace('Z', '').split('+')[0])
+        except ValueError:
+            cuando = str(at).replace('T', ' ')[:16]
     else:
-        resolved_at = getattr(solicitud, 'resolved_at', None)
-        if resolved_at is not None:
-            try:
-                cuando = resolved_at.strftime('%Y-%m-%d %H:%M')
-            except Exception:
-                cuando = str(resolved_at)[:16]
+        momento = getattr(solicitud, 'resolved_at', None)
+    if momento is not None and cuando is None:
+        try:
+            cuando = format_datetime(momento, '%d/%m/%Y %H:%M')
+        except Exception:
+            cuando = str(momento)[:16]
 
     if not por and not via and not cuando:
         return None

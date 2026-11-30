@@ -5349,3 +5349,36 @@ table.dataTable tbody td { border-top: 0; border-bottom: 1px solid #eef2f6; vert
   background: rgba(255,255,255,.92); backdrop-filter: blur(6px); border: 1px solid #e5e9f0; border-radius: 12px;
   padding: .6rem .8rem; margin-top: .9rem;
 }
+
+/* v2.0 — Detalle de solicitud: resolución compacta (quién · cómo · cuándo). */
+.sol-resolucion { display: flex; align-items: center; gap: .65rem; background: #f8fafc; border: 1px solid #e5e9f0; border-radius: 10px; padding: .55rem .7rem; font-size: .78rem; white-space: normal; }
+.sol-res-ico { flex: 0 0 1.8rem; height: 1.8rem; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: .75rem; background: #dcfce7; color: #15803d; }
+.sol-resolucion--denegada .sol-res-ico { background: #fee2e2; color: #b91c1c; }
+.sol-resolucion--cancelada .sol-res-ico { background: #f1f5f9; color: #475569; }
+.sol-res-main { flex: 1; min-width: 0; color: #0f172a; font-weight: 600; }
+.sol-res-via { display: block; font-weight: 400; color: #64748b; font-size: .72rem; margin-top: .1rem; }
+.sol-res-when { color: #64748b; font-size: .72rem; white-space: nowrap; }
+
+/* v2.0 — Reuniones en el móvil: tarjetas en vez de tabla apretada. */
+@media (max-width: 768px) {
+  #notasTable thead { display: none; }
+  #notasTable, #notasTable tbody { display: block; width: 100% !important; }
+  #notasTable tbody tr.nota-row {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "fecha asunto" "fecha meta" "acc acc";
+    gap: .2rem .7rem; padding: .7rem .2rem; border-bottom: 1px solid #eef2f6;
+  }
+  #notasTable tbody td { display: block; border: 0 !important; padding: 0 !important; }
+  #notasTable tbody td:nth-child(1) { grid-area: fecha; }
+  #notasTable tbody td:nth-child(2) { grid-area: asunto; }
+  #notasTable tbody td:nth-child(3), #notasTable tbody td:nth-child(4) { display: none; }
+  #notasTable tbody td:nth-child(5) { grid-area: meta; text-align: left !important; display: flex; align-items: center; gap: .4rem; }
+  #notasTable tbody td:nth-child(5) .text-muted { margin: 0 !important; }
+  #notasTable tbody td:nth-child(6) { grid-area: acc; }
+  #notasTable .bitacora-actions { justify-content: flex-end; }
+  #notasTable .bitacora-actions .btn-icon { opacity: 1; }
+  .dataTables_wrapper .dataTables_length { display: none; }
+  .dataTables_wrapper .dataTables_filter input { min-width: 0; width: 100%; margin-left: 0; }
+  .dataTables_wrapper .dataTables_filter label { display: block; width: 100%; }
+}
+.sp-etiqueta-none { font-size: .78rem; color: #94a3b8; margin: 0; padding: .45rem .6rem; border: 1px dashed #e2e8f0; border-radius: 9px; }
+.sp-etiqueta-none a { font-weight: 600; color: #16a34a; }

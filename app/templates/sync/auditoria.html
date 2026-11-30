@@ -3,9 +3,9 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261201g">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261201j">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/person_day_timeline.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/auditoria_fichajes.css') }}?v=20261130d">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/auditoria_fichajes.css') }}?v=20261201a">
 {% endblock %}
 
 {% block wrapper %}
@@ -52,6 +52,7 @@
         <div class="aud-kpi-value">{% if kpis.cumplimiento is not none %}{{ kpis.cumplimiento }}%{% else %}—{% endif %}</div>
         <div class="aud-kpi-sub">
           {% if kpis.planificados %}{{ _('{a} de {b} ficharon en su obra planificada').replace('{a}', kpis.cumplen|string).replace('{b}', kpis.planificados|string) }}{% else %}{{ _('Sin días planificados cerrados') }}{% endif %}
+          {% if kpis.dias_desfase and kpis.dias_desfase >= 2 %}<span class="aud-kpi-stale" title="{{ _('No hay fichajes registrados desde ese día. Suele deberse a que la sincronización con Odoo no se está ejecutando.') }}"><i class="fas fa-exclamation-triangle"></i> {{ _('Dato de hace {n} días laborables').replace('{n}', kpis.dias_desfase|string) }}{% if user_can(current_user, 'sync_odoo', 'r') %} · <a href="{{ url_for('sync.odoo_panel') }}">{{ _('Revisar sincronización') }}</a>{% endif %}</span>{% endif %}
         </div>
       </div>
       <div class="aud-kpi">

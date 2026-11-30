@@ -1248,8 +1248,18 @@ def _kpis_auditoria(hoy, user=None):
     if scope is not None:
         q_res = q_res.filter(scope)
 
+    # v2.0: días laborables sin datos entre el último día cerrado y ayer (dato desfasado).
+    dias_desfase = 0
+    if ultimo:
+        d = ultimo + timedelta(days=1)
+        while d < hoy:
+            if d.weekday() < 5:
+                dias_desfase += 1
+            d += timedelta(days=1)
+
     return {
         'ultimo_dia': ultimo,
+        'dias_desfase': dias_desfase,
         'ultimo_dia_txt': ultimo.strftime('%d/%m') if ultimo else '',
         'planificados': planificados,
         'cumplen': cumplen,

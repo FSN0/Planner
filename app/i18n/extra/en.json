@@ -1950,5 +1950,10 @@
   "capacidad especial": "special capability",
   "Últimas {n} ejecuciones": "Last {n} runs",
   "ninguna reciente": "none recently",
-  "OK": "OK"
+  "OK": "OK",
+  "No hay fichajes registrados desde ese día. Suele deberse a que la sincronización con Odoo no se está ejecutando.": "No clock-ins recorded since that day. This usually means the Odoo sync isn’t running.",
+  "Dato de hace {n} días laborables": "Data from {n} working days ago",
+  "Revisar sincronización": "Check sync",
+  "No hay etiquetas en el catálogo.": "No tags in the catalogue.",
+  "Crear etiquetas": "Create tags"
 }

@@ -110,26 +110,19 @@
           {% if resolucion_info and solicitud.estado in ['CUMPLIDA', 'CERRADA_PARCIAL', 'DENEGADA', 'CANCELADA'] %}
           <div class="solicitud-meta-item solicitud-meta-item--full">
             <label>{{ _('Resolución') }}</label>
-            <div class="solicitud-meta-notes">
-              {% if resolucion_info.por %}
-                {% if solicitud.estado == 'DENEGADA' %}
-                  {{ _('Denegada por {name}.').format(name=resolucion_info.por) }}
-                {% elif solicitud.estado == 'CANCELADA' %}
-                  {{ _('Cancelada por {name}.').format(name=resolucion_info.por) }}
-                {% else %}
-                  {{ _('Resuelta por {name}.').format(name=resolucion_info.por) }}
-                {% endif %}
-              {% else %}
-                {{ _('Resuelta automáticamente (sin usuario asociado).') }}
-              {% endif %}
-              {% if resolucion_info.via == 'asignacion' %}
-                {{ _('Cierre por asignación en el cuadrante, no desde esta solicitud.') }}
-              {% elif resolucion_info.via == 'solicitud' %}
-                {{ _('Cierre desde esta solicitud.') }}
-              {% endif %}
-              {% if resolucion_info.cuando %}
-                <span class="text-muted">{{ resolucion_info.cuando }}</span>
-              {% endif %}
+            <div class="sol-resolucion sol-resolucion--{{ (solicitud.estado or '')|lower }}">
+              <span class="sol-res-ico"><i class="fas {{ 'fa-times' if solicitud.estado == 'DENEGADA' else 'fa-undo' if solicitud.estado == 'CANCELADA' else 'fa-check' }}"></i></span>
+              <span class="sol-res-main">
+                {%- if resolucion_info.por -%}
+                  {%- if solicitud.estado == 'DENEGADA' -%}{{ _('Denegada por {name}.').format(name=resolucion_info.por) }}
+                  {%- elif solicitud.estado == 'CANCELADA' -%}{{ _('Cancelada por {name}.').format(name=resolucion_info.por) }}
+                  {%- else -%}{{ _('Resuelta por {name}.').format(name=resolucion_info.por) }}{%- endif -%}
+                {%- else -%}{{ _('Resuelta automáticamente (sin usuario asociado).') }}{%- endif -%}
+                {%- if resolucion_info.via %}
+                <span class="sol-res-via">{{ _('Cierre por asignación en el cuadrante, no desde esta solicitud.') if resolucion_info.via == 'asignacion' else _('Cierre desde esta solicitud.') }}</span>
+                {%- endif %}
+              </span>
+              {% if resolucion_info.cuando %}<span class="sol-res-when"><i class="far fa-clock"></i> {{ resolucion_info.cuando }}</span>{% endif %}
             </div>
           </div>
           {% elif solicitud.auto_fulfilled and solicitud.estado in ['CUMPLIDA', 'CERRADA_PARCIAL'] %}

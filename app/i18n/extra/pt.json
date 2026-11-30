@@ -1945,5 +1945,10 @@
   "capacidad especial": "capacidade especial",
   "Últimas {n} ejecuciones": "Últimas {n} execuções",
   "ninguna reciente": "nenhuma recente",
-  "OK": "OK"
+  "OK": "OK",
+  "No hay fichajes registrados desde ese día. Suele deberse a que la sincronización con Odoo no se está ejecutando.": "Não há picagens registadas desde esse dia. Costuma dever-se a que a sincronização com o Odoo não está a correr.",
+  "Dato de hace {n} días laborables": "Dado de há {n} dias úteis",
+  "Revisar sincronización": "Rever sincronização",
+  "No hay etiquetas en el catálogo.": "Não há etiquetas no catálogo.",
+  "Crear etiquetas": "Criar etiquetas"
 }
