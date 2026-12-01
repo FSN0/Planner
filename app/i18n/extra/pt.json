@@ -1993,5 +1993,11 @@
   "Estás dentro como": "Entrou como",
   "Ficha y, cuando acabes, vuelve.": "Pique o ponto e volte quando terminar.",
   "Entra con el DNI y el PIN del trabajador que creaste en la guía.": "Entre com o documento e o PIN do trabalhador que criou no guia.",
-  "Volver a mi cuenta de administrador": "Voltar à minha conta de administrador"
+  "Volver a mi cuenta de administrador": "Voltar à minha conta de administrador",
+  "Asigna a alguien": "Atribua alguém",
+  "Pulsa el <strong>+</strong> de una obra y elige a un operario libre. Queda asignado a ese día.": "Toque no <strong>+</strong> de uma obra e escolha um operário livre. Fica atribuído nesse dia.",
+  "asignar": "atribuir",
+  "Aún no hay asignación. Pulsa el + de una obra y elige a alguien.": "Ainda não há atribuição. Toque no + de uma obra e escolha alguém.",
+  "Aquí están las personas sin obra ese día. Pulsa «Ver lista» para verlas; para asignar usarás el + de cada obra.": "Aqui estão as pessoas sem obra nesse dia. Toque em «Ver lista»; para atribuir, use o + de cada obra.",
+  "Debajo están las obras en curso. Cada tarjeta es una obra; dentro verás quién está asignado ese día.": "Abaixo estão as obras em curso. Cada cartão é uma obra; dentro vê quem está atribuído nesse dia."
 }

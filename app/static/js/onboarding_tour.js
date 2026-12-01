@@ -578,6 +578,10 @@
     setTimeout(go, 2500);
   }
 
+  function isMobileTour() {
+    try { return window.matchMedia('(max-width: 960px)').matches; } catch (e) { return false; }
+  }
+
   function ensureTourTargetVisible(selector) {
     if (!selector) return null;
     var el = qs(selector);
@@ -595,6 +599,16 @@
     var group = el.closest('.sidebar-nav-group');
     if (group) group.classList.add('is-open');
     document.documentElement.classList.remove('sidebar-collapsed');
+    // Móvil: el menú es un cajón fuera de pantalla; ábrelo o el paso «pulsa X en el menú» no se puede hacer.
+    try {
+      var inSidebar = el.closest('#admin-sidebar, .admin-sidebar');
+      var root = document.documentElement;
+      if (inSidebar && window.matchMedia('(max-width: 960px)').matches && !root.classList.contains('sidebar-open')) {
+        var opener = document.getElementById('admin-nav-open');
+        if (opener) opener.click();
+        else root.classList.add('sidebar-open');
+      }
+    } catch (e) {}
     return el;
   }
 
@@ -1899,13 +1913,14 @@
                 if (!ui.card || !step.gateFail) return;
                 var p = ui.card.querySelector('p');
                 if (p) {
-                  p.innerHTML = '<span style="color:#b45309;">' + t(step.gateFail) + '</span>';
+                  var gf = (typeof step.gateFail === 'function') ? step.gateFail() : step.gateFail;
+                  p.innerHTML = '<span style="color:#b45309;">' + t(gf) + '</span>';
                 }
               }, 30);
               return;
             }
             stopTour({
-              message: step.gateFail ||
+              message: ((typeof step.gateFail === 'function') ? step.gateFail() : step.gateFail) ||
                 'No se completó el paso indicado. Sin eso la guía no tiene sentido: reábrela cuando quieras intentarlo de nuevo.',
             });
             return;
@@ -4398,7 +4413,11 @@
         },
         selector: '[data-tour="tablero-libres"], .kanban-libres-panel',
         title: 'Operarios libres',
-        body: 'Aquí están las personas sin obra ese día. Desde esta columna las arrastras para asignarlas. (no es el único método para asignar personal)',
+        body: function () {
+          return isMobileTour()
+            ? 'Aquí están las personas sin obra ese día. Pulsa «Ver lista» para verlas; para asignar usarás el + de cada obra.'
+            : 'Aquí están las personas sin obra ese día. Desde esta columna las arrastras para asignarlas. (no es el único método para asignar personal)';
+        },
         progress: function () { return inicioProgressLabel('tablero_leer', t('libres')); },
         nextLabel: 'Siguiente →',
         noScroll: true,
@@ -4424,7 +4443,11 @@
         manualTarget: true,
         noScroll: true,
         title: 'Las obras del día',
-        body: 'A la derecha están las obras en curso. Cada columna es una obra; dentro verás quién está asignado ese día.',
+        body: function () {
+          return isMobileTour()
+            ? 'Debajo están las obras en curso. Cada tarjeta es una obra; dentro verás quién está asignado ese día.'
+            : 'A la derecha están las obras en curso. Cada columna es una obra; dentro verás quién está asignado ese día.';
+        },
         progress: function () { return inicioProgressLabel('tablero_leer', t('obras')); },
         nextLabel: 'Siguiente →',
         onShow: function () {
@@ -4483,17 +4506,54 @@
           return pathIs(/obras_detailed/) && !st.assignedOk && (st.step || 0) < 2;
         },
         manualTarget: true,
-        title: 'Asigna arrastrando',
-        body: 'Coge un operario de <strong>libres</strong> y suéltalo en el cuerpo de una tarjeta de obra. Queda asignado a ese día, sin calendario.',
-        progress: function () { return inicioProgressLabel('tablero_asignar', t('arrastrar')); },
+        title: function () { return isMobileTour() ? 'Asigna a alguien' : 'Asigna arrastrando'; },
+        body: function () {
+          return isMobileTour()
+            ? 'Pulsa el <strong>+</strong> de una obra y elige a un operario libre. Queda asignado a ese día.'
+            : 'Coge un operario de <strong>libres</strong> y suéltalo en el cuerpo de una tarjeta de obra. Queda asignado a ese día, sin calendario.';
+        },
+        progress: function () { return inicioProgressLabel('tablero_asignar', t(isMobileTour() ? 'asignar' : 'arrastrar')); },
         nextLabel: 'Ya lo asigné →',
         requireGate: function () {
           return !!(loadState() || {}).assignedOk;
         },
         gateRetry: true,
-        gateFail: 'Aún no hay asignación. Arrastra un chip de libres al cuerpo de una obra.',
+        gateFail: function () {
+          return isMobileTour()
+            ? 'Aún no hay asignación. Pulsa el + de una obra y elige a alguien.'
+            : 'Aún no hay asignación. Arrastra un chip de libres al cuerpo de una obra.';
+        },
         onShow: function () {
           clearTargets();
+          if (isMobileTour()) {
+            var plus = qs('#kanbanWorksWrapper .btn-obra-assign-mobile, .btn-obra-assign-mobile');
+            if (plus) {
+              plus.classList.add('sp-tour-target');
+              try { plus.scrollIntoView({ block: 'center', behavior: 'auto' }); } catch (eS) {}
+              placeHole(plus);
+              placeCardNear(plus);
+            } else {
+              placeHole(null);
+              placeCardNear(null);
+            }
+            var advancedM = false;
+            try {
+              if (window.jQuery) {
+                window.jQuery(document).off('sp-kanban-assigned.spTourAsignar');
+                window.jQuery(document).on('sp-kanban-assigned.spTourAsignar', function () {
+                  if (advancedM) return;
+                  advancedM = true;
+                  window.jQuery(document).off('sp-kanban-assigned.spTourAsignar');
+                  var stM = loadState() || {};
+                  stM.assignedOk = true;
+                  stM.step = 2;
+                  saveState(stM);
+                  run();
+                });
+              }
+            } catch (eM) { /* ignore */ }
+            return;
+          }
           var chip = qs('#list-libres-body .worker-chip');
           var obraCol = qs('#kanbanWorksWrapper .kanban-col, #kanbanWorksWrapper .obra-card');
           var drop = obraCol
@@ -5000,7 +5060,11 @@
         },
         selector: '[data-tour="tablero-libres"], .kanban-libres-panel',
         title: 'Operarios libres',
-        body: 'Aquí están las personas sin obra ese día. Desde esta columna las arrastras para asignarlas. (no es el único método para asignar personal)',
+        body: function () {
+          return isMobileTour()
+            ? 'Aquí están las personas sin obra ese día. Pulsa «Ver lista» para verlas; para asignar usarás el + de cada obra.'
+            : 'Aquí están las personas sin obra ese día. Desde esta columna las arrastras para asignarlas. (no es el único método para asignar personal)';
+        },
         progress: 'Tablero · libres',
         nextLabel: 'Siguiente →',
         noScroll: true,
@@ -5027,7 +5091,11 @@
         manualTarget: true,
         noScroll: true,
         title: 'Las obras del día',
-        body: 'A la derecha están las obras en curso. Cada columna es una obra; dentro verás quién está asignado ese día.',
+        body: function () {
+          return isMobileTour()
+            ? 'Debajo están las obras en curso. Cada tarjeta es una obra; dentro verás quién está asignado ese día.'
+            : 'A la derecha están las obras en curso. Cada columna es una obra; dentro verás quién está asignado ese día.';
+        },
         progress: 'Tablero · obras',
         nextLabel: 'Siguiente →',
         onShow: function () {

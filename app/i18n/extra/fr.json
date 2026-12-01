@@ -1993,5 +1993,11 @@
   "Estás dentro como": "Vous êtes connecté en tant que",
   "Ficha y, cuando acabes, vuelve.": "Pointez puis revenez quand vous avez fini.",
   "Entra con el DNI y el PIN del trabajador que creaste en la guía.": "Connectez-vous avec le numéro d’identité et le PIN du salarié créé dans le guide.",
-  "Volver a mi cuenta de administrador": "Revenir à mon compte administrateur"
+  "Volver a mi cuenta de administrador": "Revenir à mon compte administrateur",
+  "Asigna a alguien": "Affectez quelqu’un",
+  "Pulsa el <strong>+</strong> de una obra y elige a un operario libre. Queda asignado a ese día.": "Touchez le <strong>+</strong> d’un chantier et choisissez un ouvrier libre. Il est affecté pour ce jour.",
+  "asignar": "affecter",
+  "Aún no hay asignación. Pulsa el + de una obra y elige a alguien.": "Aucune affectation pour l’instant. Touchez le + d’un chantier et choisissez quelqu’un.",
+  "Aquí están las personas sin obra ese día. Pulsa «Ver lista» para verlas; para asignar usarás el + de cada obra.": "Voici les personnes sans chantier ce jour-là. Touchez « Voir la liste » ; pour affecter, utilisez le + de chaque chantier.",
+  "Debajo están las obras en curso. Cada tarjeta es una obra; dentro verás quién está asignado ese día.": "En dessous, les chantiers en cours. Chaque carte est un chantier ; vous y voyez qui est affecté ce jour-là."
 }

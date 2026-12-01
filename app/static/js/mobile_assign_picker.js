@@ -150,6 +150,15 @@
               });
             }
             closeSheet();
+            // Mismo evento que el arrastre del tablero (la guía lo espera para avanzar).
+            try {
+              if (window.jQuery) {
+                window.jQuery(document).trigger('sp-kanban-assigned', {
+                  workerId: payload.worker_id,
+                  targetObraId: payload.target_obra_id,
+                });
+              }
+            } catch (eTrig) { /* ignore */ }
             if (typeof state.onSuccess === 'function') state.onSuccess(payload);
             return;
           }

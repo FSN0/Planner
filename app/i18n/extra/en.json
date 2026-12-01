@@ -1998,5 +1998,11 @@
   "Estás dentro como": "You're signed in as",
   "Ficha y, cuando acabes, vuelve.": "Clock in and come back when you're done.",
   "Entra con el DNI y el PIN del trabajador que creaste en la guía.": "Sign in with the ID number and PIN of the worker you created in the guide.",
-  "Volver a mi cuenta de administrador": "Back to my admin account"
+  "Volver a mi cuenta de administrador": "Back to my admin account",
+  "Asigna a alguien": "Assign someone",
+  "Pulsa el <strong>+</strong> de una obra y elige a un operario libre. Queda asignado a ese día.": "Tap a site's <strong>+</strong> and pick a free worker. They're assigned for that day.",
+  "asignar": "assign",
+  "Aún no hay asignación. Pulsa el + de una obra y elige a alguien.": "No assignment yet. Tap a site's + and pick someone.",
+  "Aquí están las personas sin obra ese día. Pulsa «Ver lista» para verlas; para asignar usarás el + de cada obra.": "These are the people with no site that day. Tap “View list” to see them; to assign, you'll use each site's +.",
+  "Debajo están las obras en curso. Cada tarjeta es una obra; dentro verás quién está asignado ese día.": "Below are the active sites. Each card is a site; inside you'll see who is assigned that day."
 }

@@ -288,7 +288,7 @@ window.PLANIFICADOR_FESTIVOS = {{ (planificador_festivos|default([]))|tojson }};
 <script src="{{ url_for('static', filename='js/etiquetas_select2.js') }}?v=20261005pick"></script>
 <script src="{{ url_for('static', filename='js/planificador.js') }}?v=20261130e"></script>
 {% if can_edit_planificador|default(false) %}
-<script src="{{ url_for('static', filename='js/mobile_assign_picker.js') }}?v=20260830b"></script>
+<script src="{{ url_for('static', filename='js/mobile_assign_picker.js') }}?v=20261201a"></script>
 {% endif %}
 {% if puede_ver_estado_fichaje %}
 <script src="{{ url_for('static', filename='js/person_day_timeline.js') }}"></script>
