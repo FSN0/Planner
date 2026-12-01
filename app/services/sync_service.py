@@ -281,6 +281,42 @@ def procesar_fichajes_diarios(fecha_str=None):
         raise
 
 
+def _traer_obras_nuevas_si_faltan(datos_crudos):
+    """Si alguien ficha en un proyecto de Odoo que el planner aún no tiene, trae las obras antes.
+
+    La sync de obras corre de madrugada: una obra creada en Odoo por la mañana no
+    existía en el planner hasta el día siguiente y los fichajes en ella quedaban
+    sin obra (el operario «no tenía fichaje»). Como mucho una vez cada 30 min.
+    """
+    from datetime import timedelta
+    from app.models import Obra, SyncLog
+
+    ids = {str(d.get('obra_external_id')) for d in (datos_crudos or []) if d.get('obra_external_id')}
+    if not ids:
+        return
+    conocidos = {
+        str(v) for (v,) in db.session.query(Obra.external_ids['odoo'].astext)
+        .filter(Obra.external_ids['odoo'].astext.in_(list(ids))).all()
+    }
+    faltan = ids - conocidos
+    if not faltan:
+        return
+    ultima = (
+        SyncLog.query.filter(SyncLog.tipo == 'Obras')
+        .order_by(SyncLog.fecha.desc()).first()
+    )
+    if ultima and ultima.fecha and ultima.fecha > utc_now() - timedelta(minutes=30):
+        logger.info('Fichajes en obras de Odoo sin importar %s; sync de obras reciente, se espera.', sorted(faltan))
+        return
+    logger.warning('Fichajes en obras de Odoo que no están en el planner %s: sincronizando obras.', sorted(faltan))
+    try:
+        from app.services.sync_runner_service import run_auto_sync_obras
+        run_auto_sync_obras(modo='Automático (obra nueva en fichaje)')
+    except Exception:
+        db.session.rollback()
+        logger.exception('No se pudieron traer las obras nuevas para los fichajes.')
+
+
 def _procesar_fichajes_diarios_impl(fecha_obj, fecha_str):
     from app.models import RegistroFichaje, Asignacion, User, Obra, ConfiguracionGlobal, SystemLog
     from app.services.core_assignment_service import CoreAssignmentService
@@ -291,6 +327,8 @@ def _procesar_fichajes_diarios_impl(fecha_obj, fecha_str):
     except Exception as e:
         logger.error(f"Error obteniendo fichajes del adaptador: {e}")
         return
+
+    _traer_obras_nuevas_si_faltan(datos_crudos)
 
     # El libro de eventos se escribe con los apuntes tal cual llegan, antes de
     # fusionarlos por obra. Lo de abajo agrupa y reinterpreta para la auditoría;
