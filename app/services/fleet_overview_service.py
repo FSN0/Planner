@@ -213,7 +213,20 @@ def flota_hoy_para_panel(user):
             for et, fe, niv in v.avisos_caducidad():
                 avisos.append({'v': v, 'que': et, 'fecha': fe, 'nivel': niv})
         avisos.sort(key=lambda a: a['fecha'])
-        return {'resumen': resumen, 'avisos': avisos[:5], 'n_avisos': len(avisos)}
+        n_probables = n_varios = 0
+        try:
+            from app.services.vehicle_daily_insights_service import (
+                obras_con_varios_vehiculos,
+                vehiculos_sin_fichaje_ayer,
+            )
+            n_probables = len(vehiculos_sin_fichaje_ayer()['lista'])
+            n_varios = len(obras_con_varios_vehiculos())
+        except Exception:
+            current_app.logger.exception('Panel: avisos diarios de flota')
+        return {
+            'resumen': resumen, 'avisos': avisos[:5], 'n_avisos': len(avisos),
+            'n_probables_libres': n_probables, 'n_obras_varios_vehiculos': n_varios,
+        }
     except Exception:
         current_app.logger.exception('Panel: no se pudo calcular la flota de hoy')
         return None

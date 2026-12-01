@@ -2012,5 +2012,15 @@
   "En caso de brecha de seguridad que afecte a datos de un cliente, se comunicará al administrador del espacio sin dilación indebida.": "Em caso de violação de segurança que afete dados de um cliente, o administrador do espaço será informado sem demora injustificada.",
   "El cliente puede exportar sus datos (CSV/PDF) en cualquier momento desde el propio producto y solicitar la supresión de su espacio escribiendo al contacto indicado más abajo.": "O cliente pode exportar os seus dados (CSV/PDF) a qualquer momento a partir do produto e pedir a eliminação do seu espaço escrevendo para o contacto indicado abaixo.",
   "Como encargado del tratamiento respecto de los datos de trabajadores y colaboradores que cada empresa cliente introduce en su espacio aislado (planificación, ausencias, fichajes, vehículos, etc.). Durante la fase beta gratuita el tratamiento se limita a lo estrictamente necesario para prestar el servicio; el DPA firmable se publicará al activar planes de pago.": "Como subcontratante relativamente aos dados de trabalhadores e colaboradores que cada empresa cliente introduz no seu espaço isolado (planeamento, ausências, picagens, veículos, etc.). Durante a fase beta gratuita o tratamento limita-se ao estritamente necessário para prestar o serviço; o DPA para assinar será publicado quando forem ativados os planos pagos.",
-  "Registra aquí tu entrada, tus pausas y tu salida.": "Registe aqui a sua entrada, pausas e saída."
+  "Registra aquí tu entrada, tus pausas y tu salida.": "Registe aqui a sua entrada, pausas e saída.",
+  "Probablemente libres": "Provavelmente livres",
+  "Su conductor no fichó el": "O condutor não picou o ponto em",
+  "Si nadie los usó, lo normal es que estén libres.": "Se ninguém os usou, o normal é estarem livres.",
+  "Hoy está planificado con": "Hoje está planeado com",
+  "Hoy:": "Hoje:",
+  "Sin plan hoy": "Sem plano hoje",
+  "Más de un vehículo en la misma obra hoy": "Mais de um veículo na mesma obra hoje",
+  "Revisa si hacen falta todos: puede ser una ineficiencia.": "Verifique se são todos precisos: pode ser uma ineficiência.",
+  "probablemente libres (su conductor no fichó ayer)": "provavelmente livres (o condutor não picou ontem)",
+  "obra(s) con más de un vehículo hoy": "obra(s) com mais de um veículo hoje"
 }

@@ -2012,5 +2012,15 @@
   "En caso de brecha de seguridad que afecte a datos de un cliente, se comunicará al administrador del espacio sin dilación indebida.": "En cas de violation de sécurité affectant les données d’un client, l’administrateur de l’espace en sera informé sans retard injustifié.",
   "El cliente puede exportar sus datos (CSV/PDF) en cualquier momento desde el propio producto y solicitar la supresión de su espacio escribiendo al contacto indicado más abajo.": "Le client peut exporter ses données (CSV/PDF) à tout moment depuis le produit et demander la suppression de son espace en écrivant au contact ci-dessous.",
   "Como encargado del tratamiento respecto de los datos de trabajadores y colaboradores que cada empresa cliente introduce en su espacio aislado (planificación, ausencias, fichajes, vehículos, etc.). Durante la fase beta gratuita el tratamiento se limita a lo estrictamente necesario para prestar el servicio; el DPA firmable se publicará al activar planes de pago.": "En tant que sous-traitant pour les données des salariés et collaborateurs que chaque entreprise cliente saisit dans son espace isolé (planning, absences, pointages, véhicules, etc.). Pendant la bêta gratuite, le traitement se limite au strict nécessaire pour fournir le service ; un DPA à signer sera publié à l’activation des plans payants.",
-  "Registra aquí tu entrada, tus pausas y tu salida.": "Enregistrez ici votre arrivée, vos pauses et votre départ."
+  "Registra aquí tu entrada, tus pausas y tu salida.": "Enregistrez ici votre arrivée, vos pauses et votre départ.",
+  "Probablemente libres": "Probablement libres",
+  "Su conductor no fichó el": "Leur conducteur n’a pas pointé le",
+  "Si nadie los usó, lo normal es que estén libres.": "Si personne ne les a utilisés, ils sont sans doute libres.",
+  "Hoy está planificado con": "Aujourd’hui il est prévu avec",
+  "Hoy:": "Aujourd’hui :",
+  "Sin plan hoy": "Pas prévu aujourd’hui",
+  "Más de un vehículo en la misma obra hoy": "Plus d’un véhicule sur le même chantier aujourd’hui",
+  "Revisa si hacen falta todos: puede ser una ineficiencia.": "Vérifiez s’ils sont tous nécessaires : cela peut être une inefficacité.",
+  "probablemente libres (su conductor no fichó ayer)": "probablement libres (conducteur sans pointage hier)",
+  "obra(s) con más de un vehículo hoy": "chantier(s) avec plus d’un véhicule aujourd’hui"
 }

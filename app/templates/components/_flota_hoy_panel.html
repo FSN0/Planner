@@ -15,6 +15,18 @@
             <div><strong>{{ fr.total }}</strong><span>{{ _('activos') }}</span></div>
           </div>
         </div>
+        {% if flota_hoy.n_probables_libres or flota_hoy.n_obras_varios_vehiculos %}
+        <ul class="dashboard-fleet-alerts">
+          {% if flota_hoy.n_probables_libres %}
+          <li class="is-libre"><a href="{{ url_for('admin.vehiculos_libres') }}#probablesLibres">
+            <i class="fas fa-car-side"></i> <strong>{{ flota_hoy.n_probables_libres }}</strong> {{ _('probablemente libres (su conductor no fichó ayer)') }}</a></li>
+          {% endif %}
+          {% if flota_hoy.n_obras_varios_vehiculos %}
+          <li class="is-pronto"><a href="{{ url_for('admin.vehiculos_libres') }}#variosPorObra">
+            <i class="fas fa-exclamation-triangle"></i> <strong>{{ flota_hoy.n_obras_varios_vehiculos }}</strong> {{ _('obra(s) con más de un vehículo hoy') }}</a></li>
+          {% endif %}
+        </ul>
+        {% endif %}
         {% if flota_hoy.avisos %}
         <ul class="dashboard-fleet-alerts">
           {% for a in flota_hoy.avisos %}

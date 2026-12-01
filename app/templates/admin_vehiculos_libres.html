@@ -7,6 +7,24 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/flota.css') }}?v=20261130d">
 <style>
   .vl-kpi--zero .vl-kpi-value { color: #cbd5e1 !important; }
+  .vl-avisos { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: .65rem; margin-bottom: .9rem; }
+  .vl-aviso { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: .6rem .8rem; border-left: 4px solid #22c55e; }
+  .vl-aviso--varios { border-left-color: #f59e0b; }
+  .vl-aviso header { display: flex; gap: .55rem; align-items: flex-start; margin-bottom: .35rem; }
+  .vl-aviso header > i { margin-top: .2rem; color: #16a34a; }
+  .vl-aviso--varios header > i { color: #d97706; }
+  .vl-aviso h2 { font-size: .82rem; font-weight: 700; margin: 0; color: #0f172a; }
+  .vl-aviso p { font-size: .72rem; color: #64748b; margin: .1rem 0 0; }
+  .vl-aviso-n { display: inline-block; min-width: 1.3rem; text-align: center; font-size: .68rem; padding: 0 .35rem; border-radius: 999px; background: #f1f5f9; color: #334155; margin-left: .25rem; }
+  .vl-aviso ul { list-style: none; margin: 0; padding: 0; max-height: 15rem; overflow-y: auto; }
+  .vl-aviso li { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .5rem; padding: .3rem 0; border-top: 1px solid #f1f5f9; font-size: .76rem; }
+  .vl-aviso-veh { font-weight: 700; color: #0f172a; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .76rem; }
+  .vl-aviso-who { color: #475569; }
+  .vl-aviso-who a { color: #334155; font-weight: 600; }
+  .vl-chip-mini { font-size: .64rem; font-weight: 600; padding: .05rem .4rem; border-radius: 999px; background: #f1f5f9; color: #475569; white-space: nowrap; }
+  .vl-chip-mini--green { background: #dcfce7; color: #15803d; }
+  .vl-chip-mini--teal { background: #ccfbf1; color: #0f766e; }
+  .vl-chip-mini--amber { background: #fef3c7; color: #b45309; }
   .vl-page td.col-status, table td.col-status { white-space: normal; }
   .vl-chip + .vl-chip { margin-left: .25rem; }
   .vl-plate { display:block; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight:700; font-size:.82rem; color:#0f172a; }
@@ -156,6 +174,58 @@
       </div>
       {% endif %}
     </div>
+
+    {% if probables.lista or varios_por_obra %}
+    <div class="vl-avisos">
+      {% if probables.lista %}
+      <section class="vl-aviso vl-aviso--libre" id="probablesLibres">
+        <header>
+          <i class="fas fa-car-side"></i>
+          <div>
+            <h2>{{ _('Probablemente libres') }} <span class="vl-aviso-n">{{ probables.lista|length }}</span></h2>
+            <p>{{ _('Su conductor no fichó el') }} {{ probables.fecha.strftime('%d/%m/%Y') }}. {{ _('Si nadie los usó, lo normal es que estén libres.') }}</p>
+          </div>
+        </header>
+        <ul>
+          {% for it in probables.lista %}
+          <li>
+            <a class="vl-aviso-veh" href="{{ url_for('admin.vehicle_panel', vehiculo_id=it.vehiculo_id) }}">{{ it.vehiculo_label }}</a>
+            <span class="vl-aviso-who">{{ it.conductor }}{% if it.obra_ayer %} · {{ it.obra_ayer }}{% endif %}</span>
+            {% if it.ausencia %}<span class="vl-chip-mini vl-chip-mini--teal">{{ _(it.ausencia) }}</span>{% endif %}
+            {% if it.asignado_hoy %}
+              <span class="vl-chip-mini" title="{{ _('Hoy está planificado con') }} {{ it.conductor_hoy }}">{{ _('Hoy:') }} {{ it.conductor_hoy }}</span>
+            {% else %}
+              <span class="vl-chip-mini vl-chip-mini--green">{{ _('Sin plan hoy') }}</span>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+      {% if varios_por_obra %}
+      <section class="vl-aviso vl-aviso--varios" id="variosPorObra">
+        <header>
+          <i class="fas fa-exclamation-triangle"></i>
+          <div>
+            <h2>{{ _('Más de un vehículo en la misma obra hoy') }} <span class="vl-aviso-n">{{ varios_por_obra|length }}</span></h2>
+            <p>{{ _('Revisa si hacen falta todos: puede ser una ineficiencia.') }}</p>
+          </div>
+        </header>
+        <ul>
+          {% for o in varios_por_obra %}
+          <li>
+            <a class="vl-aviso-veh" href="{{ url_for('admin.obra_panel', obra_id=o.obra_id) }}">{% if o.codigo %}{{ o.codigo }} · {% endif %}{{ o.obra }}</a>
+            <span class="vl-chip-mini vl-chip-mini--amber">{{ o.vehiculos|length }} {{ _('vehículos') }}</span>
+            <span class="vl-aviso-who">
+              {% for v in o.vehiculos %}<a href="{{ url_for('admin.vehicle_panel', vehiculo_id=v.vehiculo_id) }}">{{ v.vehiculo_label }}</a> ({{ v.conductor }}){% if not loop.last %} · {% endif %}{% endfor %}
+            </span>
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+    </div>
+    {% endif %}
 
     <div class="vl-filters">
       <form method="get" action="{{ url_for('admin.vehiculos_libres') }}">

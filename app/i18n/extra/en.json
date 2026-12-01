@@ -2017,5 +2017,15 @@
   "En caso de brecha de seguridad que afecte a datos de un cliente, se comunicará al administrador del espacio sin dilación indebida.": "If a security breach affects a customer's data, the workspace administrator will be notified without undue delay.",
   "El cliente puede exportar sus datos (CSV/PDF) en cualquier momento desde el propio producto y solicitar la supresión de su espacio escribiendo al contacto indicado más abajo.": "Customers can export their data (CSV/PDF) at any time from within the product and request deletion of their workspace by writing to the contact below.",
   "Como encargado del tratamiento respecto de los datos de trabajadores y colaboradores que cada empresa cliente introduce en su espacio aislado (planificación, ausencias, fichajes, vehículos, etc.). Durante la fase beta gratuita el tratamiento se limita a lo estrictamente necesario para prestar el servicio; el DPA firmable se publicará al activar planes de pago.": "As a processor for the data on workers and collaborators that each customer company enters in its isolated workspace (scheduling, absences, clock-ins, vehicles, etc.). During the free beta, processing is limited to what is strictly necessary to provide the service; a signable DPA will be published when paid plans launch.",
-  "Registra aquí tu entrada, tus pausas y tu salida.": "Record your clock-in, breaks and clock-out here."
+  "Registra aquí tu entrada, tus pausas y tu salida.": "Record your clock-in, breaks and clock-out here.",
+  "Probablemente libres": "Probably free",
+  "Su conductor no fichó el": "Their driver didn't clock in on",
+  "Si nadie los usó, lo normal es que estén libres.": "If nobody used them, they are most likely free.",
+  "Hoy está planificado con": "Today it's planned with",
+  "Hoy:": "Today:",
+  "Sin plan hoy": "Not planned today",
+  "Más de un vehículo en la misma obra hoy": "More than one vehicle on the same site today",
+  "Revisa si hacen falta todos: puede ser una ineficiencia.": "Check whether they're all needed: it may be inefficient.",
+  "probablemente libres (su conductor no fichó ayer)": "probably free (driver didn't clock in yesterday)",
+  "obra(s) con más de un vehículo hoy": "site(s) with more than one vehicle today"
 }

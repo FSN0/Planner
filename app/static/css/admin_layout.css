@@ -4873,6 +4873,7 @@ html.sp-nav-loading body {
 .dashboard-fleet-alerts .is-vencido a { background: #fef2f2; border-color: #fecaca; }
 .dashboard-fleet-alerts .is-vencido i { color: #dc2626; }
 .dashboard-fleet-alerts .is-pronto i { color: #d97706; }
+.dashboard-fleet-alerts .is-libre i { color: #16a34a; }
 .dashboard-fleet-ok { margin: .9rem 0 0; font-size: .8rem; color: #15803d; }
 
 /* Auditoría de vehículos: contadores a cero apagados y estado vacío claro */

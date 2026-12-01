@@ -1930,6 +1930,17 @@ def vehiculos_libres():
         ]
     summary = free_vehicle_summary(stretches)
     flota_vacia = Vehiculo.query.count() == 0
+    from app.services.vehicle_daily_insights_service import (
+        obras_con_varios_vehiculos,
+        vehiculos_sin_fichaje_ayer,
+    )
+    try:
+        probables = vehiculos_sin_fichaje_ayer(today)
+        varios_por_obra = obras_con_varios_vehiculos(today)
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception('Coches libres: no se pudieron calcular los avisos del día')
+        probables, varios_por_obra = {'fecha': None, 'lista': []}, []
 
     return render_template(
         "admin_vehiculos_libres.html",
@@ -1943,6 +1954,8 @@ def vehiculos_libres():
         fecha_hasta=hasta,
         flota_vacia=flota_vacia,
         incluir_no_laborables=incluir_no_laborables,
+        probables=probables,
+        varios_por_obra=varios_por_obra,
     )
 
 
