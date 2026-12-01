@@ -302,6 +302,32 @@
     aplicar();
   })();
   </script>
+  <script>
+  // Al volver de crear/editar una obra (?obra=ID): llévala a la vista y márcala.
+  // Antes la obra nueva quedaba fuera de pantalla, a la derecha de las demás.
+  (function () {
+    var id = new URLSearchParams(window.location.search).get('obra');
+    if (!id) return;
+    function enfocar() {
+      var card = document.querySelector('#kanbanWorksWrapper .obra-card[data-obra-id="' + id + '"]');
+      if (!card) return;
+      var wrap = document.getElementById('kanbanWorksWrapper');
+      try {
+        if (wrap && wrap.scrollWidth > wrap.clientWidth) {
+          wrap.scrollLeft = Math.max(0, card.offsetLeft - wrap.offsetLeft - 24);
+        }
+        card.scrollIntoView({ block: 'nearest', inline: 'center' });
+      } catch (e) { /* ignore */ }
+      card.classList.add('obra-card--recien');
+      setTimeout(function () { card.classList.remove('obra-card--recien'); }, 4000);
+    }
+    if (document.readyState === 'complete') setTimeout(enfocar, 150);
+    else window.addEventListener('load', function () { setTimeout(enfocar, 150); });
+  })();
+  </script>
+  <style>
+    .obra-card--recien { box-shadow: 0 0 0 3px #22c55e, 0 8px 24px rgba(34,197,94,.25) !important; transition: box-shadow .4s; }
+  </style>
   {% if view_mode|default('') != 'readonly' %}
   <script src="{{ url_for('static', filename='js/mobile_assign_picker.js') }}?v=20261201a"></script>
   {% endif %}

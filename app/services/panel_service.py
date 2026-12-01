@@ -436,13 +436,14 @@ def get_admin_panel_context():
     # —— Auditoría fichajes ——
     # Misma ventana que la pantalla de Auditoría por defecto (30 días) y los mismos
     # estados pendientes: antes el Inicio contaba todo el histórico (657 frente a 320).
-    from app.services.auditoria_casos_service import ESTADOS_PENDIENTES
     _aud_desde = today - timedelta(days=30)
     _aud_q = RegistroFichaje.query.filter(RegistroFichaje.fecha >= _aud_desde)
     audit_conflictos = _aud_q.filter(RegistroFichaje.estado.in_(('Conflicto', 'Disputa'))).count()
     audit_paracaidistas = _aud_q.filter_by(estado='Paracaidista').count()
-    audit_ausencias = _aud_q.filter_by(estado='Ausencia').count()
-    audit_pendientes_total = _aud_q.filter(RegistroFichaje.estado.in_(ESTADOS_PENDIENTES)).count()
+    # «No fichó» de hoy no es caso todavía (aún puede fichar): la Auditoría lo
+    # muestra como aviso del día, no en «Por resolver». Igual aquí.
+    audit_ausencias = _aud_q.filter(RegistroFichaje.estado == 'Ausencia', RegistroFichaje.fecha < today).count()
+    audit_pendientes_total = audit_conflictos + audit_paracaidistas + audit_ausencias
 
     auditoria_alertas = (
         RegistroFichaje.query.options(
@@ -579,12 +580,11 @@ def get_laboral_panel_context(user, *, puede_ver_auditoria=True, horizon_days=14
     audit_pendientes_total = 0
     if puede_ver_auditoria:
         # Misma ventana (30 días) y estados que la pantalla de Auditoría.
-        from app.services.auditoria_casos_service import ESTADOS_PENDIENTES
         _aud_q = RegistroFichaje.query.filter(RegistroFichaje.fecha >= today - timedelta(days=30))
         audit_conflictos = _aud_q.filter(RegistroFichaje.estado.in_(('Conflicto', 'Disputa'))).count()
         audit_paracaidistas = _aud_q.filter_by(estado='Paracaidista').count()
-        audit_ausencias = _aud_q.filter_by(estado='Ausencia').count()
-        audit_pendientes_total = _aud_q.filter(RegistroFichaje.estado.in_(ESTADOS_PENDIENTES)).count()
+        audit_ausencias = _aud_q.filter(RegistroFichaje.estado == 'Ausencia', RegistroFichaje.fecha < today).count()
+        audit_pendientes_total = audit_conflictos + audit_paracaidistas + audit_ausencias
 
     proximas_ausencias = (
         AusenciaPlanificada.query.options(joinedload(AusenciaPlanificada.user))
@@ -694,7 +694,7 @@ def get_jefe_panel_context(user):
         )
         audit_conflictos = audit_base.filter(RegistroFichaje.estado.in_(('Conflicto', 'Disputa'))).count()
         audit_paracaidistas = audit_base.filter_by(estado='Paracaidista').count()
-        audit_ausencias = audit_base.filter_by(estado='Ausencia').count()
+        audit_ausencias = audit_base.filter(RegistroFichaje.estado == 'Ausencia', RegistroFichaje.fecha < today).count()
         auditoria_alertas = (
             RegistroFichaje.query.options(
                 joinedload(RegistroFichaje.user),
