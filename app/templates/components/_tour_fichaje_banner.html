@@ -1,0 +1,20 @@
+{# Prueba de fichaje de la guía: el admin ha salido para fichar como su operario.
+   Siempre hay una salida visible, aunque el JS de la guía no cargue. #}
+{% if session.get('tour_admin_user_id') and not (current_user.is_authenticated and current_user.role == 'admin') %}
+<div class="sp-tour-fichaje-bar" role="status"
+     style="position:{{ 'fixed' if tour_bar_fixed|default(false) else 'sticky' }};top:0;left:0;right:0;z-index:2000;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.5rem .9rem;
+            padding:.5rem .9rem;background:#0f172a;color:#e2e8f0;font-size:.85rem;line-height:1.35;text-align:center;">
+  <span>
+    <strong style="color:#fff;">{{ _('Guía: probando el fichaje.') }}</strong>
+    {% if current_user.is_authenticated %}
+      {{ _('Estás dentro como') }} <strong style="color:#fff;">{{ current_user.name }}</strong>. {{ _('Ficha y, cuando acabes, vuelve.') }}
+    {% else %}
+      {{ _('Entra con el DNI y el PIN del trabajador que creaste en la guía.') }}
+    {% endif %}
+  </span>
+  <a href="{{ url_for('auth.tour_volver_admin') }}"
+     style="background:#16a34a;color:#fff;font-weight:700;border-radius:8px;padding:.3rem .8rem;text-decoration:none;white-space:nowrap;">
+    {{ _('Volver a mi cuenta de administrador') }}
+  </a>
+</div>
+{% endif %}

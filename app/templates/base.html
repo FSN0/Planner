@@ -82,6 +82,7 @@
 
     {% include "components/_demo_data_banner.html" %}
     {% include "components/_impersonation_banner.html" %}
+    {% include "components/_tour_fichaje_banner.html" %}
 
     {% block wrapper %}
     <div class="container mt-4">
@@ -297,7 +298,8 @@
     </script>
     {% endif %}
 
-    {% if current_user.is_authenticated and current_user.role == 'admin' %}
+    {# La guía también corre en la pantalla del operario mientras el admin prueba el fichaje. #}
+    {% if current_user.is_authenticated and (current_user.role == 'admin' or session.get('tour_admin_user_id')) %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/onboarding_tour.css') }}?v=20260817d">
     <script>
       window.__ONB_IMPORT_DONE__ = {{ (onboarding_import_done or {})|tojson }};
@@ -316,7 +318,7 @@
                       || !!sessionStorage.getItem('signaplan_tour_flash');
         } catch (e) { need = true; }
         if (need) {
-          document.write('<script src="{{ url_for('static', filename='js/onboarding_tour.js') }}?v=20261130a"><\/script>');
+          document.write('<script src="{{ url_for('static', filename='js/onboarding_tour.js') }}?v=20261201a"><\/script>');
         }
       })();
     </script>

@@ -1953,6 +1953,10 @@
     }
 
     if (step.onShow) step.onShow(el, loadState() || {});
+    // Red de seguridad: si el tip quedó fuera de la pantalla (p. ej. no se encontró
+    // el trabajador en el tablero), se centra; si no, el usuario solo ve el fondo oscuro.
+    setTimeout(function () { ensureCardOnScreen(); }, 60);
+    setTimeout(function () { ensureCardOnScreen(); }, 700);
   }
 
   function advance(delta) {
@@ -2062,6 +2066,18 @@
     else placeHole(card);
     placeCardDockBottom();
     return chip;
+  }
+
+  function ensureCardOnScreen() {
+    if (!ui.card || ui.card.style.display === 'none' || !ui.card.isConnected) return;
+    var r = ui.card.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    var vw = window.innerWidth || 0;
+    var vh = window.innerHeight || 0;
+    var fuera = r.top >= vh - 24 || r.bottom <= 24 || r.left >= vw - 24 || r.right <= 24;
+    if (!fuera) return;
+    if (!document.querySelector('.sp-tour-target')) placeHole(null);
+    placeCardNear(null);
   }
 
   function _visibleRect(el) {

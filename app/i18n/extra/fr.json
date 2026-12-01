@@ -1988,5 +1988,10 @@
   "Minúsculas, números y guiones. Es la dirección con la que entraréis todos.": "Minuscules, chiffres et tirets. C’est l’adresse que toute votre équipe utilisera.",
   "Mínimo 8 caracteres.": "8 caractères minimum.",
   "Ese subdominio ya está en uso. Prueba con otro.": "Ce sous-domaine est déjà pris. Essayez-en un autre.",
-  "Disponible": "Disponible"
+  "Disponible": "Disponible",
+  "Guía: probando el fichaje.": "Guide : test du pointage.",
+  "Estás dentro como": "Vous êtes connecté en tant que",
+  "Ficha y, cuando acabes, vuelve.": "Pointez puis revenez quand vous avez fini.",
+  "Entra con el DNI y el PIN del trabajador que creaste en la guía.": "Connectez-vous avec le numéro d’identité et le PIN du salarié créé dans le guide.",
+  "Volver a mi cuenta de administrador": "Revenir à mon compte administrateur"
 }

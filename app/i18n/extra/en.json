@@ -1993,5 +1993,10 @@
   "Minúsculas, números y guiones. Es la dirección con la que entraréis todos.": "Lowercase letters, numbers and hyphens. It's the address your whole team will use.",
   "Mínimo 8 caracteres.": "At least 8 characters.",
   "Ese subdominio ya está en uso. Prueba con otro.": "That subdomain is already taken. Try another one.",
-  "Disponible": "Available"
+  "Disponible": "Available",
+  "Guía: probando el fichaje.": "Guide: testing clock-in.",
+  "Estás dentro como": "You're signed in as",
+  "Ficha y, cuando acabes, vuelve.": "Clock in and come back when you're done.",
+  "Entra con el DNI y el PIN del trabajador que creaste en la guía.": "Sign in with the ID number and PIN of the worker you created in the guide.",
+  "Volver a mi cuenta de administrador": "Back to my admin account"
 }

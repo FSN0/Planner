@@ -11,9 +11,11 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261201j">
 </head>
 <body class="layout-auth d-flex align-items-center justify-content-center" style="min-height: 100vh; background-color: #f1f5f9;">
+    {% set tour_bar_fixed = true %}
+    {% include "components/_tour_fichaje_banner.html" %}
     <div class="auth-card p-4 shadow-sm bg-white rounded" style="width: 100%; max-width: 400px; border-top: 4px solid #16a34a;">
-        <div class="auth-logo text-center mb-4">
-            <img src="{{ url_for('static', filename='img/brand/logo-horizontal.png') }}?v=20260807b"
+        <div class="auth-brand text-center mb-4">
+            <img src="{{ url_for('static', filename='img/brand/logo-horizontal.png') }}?v=20261201a"
                  alt="SignaPlan" width="180" height="48" style="max-width:100%;height:auto;">
         </div>
         <h1 class="auth-title text-center h3 mb-2 font-weight-bold">{{ _('Bienvenido') }}</h1>
@@ -66,5 +68,10 @@
             <div class="mt-2">{{ _('¿No tienes cuenta? Las altas las gestiona administración.') }}</div>
         </div>
     </div>
+    {% if session.get('tour_admin_user_id') %}
+    {# Guía «probar el fichaje»: pasos de DNI, PIN y Entrar sobre este formulario. #}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/onboarding_tour.css') }}?v=20260817d">
+    <script src="{{ url_for('static', filename='js/onboarding_tour.js') }}?v=20261201a"></script>
+    {% endif %}
 </body>
 </html>
