@@ -95,6 +95,8 @@ copy_if_valid "Wallpaper.png" "wallpaper.png"
 # 3) Recorte + favicons sobre destino
 run_pil_quiet "$ROOT/scripts/trim_brand_margins.py"
 run_pil_quiet "$ROOT/scripts/generate_favicons.py"
+# 4) Copias web ligeras (logos ≤720 px, portada en JPG)
+run_pil_quiet "$ROOT/scripts/optimize_brand_web.py"
 
 echo -e "${GREEN}Assets de marca sincronizados -> $DEST${NC}"
 if [[ ${#copied[@]} -eq 0 ]]; then

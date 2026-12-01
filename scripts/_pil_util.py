@@ -63,9 +63,48 @@ def save_image_or_warn(script_name: str, im, path: Path, **kwargs) -> bool:
         return False
 
 
+def png_structure_ok(path: Path) -> bool:
+    """Comprueba la estructura del PNG sin Pillow (firma, CRC de cada bloque y IEND).
+
+    Sirve en hosts sin Pillow (p. ej. el servidor de deploy) para no copiar
+    un PNG truncado a la web.
+    """
+    import struct
+    import zlib
+
+    try:
+        data = Path(path).read_bytes()
+    except OSError:
+        return False
+    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return False
+    pos = 8
+    while pos + 12 <= len(data):
+        (length,) = struct.unpack(">I", data[pos:pos + 4])
+        ctype = data[pos + 4:pos + 8]
+        end = pos + 12 + length
+        if end > len(data):
+            return False
+        body = data[pos + 4:pos + 8 + length]
+        (crc,) = struct.unpack(">I", data[pos + 8 + length:end])
+        if zlib.crc32(body) & 0xFFFFFFFF != crc:
+            return False
+        if ctype == b"IEND":
+            return True
+        pos = end
+    return False
+
+
 def verify_png_or_warn(script_name: str, path: Path) -> bool:
     if not path.is_file():
         return False
+    if not png_structure_ok(path):
+        print(f"AVISO: {script_name}: PNG truncado o corrupto: {path}", file=sys.stderr)
+        return False
+    try:
+        import PIL  # noqa: F401
+    except ImportError:
+        return True
     Image = require_pil(script_name)
     try:
         with Image.open(path) as im:

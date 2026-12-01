@@ -29,6 +29,8 @@ services:
       - MAIL_PORT=${MAIL_PORT:-587}
       - MAIL_USERNAME=${MAIL_USERNAME:-}
       - MAIL_PASSWORD=${MAIL_PASSWORD:-}
+      # Dev: no enviar correo real salvo que se pida (MAIL_SUPPRESS_SEND=false en .env).
+      - MAIL_SUPPRESS_SEND=${MAIL_SUPPRESS_SEND:-true}
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_TASK_ALWAYS_EAGER=${CELERY_TASK_ALWAYS_EAGER:-false}
       - ODOO_URL=${ODOO_URL:-}
@@ -105,6 +107,8 @@ services:
       - MAIL_PORT=${MAIL_PORT:-587}
       - MAIL_USERNAME=${MAIL_USERNAME:-}
       - MAIL_PASSWORD=${MAIL_PASSWORD:-}
+      # Dev: no enviar correo real salvo que se pida (MAIL_SUPPRESS_SEND=false en .env).
+      - MAIL_SUPPRESS_SEND=${MAIL_SUPPRESS_SEND:-true}
       - ODOO_URL=${ODOO_URL:-}
       - ODOO_DB=${ODOO_DB:-}
       - ODOO_USER=${ODOO_USER:-}
