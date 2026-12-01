@@ -868,7 +868,8 @@ def mark_tour_started(tour_id: str) -> dict:
         try:
             marcar_tour_autostart()
         except Exception:
-            pass
+            from app import db
+            db.session.rollback()
     if tour_id == 'seed':
         set_onboarding_path('demo')
     elif tour_id == 'demo':

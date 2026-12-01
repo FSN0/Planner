@@ -32,13 +32,13 @@ def set_tenant_config(clave: str, valor: str, encriptar: bool = False):
     else:
         valor_guardar = valor
 
-    config = ConfiguracionGlobal.query.filter_by(clave=clave).first()
-    if config:
-        config.valor = valor_guardar
-    else:
-        config = ConfiguracionGlobal(clave=clave, valor=valor_guardar)
-        db.session.add(config)
+    # Upsert atómico: dos peticiones a la vez (p. ej. el arranque del tour) que
+    # creaban la misma clave chocaban con la UNIQUE y devolvían 500.
+    from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+    stmt = pg_insert(ConfiguracionGlobal.__table__).values(clave=clave, valor=valor_guardar)
+    stmt = stmt.on_conflict_do_update(index_elements=['clave'], set_={'valor': stmt.excluded.valor})
+    db.session.execute(stmt)
     db.session.commit()
     _restore_tenant_search_path()
 
