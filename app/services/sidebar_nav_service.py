@@ -205,11 +205,15 @@ def _default_sections_blueprint() -> list[dict]:
 
 
 def _default_hidden() -> list[str]:
-    """Ítems del catálogo ocultos en el menú por defecto (siguen en personalizar)."""
+    """Ítems del catálogo ocultos en el menú por defecto (siguen en personalizar).
+
+    Primeros pasos / Academia ya no va oculto: solo existe en espacios con
+    onboarding y se retira solo al terminar los tutoriales; oculto, un cliente
+    nuevo no encontraba los tutoriales.
+    """
     return [
         ITEM_MAPA_FICH,
         ITEM_REGISTRO_JORNADA,
-        ITEM_PRIMEROS_PASOS,
     ]
 
 
@@ -434,7 +438,7 @@ def catalog_definitions(ctx: dict) -> dict[str, dict]:
             href=url_for('admin.vehiculos'),
             parent_active=_ep() in ('admin.vehiculos', 'admin.vehicle_panel'),
             children=_flota_children(ctx),
-            data_tour=None,
+            data_tour='nav-vehiculos',
         ),
         ITEM_COCHES_LIBRES: {
             'id': ITEM_COCHES_LIBRES,
@@ -699,6 +703,7 @@ def _flota_children(ctx: dict) -> list[dict]:
             'href': url_for('admin.vehiculos_libres'),
             'active': _ep() == 'admin.vehiculos_libres',
             'external': False,
+            'data_tour': 'nav-coches-libres',
         })
     if item_is_available(ITEM_AUDITORIA_VEH, u, ctx):
         kids.append({
@@ -724,6 +729,7 @@ def _config_children(ctx: dict) -> list[dict]:
             'href': url_for('admin.permisos_roles'),
             'active': _ep() == 'admin.permisos_roles',
             'external': False,
+            'data_tour': 'nav-permisos',
         })
     return kids
 

@@ -6318,7 +6318,7 @@
         },
         manualTarget: true,
         title: 'Abre un operario',
-        body: 'Abre la ficha de un <strong>operario</strong> (lápiz de editar). Ahí verás el rol y el bloque de PIN de fichaje.',
+        body: 'Abre la ficha de un <strong>operario</strong>: menú <strong>⌄</strong> de su fila → <strong>Editar</strong>. Ahí verás el rol y el bloque de PIN de fichaje.',
         progress: 'Fichajes · persona',
         waitClick: true,
         nextLabel: 'Ya abrí la ficha →',
@@ -6367,6 +6367,16 @@
                   else if (tabExt) tabExt.click();
                 }
               } catch (eSw) { /* ignore */ }
+              // «Editar» vive en el menú ⌄ de la fila (oculto): ábrelo para que se vea.
+              var menu = edit.closest('.row-actions-menu');
+              if (menu && menu.hidden) {
+                var tog = edit.closest('[data-row-actions]');
+                tog = tog && tog.querySelector('.row-actions-toggle');
+                if (tog) {
+                  try { tog.click(); } catch (eTog) { /* ignore */ }
+                }
+                if (menu.hidden) menu.hidden = false;
+              }
               edit.classList.add('sp-tour-target');
               placeHole(edit);
               placeCardNear(edit);

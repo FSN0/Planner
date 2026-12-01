@@ -2004,5 +2004,6 @@
   "asignar": "assign",
   "Aún no hay asignación. Pulsa el + de una obra y elige a alguien.": "No assignment yet. Tap a site's + and pick someone.",
   "Aquí están las personas sin obra ese día. Pulsa «Ver lista» para verlas; para asignar usarás el + de cada obra.": "These are the people with no site that day. Tap “View list” to see them; to assign, you'll use each site's +.",
-  "Debajo están las obras en curso. Cada tarjeta es una obra; dentro verás quién está asignado ese día.": "Below are the active sites. Each card is a site; inside you'll see who is assigned that day."
+  "Debajo están las obras en curso. Cada tarjeta es una obra; dentro verás quién está asignado ese día.": "Below are the active sites. Each card is a site; inside you'll see who is assigned that day.",
+  "Abre la ficha de un <strong>operario</strong>: menú <strong>⌄</strong> de su fila → <strong>Editar</strong>. Ahí verás el rol y el bloque de PIN de fichaje.": "Open a <strong>worker</strong>'s record: the <strong>⌄</strong> menu on their row → <strong>Edit</strong>. There you'll see the role and the clock-in PIN block."
 }

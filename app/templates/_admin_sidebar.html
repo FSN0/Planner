@@ -111,6 +111,7 @@
                   {% for child in item['children'] or [] %}
                   <li>
                     <a href="{{ child['href'] }}" class="sidebar-link sidebar-link--sub {% if child['active'] %}is-active{% endif %}"
+                       {% if child.get('data_tour') %}data-tour="{{ child['data_tour'] }}"{% endif %}
                        {% if child['external'] %}target="_blank" rel="noopener"{% endif %}>
                       <i class="fas {{ child['icon'] }} fa-fw"></i><span>{{ child['label'] }}</span>
                       {% if child.get('badge') and child['badge'] > 0 %}

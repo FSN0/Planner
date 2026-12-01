@@ -1999,5 +1999,6 @@
   "asignar": "atribuir",
   "Aún no hay asignación. Pulsa el + de una obra y elige a alguien.": "Ainda não há atribuição. Toque no + de uma obra e escolha alguém.",
   "Aquí están las personas sin obra ese día. Pulsa «Ver lista» para verlas; para asignar usarás el + de cada obra.": "Aqui estão as pessoas sem obra nesse dia. Toque em «Ver lista»; para atribuir, use o + de cada obra.",
-  "Debajo están las obras en curso. Cada tarjeta es una obra; dentro verás quién está asignado ese día.": "Abaixo estão as obras em curso. Cada cartão é uma obra; dentro vê quem está atribuído nesse dia."
+  "Debajo están las obras en curso. Cada tarjeta es una obra; dentro verás quién está asignado ese día.": "Abaixo estão as obras em curso. Cada cartão é uma obra; dentro vê quem está atribuído nesse dia.",
+  "Abre la ficha de un <strong>operario</strong>: menú <strong>⌄</strong> de su fila → <strong>Editar</strong>. Ahí verás el rol y el bloque de PIN de fichaje.": "Abra a ficha de um <strong>operário</strong>: menu <strong>⌄</strong> da linha → <strong>Editar</strong>. Aí vê a função e o bloco do PIN de picagem."
 }

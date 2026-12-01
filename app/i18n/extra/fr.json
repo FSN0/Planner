@@ -1999,5 +1999,6 @@
   "asignar": "affecter",
   "Aún no hay asignación. Pulsa el + de una obra y elige a alguien.": "Aucune affectation pour l’instant. Touchez le + d’un chantier et choisissez quelqu’un.",
   "Aquí están las personas sin obra ese día. Pulsa «Ver lista» para verlas; para asignar usarás el + de cada obra.": "Voici les personnes sans chantier ce jour-là. Touchez « Voir la liste » ; pour affecter, utilisez le + de chaque chantier.",
-  "Debajo están las obras en curso. Cada tarjeta es una obra; dentro verás quién está asignado ese día.": "En dessous, les chantiers en cours. Chaque carte est un chantier ; vous y voyez qui est affecté ce jour-là."
+  "Debajo están las obras en curso. Cada tarjeta es una obra; dentro verás quién está asignado ese día.": "En dessous, les chantiers en cours. Chaque carte est un chantier ; vous y voyez qui est affecté ce jour-là.",
+  "Abre la ficha de un <strong>operario</strong>: menú <strong>⌄</strong> de su fila → <strong>Editar</strong>. Ahí verás el rol y el bloque de PIN de fichaje.": "Ouvrez la fiche d’un <strong>ouvrier</strong> : menu <strong>⌄</strong> de sa ligne → <strong>Modifier</strong>. Vous y verrez le rôle et le bloc PIN de pointage."
 }
