@@ -50,24 +50,37 @@ def process_assignment_action(actor_user, worker_id, target_obra_id, date_list, 
     if not valid_dates:
         return {'success': False, 'error': 'No hay fechas válidas'}
 
-    # Bloqueo duro: no asignar a obra si hay ausencia aprobada (igual que flota).
+    # Días con ausencia aprobada: se saltan y se planifica el resto del rango.
+    # Solo se bloquea si TODAS las fechas caen en ausencia.
     from app.services.leave_service import user_has_approved_leave
     leave_dates = [d for d in valid_dates if user_has_approved_leave(worker.id, d)]
     if leave_dates:
         sample = ', '.join(d.strftime('%d/%m') for d in leave_dates[:5])
         extra = f' (+{len(leave_dates) - 5} más)' if len(leave_dates) > 5 else ''
-        return {
-            'success': False,
-            'conflict': True,
-            'conflict_type': 'leave',
-            'message': (
-                f'El trabajador tiene ausencia aprobada el/los día(s) {sample}{extra}. '
-                'No se puede asignar a obra (igual que con vehículos). '
-                'Cancela la ausencia o elige otras fechas.'
-            ),
-            'leave_dates': [d.isoformat() for d in leave_dates],
-            'req_count': len(leave_dates),
-        }
+        resto = [d for d in valid_dates if d not in set(leave_dates)]
+        if not resto:
+            return {
+                'success': False,
+                'conflict': True,
+                'conflict_type': 'leave',
+                'message': (
+                    f'El trabajador tiene ausencia aprobada el/los día(s) {sample}{extra}. '
+                    'No hay ningún otro día que planificar en ese rango.'
+                ),
+                'leave_dates': [d.isoformat() for d in leave_dates],
+                'req_count': len(leave_dates),
+            }
+        result = process_assignment_action(
+            actor_user, worker_id, target_obra_id, resto, mode=mode,
+            solicitud_id=solicitud_id, notas=notas, ignore_obra_ids=ignore_obra_ids,
+        )
+        aviso = f'Se han saltado {len(leave_dates)} día(s) de ausencia ({sample}{extra}).'
+        result['skipped_leave_dates'] = [d.isoformat() for d in leave_dates]
+        if result.get('message'):
+            result['message'] = f"{result['message'].rstrip()} {aviso}"
+        elif result.get('success'):
+            result['message'] = aviso
+        return result
 
     from app.services.assign_mode_service import user_assigns_direct
     from app.services.panel_scope_service import (
