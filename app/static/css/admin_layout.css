@@ -5315,40 +5315,7 @@ table.dataTable tbody td { border-top: 0; border-bottom: 1px solid #eef2f6; vert
 .config-page .config-email-table td:first-child { white-space: normal !important; overflow: visible !important; }
 .config-page .config-email-table th.cfg-rol-th { height: 8.6rem; }
 
-/* =====================================================================
-   v2.0 — Permisos por rol: roles a la izquierda, permisos a la derecha.
-   ===================================================================== */
-@media (min-width: 1100px) {
-  main.perm-page { display: grid; grid-template-columns: 17rem minmax(0, 1fr); column-gap: 1.1rem; align-content: start; }
-  main.perm-page > * { grid-column: 2; }
-  main.perm-page > .perm-top-card {
-    grid-column: 1; grid-row: 1 / span 20; position: sticky; top: .5rem; align-self: start;
-    display: flex !important; flex-direction: column; gap: .9rem;
-  }
-}
-.perm-page .perm-top-card { border-radius: 14px; border-color: #e5e9f0; }
-.perm-page .perm-top-title { font-size: 1.05rem; font-weight: 750; }
-.perm-page .perm-top-hints { display: none; }
-.perm-page .perm-legend { display: flex; flex-direction: column; gap: .25rem; font-size: .7rem; color: #64748b; margin: .35rem 0 .8rem; }
-.perm-page .perm-legend b { display: inline-block; min-width: 3.4rem; color: #0f172a; }
-.perm-page .perm-role-tabs { display: flex; flex-direction: column; gap: 2px; }
-.perm-page .perm-role-tabs a {
-  display: block; padding: .45rem .65rem; border-radius: 9px; font-size: .8rem; font-weight: 600; color: #334155;
-  background: transparent !important; border: 0 !important; text-decoration: none;
-}
-.perm-page .perm-role-tabs a:hover { background: #f1f5f9 !important; }
-.perm-page .perm-role-tabs a.is-active { background: #f0fdf4 !important; color: #15803d !important; box-shadow: inset 3px 0 0 #22c55e; }
-.perm-page .perm-admin-panel { border-top: 1px solid #eef2f6; padding-top: .8rem; background: transparent; border-radius: 0; }
-.perm-page .perm-matrix-title { font-size: 1.15rem; font-weight: 750; margin: .2rem 0 .8rem; }
-.perm-page .perm-sections { display: grid; grid-template-columns: repeat(auto-fit, minmax(26rem, 1fr)); gap: .8rem; align-items: start; }
-.perm-page .perm-section { margin: 0 !important; border-radius: 14px !important; border: 1px solid #e5e9f0 !important; overflow: hidden; background: #fff; }
-.perm-page .perm-section-head { background: #f8fafc; padding: .65rem .85rem !important; }
-.perm-page .perm-section-head h3 { font-size: .85rem; font-weight: 750; }
-.perm-page .perm-actions {
-  position: sticky; bottom: 0; z-index: 5; display: flex; gap: .5rem; justify-content: flex-end;
-  background: rgba(255,255,255,.92); backdrop-filter: blur(6px); border: 1px solid #e5e9f0; border-radius: 12px;
-  padding: .6rem .8rem; margin-top: .9rem;
-}
+/* Permisos por rol: estilos en admin_permisos.html (rehecho 1/12). */
 
 /* v2.0 — Detalle de solicitud: resolución compacta (quién · cómo · cuándo). */
 .sol-resolucion { display: flex; align-items: center; gap: .65rem; background: #f8fafc; border: 1px solid #e5e9f0; border-radius: 10px; padding: .55rem .7rem; font-size: .78rem; white-space: normal; }

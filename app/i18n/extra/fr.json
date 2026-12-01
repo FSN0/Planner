@@ -1968,5 +1968,17 @@
   "URL no configurada": "URL non configurée",
   "Usuario y contraseña": "Identifiant et mot de passe",
   "Usuario y contraseña (XML-RPC)": "Identifiant et mot de passe (XML-RPC)",
-  "Vacío: se usa la URL del servidor + /ai_tools/api/v1.": "Vide : l'URL du serveur + /ai_tools/api/v1 est utilisée."
+  "Vacío: se usa la URL del servidor + /ai_tools/api/v1.": "Vide : l'URL du serveur + /ai_tools/api/v1 est utilisée.",
+  "Cumplimiento": "Conformité",
+  "Alcance": "Portée",
+  "Qué obras y registros ve este rol en cada zona": "Quels chantiers et enregistrements ce rôle voit dans chaque zone",
+  "Administrador: ve todas las obras y todas las valoraciones.": "Administrateur : voit tous les chantiers et toutes les évaluations.",
+  "Elige un rol para ver y cambiar lo que puede hacer.": "Choisissez un rôle pour voir et modifier ce qu’il peut faire.",
+  "Nuevo rol": "Nouveau rôle",
+  "Ver = entrar en la pantalla · Editar = crear, cambiar, resolver": "Voir = ouvrir l’écran · Modifier = créer, changer, résoudre",
+  "Cambios sin guardar": "Modifications non enregistrées",
+  "Editar todo": "Tout modifier",
+  "Fijo para Administrador": "Fixe pour l’administrateur",
+  "Capacidad": "Capacité",
+  "Capacidad especial: se activa o no": "Capacité spéciale : activée ou non"
 }

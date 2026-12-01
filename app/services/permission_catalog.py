@@ -33,6 +33,9 @@ PERMISSION_MODULES = (
     ('solicitudes', 'Solicitudes de personal', 'Personal'),
     ('solicitudes_vehiculos', 'Solicitudes de flota', 'Personal'),
     ('ausencias', 'Ausencias', 'Personal'),
+    ('documentacion', 'Documentación', 'Cumplimiento'),
+    ('certificacion', 'Certificación de horario', 'Cumplimiento'),
+    ('contratacion', 'Contratación', 'Cumplimiento'),
     ('vehiculos', 'Flota (catálogo)', 'Vehículos'),
     ('vehiculos_libres', 'Coches libres', 'Vehículos'),
     ('auditoria_vehiculos', 'Auditoría vehículos', 'Vehículos'),
@@ -54,9 +57,6 @@ PERMISSION_MODULES = (
     ('configuracion', 'Configuración', 'Sistema'),
     ('permisos', 'Permisos por rol', 'Sistema'),
     ('logs', 'Logs', 'Sistema'),
-    ('documentacion', 'Documentación', 'Personal'),
-    ('certificacion', 'Certificación de horario', 'Personal'),
-    ('contratacion', 'Contratación', 'Personal'),
 )
 
 PORTAL_JORNADA_MODULES = frozenset({

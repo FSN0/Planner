@@ -1973,5 +1973,17 @@
   "URL no configurada": "URL not configured",
   "Usuario y contraseña": "Username and password",
   "Usuario y contraseña (XML-RPC)": "Username and password (XML-RPC)",
-  "Vacío: se usa la URL del servidor + /ai_tools/api/v1.": "Empty: server URL + /ai_tools/api/v1 is used."
+  "Vacío: se usa la URL del servidor + /ai_tools/api/v1.": "Empty: server URL + /ai_tools/api/v1 is used.",
+  "Cumplimiento": "Compliance",
+  "Alcance": "Scope",
+  "Qué obras y registros ve este rol en cada zona": "Which sites and records this role sees in each area",
+  "Administrador: ve todas las obras y todas las valoraciones.": "Administrator: sees all sites and all ratings.",
+  "Elige un rol para ver y cambiar lo que puede hacer.": "Choose a role to see and change what it can do.",
+  "Nuevo rol": "New role",
+  "Ver = entrar en la pantalla · Editar = crear, cambiar, resolver": "View = open the screen · Edit = create, change, resolve",
+  "Cambios sin guardar": "Unsaved changes",
+  "Editar todo": "Edit all",
+  "Fijo para Administrador": "Fixed for Administrator",
+  "Capacidad": "Capability",
+  "Capacidad especial: se activa o no": "Special capability: on or off"
 }

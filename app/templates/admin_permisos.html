@@ -3,104 +3,144 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261201j">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261201k">
 <style>
-  .perm-page .perm-top-card {
-    display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem);
-    gap: 1rem 1.25rem; align-items: start; margin-bottom: 1.1rem;
-    padding: 1rem 1.1rem; border: 1px solid #e2e8f0; border-radius: 0.75rem; background: #fff;
+  /* ===== Permisos por rol (v2.0, rehecho 1/12) =====
+     Columna izquierda: roles. Derecha: barra fija con guardar, alcance y una única tabla
+     de permisos con columnas Ver / Editar alineadas en todas las secciones. */
+  main.perm-page { --perm-col: 4.6rem; }
+  @media (min-width: 1100px) {
+    main.perm-page { display: grid; grid-template-columns: 15.5rem minmax(0, 1fr); column-gap: 1.25rem; align-content: start; }
+    main.perm-page > .perm-side { grid-column: 1; position: sticky; top: .5rem; align-self: start; }
+    main.perm-page > .perm-body { grid-column: 2; min-width: 0; }
   }
-  .perm-page .perm-top-title { font-size: 1.05rem; font-weight: 700; color: #0f172a; margin: 0 0 0.35rem; }
-  .perm-page .perm-top-hints { font-size: 0.78rem; color: #64748b; line-height: 1.45; margin: 0 0 0.75rem; max-width: 42rem; }
-  .perm-page .perm-top-hints strong { color: #475569; }
-  .perm-page .perm-role-tabs { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  .perm-page .perm-body { max-width: 58rem; }
+
+  /* --- Lateral de roles --- */
+  .perm-page .perm-side { background: #fff; border: 1px solid #e5e9f0; border-radius: 14px; padding: .9rem .8rem; margin-bottom: 1rem; }
+  .perm-page .perm-side h1 { font-size: 1rem; font-weight: 750; color: #0f172a; margin: 0 0 .15rem .35rem; }
+  .perm-page .perm-side-sub { font-size: .7rem; color: #94a3b8; margin: 0 0 .6rem .35rem; }
+  .perm-page .perm-role-tabs { display: flex; flex-direction: column; gap: 1px; }
   .perm-page .perm-role-tabs a {
-    font-size: 0.78rem; font-weight: 600; padding: 0.35rem 0.75rem; border-radius: 999px;
-    border: 1px solid #e2e8f0; background: #f8fafc; color: #475569; text-decoration: none;
+    display: block; padding: .38rem .6rem; border-radius: 8px; font-size: .8rem; font-weight: 600; color: #334155;
+    text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .perm-page .perm-role-tabs a.is-active { background: #0f172a; color: #fff; border-color: #0f172a; }
-  .perm-page .perm-admin-panel {
-    border: 1px solid #e2e8f0; border-radius: 0.55rem; background: #f8fafc; padding: 0.65rem 0.75rem;
-  }
-  .perm-page .perm-admin-panel h2 {
-    font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
-    color: #64748b; margin: 0 0 0.5rem;
-  }
-  .perm-page .perm-admin-row { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: flex-end; margin-bottom: 0.45rem; }
-  .perm-page .perm-admin-row .fg { margin: 0; flex: 1 1 6.5rem; min-width: 0; }
-  .perm-page .perm-admin-row label { display: block; font-size: 0.65rem; font-weight: 600; color: #64748b; margin-bottom: 0.12rem; }
+  .perm-page .perm-role-tabs a:hover { background: #f1f5f9; }
+  .perm-page .perm-role-tabs a.is-active { background: #f0fdf4; color: #15803d; box-shadow: inset 3px 0 0 #22c55e; }
+  .perm-page .perm-admin-panel { border-top: 1px solid #eef2f6; margin-top: .75rem; padding: .75rem .35rem 0; }
+  .perm-page .perm-admin-panel h2 { font-size: .64rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #94a3b8; margin: 0 0 .45rem; }
+  .perm-page .perm-admin-row { display: flex; gap: .35rem; align-items: flex-end; margin-bottom: .45rem; }
+  .perm-page .perm-admin-row .fg { margin: 0; flex: 1 1 0; min-width: 0; }
+  .perm-page .perm-admin-row label { display: block; font-size: .64rem; font-weight: 600; color: #64748b; margin-bottom: .12rem; }
   .perm-page .perm-admin-row input, .perm-page .perm-admin-row select {
-    width: 100%; font-size: 0.78rem; padding: 0.28rem 0.4rem; border: 1px solid #cbd5e1; border-radius: 0.35rem; background: #fff;
+    width: 100%; font-size: .76rem; padding: .26rem .4rem; border: 1px solid #cbd5e1; border-radius: .35rem; background: #fff;
   }
-  .perm-page .perm-admin-note { font-size: 0.68rem; color: #94a3b8; margin: 0.2rem 0 0; }
-  .perm-page .perm-admin-danger { margin-top: 0.45rem; padding-top: 0.45rem; border-top: 1px solid #fecaca; }
-  .perm-page .perm-matrix-title { font-size: 0.95rem; font-weight: 700; color: #0f172a; margin: 0 0 0.75rem; }
+  .perm-page .perm-admin-stack { flex-direction: column; align-items: stretch; }
+  .perm-page .perm-admin-stack .perm-admin-inline { display: flex; gap: .35rem; }
+  .perm-page .perm-admin-note { font-size: .66rem; color: #94a3b8; margin: .2rem 0 0; line-height: 1.35; }
+  .perm-page .perm-admin-danger { margin-top: .45rem; padding-top: .45rem; border-top: 1px solid #fee2e2; display: flex; align-items: center; justify-content: space-between; gap: .4rem; }
+  .perm-page .perm-admin-danger p { font-size: .66rem; color: #94a3b8; margin: 0; }
 
-  .perm-page .perm-policy {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.75rem; margin-bottom: 1rem;
+  /* --- Barra superior fija: rol + guardar --- */
+  .perm-page .perm-bar {
+    position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: .75rem; flex-wrap: wrap;
+    padding: .55rem 0; margin-bottom: .6rem; background: var(--admin-bg, #f1f5f9);
   }
-  .perm-page .perm-policy-card {
-    border: 1px solid #e2e8f0; border-radius: 0.65rem; background: #fff; padding: 0.75rem 0.85rem;
-  }
-  .perm-page .perm-policy-card h3 {
-    font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
-    color: #64748b; margin: 0 0 0.45rem;
-  }
-  .perm-page .perm-policy-card select {
-    width: 100%; font-size: 0.8rem; padding: 0.35rem 0.45rem; border: 1px solid #cbd5e1; border-radius: 0.4rem;
-  }
-  .perm-page .perm-policy-card .hint { font-size: 0.7rem; color: #94a3b8; margin: 0.4rem 0 0; line-height: 1.35; }
-  .perm-page .perm-policy-card .locked { font-size: 0.78rem; color: #64748b; margin: 0; }
+  .perm-page .perm-bar h2 { font-size: 1.05rem; font-weight: 750; color: #0f172a; margin: 0; flex: 1 1 auto; }
+  .perm-page .perm-bar h2 small { font-size: .72rem; font-weight: 500; color: #94a3b8; margin-left: .4rem; }
+  .perm-page .perm-bar .perm-actions { display: flex; gap: .4rem; }
+  .perm-page .perm-dirty { font-size: .7rem; color: #b45309; font-weight: 600; }
+
+  /* --- Tarjetas --- */
+  .perm-page .perm-card { background: #fff; border: 1px solid #e5e9f0; border-radius: 12px; margin-bottom: .8rem; }
+  .perm-page .perm-card-head { display: flex; align-items: baseline; gap: .6rem; padding: .55rem .85rem; border-bottom: 1px solid #eef2f6; }
+  .perm-page .perm-card-head h3 { font-size: .8rem; font-weight: 750; color: #0f172a; margin: 0; }
+  .perm-page .perm-card-head span { font-size: .7rem; color: #94a3b8; }
+
+  /* --- Alcance --- */
+  .perm-page .perm-scope-table { width: 100%; border-collapse: collapse; }
+  .perm-page .perm-scope-table td { padding: .4rem .85rem; border-bottom: 1px solid #f1f5f9; font-size: .8rem; color: #0f172a; vertical-align: top; }
+  .perm-page .perm-scope-table tr:last-child td { border-bottom: 0; }
+  .perm-page .perm-scope-table td.perm-scope-label { width: 15rem; font-weight: 600; padding-top: .55rem; }
+  .perm-page .perm-scope-table select { width: 100%; max-width: 17rem; font-size: .78rem; padding: .26rem .4rem; border: 1px solid #cbd5e1; border-radius: .35rem; background: #fff; }
+  .perm-page .perm-scope-table .hint { font-size: .68rem; color: #94a3b8; margin: .2rem 0 0; line-height: 1.3; }
+  .perm-page .perm-scope-table .locked { font-size: .76rem; color: #64748b; margin: 0; padding-top: .15rem; }
+  .perm-page .perm-scope-all { padding: .55rem .85rem; font-size: .78rem; color: #64748b; margin: 0; }
   .perm-page .perm-scope-jefes {
-    display: flex; flex-direction: column; gap: 0.2rem; margin-top: 0.45rem; max-height: 8rem; overflow: auto;
-    padding: 0.35rem; border: 1px solid #e2e8f0; border-radius: 0.4rem; background: #f8fafc;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .15rem .6rem; margin-top: .35rem; max-height: 8rem; overflow: auto;
+    padding: .35rem .5rem; border: 1px solid #e2e8f0; border-radius: .4rem; background: #f8fafc;
   }
-  .perm-page .perm-scope-jefes label { font-size: 0.75rem; color: #334155; display: flex; gap: 0.35rem; align-items: center; margin: 0; }
+  .perm-page .perm-scope-jefes[hidden] { display: none; }
+  .perm-page .perm-scope-jefes label { font-size: .74rem; color: #334155; display: flex; gap: .35rem; align-items: center; margin: 0; }
 
-  .perm-page .perm-section {
-    border: 1px solid #e2e8f0; border-radius: 0.65rem; background: #fff; margin-bottom: 0.75rem; overflow: hidden;
+  /* --- Tabla de permisos --- */
+  .perm-page .perm-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+  .perm-page .perm-table thead th {
+    position: sticky; top: 3.1rem; z-index: 4; background: #fff;
+    font-size: .64rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #94a3b8;
+    text-align: left; padding: .45rem .85rem; border-bottom: 1px solid #e5e9f0;
   }
-  .perm-page .perm-section-head {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem;
-    padding: 0.55rem 0.85rem; background: #f8fafc; border-bottom: 1px solid #e2e8f0;
+  .perm-page .perm-table thead th:first-child { border-top-left-radius: 12px; }
+  .perm-page .perm-table thead th:last-child { border-top-right-radius: 12px; }
+  .perm-page .perm-table .perm-col { text-align: center; width: var(--perm-col); padding-left: 0 !important; padding-right: 0 !important; white-space: nowrap; }
+  .perm-page .perm-group-row th {
+    background: #f8fafc; padding: .4rem .85rem; border-bottom: 1px solid #e5e9f0; border-top: 1px solid #e5e9f0;
+    font-size: .68rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: .05em; text-align: left;
   }
-  .perm-page .perm-section-head h3 { font-size: 0.82rem; font-weight: 700; color: #0f172a; margin: 0; flex: 1 1 auto; }
-  .perm-page .perm-section-toggles { display: flex; gap: 0.85rem; align-items: center; }
-  .perm-page .perm-section-toggles label {
-    display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.72rem; font-weight: 600; color: #475569; margin: 0; cursor: pointer;
-  }
-  .perm-page .perm-table { width: 100%; border-collapse: collapse; }
-  .perm-page .perm-table th {
-    font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em;
-    color: #94a3b8; text-align: left; padding: 0.4rem 0.85rem; border-bottom: 1px solid #f1f5f9;
-  }
-  .perm-page .perm-table th.perm-col, .perm-page .perm-table td.perm-col { text-align: center; width: 5.5rem; }
+  .perm-page tbody:first-of-type .perm-group-row th { border-top: 0; }
+  .perm-page .perm-group-row .perm-col { text-align: center; }
   .perm-page .perm-table td {
-    padding: 0.55rem 0.85rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; font-size: 0.84rem; color: #0f172a;
+    padding: .36rem .85rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; font-size: .8rem; color: #0f172a;
   }
-  .perm-page .perm-table tr:last-child td { border-bottom: 0; }
-  .perm-page .perm-mod-hint { font-size: 0.7rem; color: #94a3b8; margin-top: 0.15rem; line-height: 1.3; }
-  .perm-page .perm-mod-extra {
-    margin-top: 0.4rem; padding: 0.45rem 0.55rem; border-radius: 0.4rem; background: #f8fafc; border: 1px solid #e2e8f0;
+  .perm-page .perm-table tbody:last-child tr:last-child td { border-bottom: 0; }
+  .perm-page .perm-table tbody tr:not(.perm-group-row):hover td { background: #fafcff; }
+  .perm-page .perm-mod-name { font-weight: 500; }
+  .perm-page .perm-mod-hint { font-size: .68rem; color: #94a3b8; margin-top: .05rem; line-height: 1.3; }
+  .perm-page .perm-cap { display: inline-block; font-size: .58rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #7c3aed; background: #f5f3ff; border-radius: 4px; padding: .05rem .3rem; margin-left: .35rem; vertical-align: .1em; }
+  .perm-page .perm-mod-extra { display: flex; align-items: center; gap: .45rem; margin-top: .3rem; }
+  .perm-page .perm-mod-extra[hidden] { display: none; }
+  .perm-page .perm-mod-extra label { font-size: .7rem; font-weight: 600; color: #64748b; margin: 0; white-space: nowrap; }
+  .perm-page .perm-mod-extra select { font-size: .74rem; padding: .18rem .35rem; border: 1px solid #cbd5e1; border-radius: .35rem; background: #fff; }
+  .perm-page .perm-mod-extra .locked { font-size: .74rem; color: #475569; }
+  .perm-page .perm-na { color: #cbd5e1; font-size: .8rem; }
+  .perm-page .perm-locked .perm-mod-name::after { content: '\f023'; font-family: 'Font Awesome 6 Free', 'Font Awesome 5 Free'; font-weight: 900; font-size: .6rem; color: #cbd5e1; margin-left: .4rem; }
+  .perm-page .perm-empty { padding: 1.5rem; text-align: center; color: #94a3b8; font-size: .85rem; }
+
+  @media (max-width: 700px) {
+    .perm-page .perm-scope-table td.perm-scope-label { width: auto; display: block; padding-bottom: 0; }
+    .perm-page .perm-scope-table td { display: block; }
+    .perm-page .perm-mod-hint { display: none; }
+    .perm-page .perm-bar { gap: .4rem; }
+    .perm-page .perm-bar h2 small { display: none; }
+    .perm-page .perm-table thead th { position: static; }
+    .perm-page .perm-side { padding: .6rem; }
+    .perm-page .perm-side-sub { display: none; }
+    .perm-page .perm-role-tabs { flex-direction: row; overflow-x: auto; gap: .3rem; padding-bottom: .2rem; }
+    .perm-page .perm-role-tabs a { flex: 0 0 auto; border: 1px solid #e2e8f0; border-radius: 999px; padding: .3rem .7rem; font-size: .74rem; }
+    .perm-page .perm-role-tabs a.is-active { box-shadow: none; border-color: #86efac; }
   }
-  .perm-page .perm-mod-extra label { font-size: 0.7rem; font-weight: 600; color: #64748b; display: block; margin-bottom: 0.25rem; }
-  .perm-page .perm-mod-extra select { width: 100%; max-width: 18rem; font-size: 0.78rem; padding: 0.28rem 0.4rem; border: 1px solid #cbd5e1; border-radius: 0.35rem; }
-  .perm-page .perm-tick-row td { background: #fafbfc; }
-  .perm-page .perm-na { color: #cbd5e1; font-size: 0.85rem; }
-  .perm-page .perm-locked { opacity: 0.72; }
-  .perm-page .perm-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
-  .perm-page .perm-empty { padding: 1.5rem; text-align: center; color: #94a3b8; font-size: 0.85rem; }
-  @media (max-width: 960px) { .perm-page .perm-top-card { grid-template-columns: 1fr; } }
-</style>
-<style>
-/* v2.0 — Casillas de permisos como interruptores (más claros que la casilla nativa). */
-.perm-col { white-space: nowrap; }
-main input[type="checkbox"].js-row-r, main input[type="checkbox"].js-row-w, main input[type="checkbox"].js-tick, main input[type="checkbox"].js-section-r, main input[type="checkbox"].js-section-w { appearance: none; -webkit-appearance: none; width: 2.1rem; height: 1.15rem; border-radius: 999px; background: #e2e8f0; position: relative; cursor: pointer; vertical-align: middle; transition: background .15s; margin: 0 .3rem 0 0; flex-shrink: 0; }
-main input[type="checkbox"].js-row-r::after, main input[type="checkbox"].js-row-w::after, main input[type="checkbox"].js-tick::after, main input[type="checkbox"].js-section-r::after, main input[type="checkbox"].js-section-w::after { content: ''; position: absolute; top: .15rem; left: .15rem; width: .85rem; height: .85rem; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(15,23,42,.25); transition: transform .15s; }
-main input[type="checkbox"].js-row-r:checked, main input[type="checkbox"].js-row-w:checked, main input[type="checkbox"].js-tick:checked, main input[type="checkbox"].js-section-r:checked, main input[type="checkbox"].js-section-w:checked { background: #22c55e; }
-main input[type="checkbox"].js-row-r:checked::after, main input[type="checkbox"].js-row-w:checked::after, main input[type="checkbox"].js-tick:checked::after, main input[type="checkbox"].js-section-r:checked::after, main input[type="checkbox"].js-section-w:checked::after { transform: translateX(.95rem); }
-main input[type="checkbox"].js-row-r:disabled, main input[type="checkbox"].js-row-w:disabled, main input[type="checkbox"].js-tick:disabled, main input[type="checkbox"].js-section-r:disabled, main input[type="checkbox"].js-section-w:disabled { opacity: .45; cursor: not-allowed; }
-main input[type="checkbox"].js-row-r:indeterminate, main input[type="checkbox"].js-row-w:indeterminate, main input[type="checkbox"].js-tick:indeterminate, main input[type="checkbox"].js-section-r:indeterminate, main input[type="checkbox"].js-section-w:indeterminate { background: #86efac; }
+
+  /* Interruptores (ver/editar/activo y los de sección). */
+  main.perm-page input[type="checkbox"].js-row-r, main.perm-page input[type="checkbox"].js-row-w, main.perm-page input[type="checkbox"].js-tick,
+  main.perm-page input[type="checkbox"].js-section-r, main.perm-page input[type="checkbox"].js-section-w {
+    appearance: none; -webkit-appearance: none; width: 2rem; height: 1.1rem; border-radius: 999px; background: #e2e8f0; position: relative;
+    cursor: pointer; vertical-align: middle; transition: background .15s; margin: 0; flex-shrink: 0;
+  }
+  main.perm-page input[type="checkbox"].js-row-r::after, main.perm-page input[type="checkbox"].js-row-w::after, main.perm-page input[type="checkbox"].js-tick::after,
+  main.perm-page input[type="checkbox"].js-section-r::after, main.perm-page input[type="checkbox"].js-section-w::after {
+    content: ''; position: absolute; top: .15rem; left: .15rem; width: .8rem; height: .8rem; border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 2px rgba(15,23,42,.25); transition: transform .15s;
+  }
+  main.perm-page input[type="checkbox"]:is(.js-row-r, .js-row-w, .js-tick, .js-section-r, .js-section-w):checked { background: #22c55e; }
+  main.perm-page input[type="checkbox"]:is(.js-row-r, .js-row-w, .js-tick, .js-section-r, .js-section-w):checked::after { transform: translateX(.9rem); }
+  /* Sección a medias: interruptor ámbar con el botón en el centro. */
+  main.perm-page input[type="checkbox"]:is(.js-section-r, .js-section-w):indeterminate { background: #fcd34d; }
+  main.perm-page input[type="checkbox"]:is(.js-section-r, .js-section-w):indeterminate::after { transform: translateX(.45rem); }
+  main.perm-page input[type="checkbox"]:is(.js-section-r, .js-section-w) { width: 1.7rem; height: .95rem; }
+  main.perm-page input[type="checkbox"]:is(.js-section-r, .js-section-w)::after { width: .65rem; height: .65rem; }
+  main.perm-page input[type="checkbox"]:is(.js-section-r, .js-section-w):checked::after { transform: translateX(.75rem); }
+  main.perm-page input[type="checkbox"]:is(.js-section-r, .js-section-w):indeterminate::after { transform: translateX(.38rem); }
+  main.perm-page input[type="checkbox"]:is(.js-row-r, .js-row-w, .js-tick, .js-section-r, .js-section-w):disabled { opacity: .4; cursor: not-allowed; }
 </style>
 {% endblock %}
 
@@ -109,46 +149,35 @@ main input[type="checkbox"].js-row-r:indeterminate, main input[type="checkbox"].
   {% include "_admin_sidebar.html" %}
   <main class="admin-main admin-main--compact perm-page">
 
-    <section class="perm-top-card">
-      <div class="perm-top-main">
-        <h1 class="perm-top-title">{{ _('Permisos por rol') }}</h1>
-        <div class="perm-legend">
-          <span><b>{{ _('Ver') }}</b> {{ _('entrar en la pantalla') }}</span>
-          <span><b>{{ _('Editar') }}</b> {{ _('crear, cambiar, resolver') }}</span>
-          <span><b>{{ _('Activo') }}</b> {{ _('capacidad especial') }}</span>
-        </div>
-        <p class="perm-top-hints">
-          <strong>{{ _('Lectura') }}</strong> — {{ _('entrar al panel.') }}
-          · <strong>{{ _('Escritura') }}</strong> — {{ _('mutar (crear, editar, resolver…).') }}
-          · <strong>{{ _('Tick') }}</strong> — {{ _('capacidad (planificar gente/flota, editar pasado).') }}<br>
-          {{ _('Crear solicitudes = planificar en modo «por solicitudes». Resolver = escritura en Solicitudes.') }}
-          {{ _('Cuatro alcances: planificación, auditoría/mapa, buzón y valoraciones.') }}
-        </p>
-        <nav class="perm-role-tabs" aria-label="{{ _('Roles') }}">
-          {% for role_key, role_label_txt in roles %}
-          <a href="{{ url_for('admin.permisos_roles', role=role_key) }}" class="{% if role_key == active_role %}is-active{% endif %}">{{ role_label_txt }}</a>
-          {% endfor %}
-        </nav>
-      </div>
+    <aside class="perm-side">
+      <h1>{{ _('Permisos por rol') }}</h1>
+      <p class="perm-side-sub">{{ _('Elige un rol para ver y cambiar lo que puede hacer.') }}</p>
+      <nav class="perm-role-tabs" aria-label="{{ _('Roles') }}">
+        {% for role_key, role_label_txt in roles %}
+        <a href="{{ url_for('admin.permisos_roles', role=role_key) }}" class="{% if role_key == active_role %}is-active{% endif %}" title="{{ role_label_txt }}">{{ role_label_txt }}</a>
+        {% endfor %}
+      </nav>
 
       {% if can_manage_roles|default(false) %}
-      <aside class="perm-admin-panel" aria-label="{{ _('Administrar roles') }}">
+      <div class="perm-admin-panel" aria-label="{{ _('Administrar roles') }}">
         <h2>{{ _('Administrar roles') }}</h2>
-        <form method="POST" action="{{ url_for('admin.permisos_rol_crear') }}" class="perm-admin-row">
+        <form method="POST" action="{{ url_for('admin.permisos_rol_crear') }}" class="perm-admin-row perm-admin-stack">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <div class="fg">
-            <label for="permNewLabel">{{ _('Nuevo') }}</label>
+            <label for="permNewLabel">{{ _('Nuevo rol') }}</label>
             <input type="text" id="permNewLabel" name="label" placeholder="{{ _('Ej: Coordinación') }}" maxlength="80" required>
           </div>
-          <div class="fg">
-            <label for="permCloneFrom">{{ _('Copiar de') }}</label>
-            <select id="permCloneFrom" name="clone_from">
-              {% for role_key, role_label_txt in roles %}
-              <option value="{{ role_key }}" {% if role_key == 'laboral' %}selected{% endif %}>{{ role_label_txt }}</option>
-              {% endfor %}
-            </select>
+          <div class="perm-admin-inline">
+            <div class="fg">
+              <label for="permCloneFrom">{{ _('Copiar de') }}</label>
+              <select id="permCloneFrom" name="clone_from">
+                {% for role_key, role_label_txt in roles %}
+                <option value="{{ role_key }}" {% if role_key == 'laboral' %}selected{% endif %}>{{ role_label_txt }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <button type="submit" class="btn-admin btn-admin-primary btn-sm" style="align-self:flex-end;">{{ _('Crear') }}</button>
           </div>
-          <button type="submit" class="btn-admin btn-admin-primary btn-sm">{{ _('Crear') }}</button>
         </form>
         {% if not active_role_locked %}
         <form method="POST" action="{{ url_for('admin.permisos_rol_renombrar') }}" class="perm-admin-row">
@@ -174,177 +203,193 @@ main input[type="checkbox"].js-row-r:indeterminate, main input[type="checkbox"].
           </form>
         </div>
         {% endif %}
-      </aside>
+      </div>
       {% endif %}
-    </section>
+    </aside>
 
-    <h2 class="perm-matrix-title">{{ _('Permisos de') }} {{ active_role_label }}</h2>
-
-    <form method="POST" action="{{ url_for('admin.permisos_roles_save') }}" id="permForm">
+    <form method="POST" action="{{ url_for('admin.permisos_roles_save') }}" id="permForm" class="perm-body">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="role" value="{{ active_role }}">
 
-      {% if scopes_meta is defined %}
-      <div class="perm-policy">
-        {% for kind, sm in scopes_meta.items() %}
-        <div class="perm-policy-card" data-scope-kind="{{ kind }}">
-          <h3>{{ sm.label }}</h3>
-          {% if sm.locked %}
-          <p class="locked">{{ sm.locked_note }}</p>
-          <input type="hidden" name="scope__{{ kind }}__mode" value="{{ sm.mode }}">
-          {% else %}
-          <select name="scope__{{ kind }}__mode" class="js-scope-mode" data-kind="{{ kind }}">
-            {% if sm.options %}
-              {% for opt_val, opt_label in sm.options %}
-            <option value="{{ opt_val }}" {% if sm.mode == opt_val %}selected{% endif %}>{{ opt_label }}</option>
-              {% endfor %}
-            {% else %}
-            <option value="none" {% if sm.mode == 'none' %}selected{% endif %}>{{ _('Ninguno') }}</option>
-            <option value="jefe" {% if sm.mode == 'jefe' %}selected{% endif %}>{{ _('Sus obras (como jefe)') }}</option>
-            <option value="jefes" {% if sm.mode == 'jefes' %}selected{% endif %}>{{ _('Jefes concretos') }}</option>
-            <option value="all" {% if sm.mode == 'all' %}selected{% endif %}>{{ _('Todas (oficina)') }}</option>
-            {% endif %}
-          </select>
-          {% if sm.hint %}<p class="hint">{{ sm.hint }}</p>{% endif %}
-          <div class="perm-scope-jefes js-scope-jefes" data-kind="{{ kind }}" {% if sm.mode != 'jefes' %}hidden{% endif %}>
-            {% for jefe in scope_jefes %}
-            <label>
-              <input type="checkbox" name="scope__{{ kind }}__jefe_ids" value="{{ jefe.id }}"
-                     {% if jefe.id in sm.jefe_ids %}checked{% endif %}>
-              {{ jefe.name }} {{ jefe.lastname }}
-            </label>
-            {% else %}
-            <span class="text-muted" style="font-size:0.72rem;">{{ _('No hay jefes de obra activos.') }}</span>
-            {% endfor %}
-          </div>
-          {% endif %}
+      <div class="perm-bar">
+        <h2>{{ active_role_label }}<small>{{ _('Ver = entrar en la pantalla · Editar = crear, cambiar, resolver') }}</small></h2>
+        {% if modules %}
+        <span class="perm-dirty" id="permDirty" hidden>{{ _('Cambios sin guardar') }}</span>
+        <div class="perm-actions">
+          <button type="submit" name="reset_defaults" value="1" class="btn-admin btn-admin-ghost btn-sm"
+                  onclick="return spConfirm(this, {{ _('¿Restaurar todos los roles a los permisos por defecto de SignaPlan?')|tojson|forceescape }})">
+            {{ _('Restaurar defaults') }}
+          </button>
+          <button type="submit" class="btn-admin btn-admin-primary btn-sm">{{ _('Guardar permisos') }}</button>
         </div>
-        {% endfor %}
+        {% endif %}
       </div>
+
+      {% if scopes_meta is defined %}
+      {% set all_locked = scopes_meta.values()|selectattr('locked')|list|length == scopes_meta|length %}
+      <section class="perm-card">
+        <div class="perm-card-head">
+          <h3>{{ _('Alcance') }}</h3>
+          <span>{{ _('Qué obras y registros ve este rol en cada zona') }}</span>
+        </div>
+        {% if all_locked %}
+        <p class="perm-scope-all">{{ _('Administrador: ve todas las obras y todas las valoraciones.') }}</p>
+        {% for kind, sm in scopes_meta.items() %}
+        <input type="hidden" name="scope__{{ kind }}__mode" value="{{ sm.mode }}">
+        {% endfor %}
+        {% else %}
+        <table class="perm-scope-table">
+          {% for kind, sm in scopes_meta.items() %}
+          <tr data-scope-kind="{{ kind }}">
+            <td class="perm-scope-label">{{ sm.label }}</td>
+            <td>
+              {% if sm.locked %}
+              <p class="locked">{{ sm.locked_note }}</p>
+              <input type="hidden" name="scope__{{ kind }}__mode" value="{{ sm.mode }}">
+              {% else %}
+              <select name="scope__{{ kind }}__mode" class="js-scope-mode" data-kind="{{ kind }}">
+                {% if sm.options %}
+                  {% for opt_val, opt_label in sm.options %}
+                <option value="{{ opt_val }}" {% if sm.mode == opt_val %}selected{% endif %}>{{ opt_label }}</option>
+                  {% endfor %}
+                {% else %}
+                <option value="none" {% if sm.mode == 'none' %}selected{% endif %}>{{ _('Ninguno') }}</option>
+                <option value="jefe" {% if sm.mode == 'jefe' %}selected{% endif %}>{{ _('Sus obras (como jefe)') }}</option>
+                <option value="jefes" {% if sm.mode == 'jefes' %}selected{% endif %}>{{ _('Jefes concretos') }}</option>
+                <option value="all" {% if sm.mode == 'all' %}selected{% endif %}>{{ _('Todas (oficina)') }}</option>
+                {% endif %}
+              </select>
+              {% if sm.hint %}<p class="hint">{{ sm.hint }}</p>{% endif %}
+              <div class="perm-scope-jefes js-scope-jefes" data-kind="{{ kind }}" {% if sm.mode != 'jefes' %}hidden{% endif %}>
+                {% for jefe in scope_jefes %}
+                <label>
+                  <input type="checkbox" name="scope__{{ kind }}__jefe_ids" value="{{ jefe.id }}"
+                         {% if jefe.id in sm.jefe_ids %}checked{% endif %}>
+                  {{ jefe.name }} {{ jefe.lastname }}
+                </label>
+                {% else %}
+                <span class="text-muted" style="font-size:0.72rem;">{{ _('No hay jefes de obra activos.') }}</span>
+                {% endfor %}
+              </div>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </table>
+        {% endif %}
+      </section>
       {% endif %}
 
       {% if modules %}
-      <div class="perm-sections">
-        {% set ns = namespace(prev_group='', section_id=0) %}
-        {% set ticks = binary_tick_modules if binary_tick_modules is defined else [] %}
-        {% for module, label, group in modules %}
-          {% if group != ns.prev_group %}
-            {% if ns.prev_group %}
-        </tbody></table></div>
+      {% set ticks = binary_tick_modules if binary_tick_modules is defined else [] %}
+      <section class="perm-card">
+        <table class="perm-table">
+          <thead>
+            <tr>
+              <th>{{ _('Módulo') }}</th>
+              <th class="perm-col">{{ _('Ver') }}</th>
+              <th class="perm-col">{{ _('Editar') }}</th>
+            </tr>
+          </thead>
+          {% set ns = namespace(prev_group='', section_id=0) %}
+          {% for module, label, group in modules %}
+            {% if group != ns.prev_group %}
+              {% if ns.prev_group %}
+          </tbody>
+              {% endif %}
+              {% set ns.section_id = ns.section_id + 1 %}
+              {% set ns.prev_group = group %}
+          <tbody data-perm-section="{{ ns.section_id }}">
+            <tr class="perm-group-row">
+              <th>{{ _(group) }}</th>
+              <th class="perm-col"><input type="checkbox" class="js-section-r" data-section="{{ ns.section_id }}" title="{{ _('Ver todo') }} · {{ _(group) }}" aria-label="{{ _('Ver todo') }} · {{ _(group) }}"></th>
+              <th class="perm-col"><input type="checkbox" class="js-section-w" data-section="{{ ns.section_id }}" title="{{ _('Editar todo') }} · {{ _(group) }}" aria-label="{{ _('Editar todo') }} · {{ _(group) }}"></th>
+            </tr>
             {% endif %}
-            {% set ns.section_id = ns.section_id + 1 %}
-            {% set ns.prev_group = group %}
-        <div class="perm-section" data-perm-section="{{ ns.section_id }}">
-          <div class="perm-section-head">
-            <h3>{{ _(group) }}</h3>
-            <div class="perm-section-toggles">
-              <label><input type="checkbox" class="js-section-r" data-section="{{ ns.section_id }}"> {{ _('Lectura') }}</label>
-              <label><input type="checkbox" class="js-section-w" data-section="{{ ns.section_id }}"> {{ _('Escritura') }}</label>
-            </div>
-          </div>
-          <table class="perm-table">
-            <thead>
-              <tr>
-                <th>{{ _('Módulo') }}</th>
-                <th class="perm-col" title="{{ _('Lectura') }}">{{ _('Ver') }}</th>
-                <th class="perm-col" title="{{ _('Escritura') }}">{{ _('Editar') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-          {% endif %}
 
-          {% set locked = active_role == 'admin' and module in locked_modules %}
-          {% set is_tick = module in ticks %}
-          {% set no_w = (not is_tick) and (
-                (write_disabled_modules is defined and module in write_disabled_modules)
-                or (sso_read_only_modules is defined and module in sso_read_only_modules)
-              ) %}
-          {% set flags = matrix.get(module, {}) %}
-          {% set r_hint = read_hints.get(module) if read_hints is defined else none %}
-          {% set w_hint = write_hints.get(module) if write_hints is defined else none %}
-          <tr class="{% if locked or no_w %}perm-locked{% endif %} {% if is_tick %}perm-tick-row{% endif %}"
-              data-section-row="{{ ns.section_id }}" data-module="{{ module }}">
-            <td>
-              {{ _(label) }}
+            {% set locked = active_role == 'admin' and module in locked_modules %}
+            {% set is_tick = module in ticks %}
+            {% set no_w = (not is_tick) and (
+                  (write_disabled_modules is defined and module in write_disabled_modules)
+                  or (sso_read_only_modules is defined and module in sso_read_only_modules)
+                ) %}
+            {% set flags = matrix.get(module, {}) %}
+            {% set r_hint = read_hints.get(module) if read_hints is defined else none %}
+            {% set w_hint = write_hints.get(module) if write_hints is defined else none %}
+            <tr class="{% if locked %}perm-locked{% endif %} {% if is_tick %}perm-tick-row{% endif %}"
+                data-section-row="{{ ns.section_id }}" data-module="{{ module }}"
+                {% if locked %}title="{{ _('Fijo para Administrador') }}"{% endif %}>
+              <td>
+                <span class="perm-mod-name">{{ _(label) }}</span>{% if is_tick %}<span class="perm-cap" title="{{ _('Capacidad especial: se activa o no') }}">{{ _('Capacidad') }}</span>{% endif %}
+                {% if is_tick %}
+                {% if w_hint %}<div class="perm-mod-hint">{{ _(w_hint) }}</div>{% endif %}
+                {% elif r_hint or (w_hint and not no_w) %}
+                <div class="perm-mod-hint">
+                  {%- if r_hint %}{{ _(r_hint) }}{% endif %}
+                  {%- if r_hint and w_hint and not no_w %} · {% endif %}
+                  {%- if w_hint and not no_w %}{{ _(w_hint) }}{% endif -%}
+                </div>
+                {% endif %}
+
+                {% if module == 'asignaciones' %}
+                <div class="perm-mod-extra js-mode-box" id="mode-people-box" {% if not flags.w %}hidden{% endif %}>
+                  <label for="assign-mode-people">{{ _('Al planificar gente') }}:</label>
+                  {% if assign_mode_locked %}
+                  <span class="locked">{{ _('Siempre directo') }}</span>
+                  <input type="hidden" name="assign_mode_people" value="{{ ASSIGN_MODE_DIRECT }}">
+                  {% else %}
+                  <select id="assign-mode-people" name="assign_mode_people">
+                    <option value="{{ ASSIGN_MODE_DIRECT }}" {% if assign_mode_people == ASSIGN_MODE_DIRECT %}selected{% endif %}>{{ _('Directo') }}</option>
+                    <option value="{{ ASSIGN_MODE_SOLICITUD }}" {% if assign_mode_people == ASSIGN_MODE_SOLICITUD %}selected{% endif %}>{{ _('Por solicitudes') }}</option>
+                  </select>
+                  {% endif %}
+                </div>
+                {% endif %}
+                {% if module == 'planificar_flota' %}
+                <div class="perm-mod-extra js-mode-box" id="mode-vehicles-box" {% if not flags.w %}hidden{% endif %}>
+                  <label for="assign-mode-vehicles">{{ _('Al planificar flota') }}:</label>
+                  {% if assign_mode_locked %}
+                  <span class="locked">{{ _('Siempre directo') }}</span>
+                  <input type="hidden" name="assign_mode_vehicles" value="{{ ASSIGN_MODE_DIRECT }}">
+                  {% else %}
+                  <select id="assign-mode-vehicles" name="assign_mode_vehicles">
+                    <option value="{{ ASSIGN_MODE_DIRECT }}" {% if assign_mode_vehicles == ASSIGN_MODE_DIRECT %}selected{% endif %}>{{ _('Directo') }}</option>
+                    <option value="{{ ASSIGN_MODE_SOLICITUD }}" {% if assign_mode_vehicles == ASSIGN_MODE_SOLICITUD %}selected{% endif %}>{{ _('Por solicitudes') }}</option>
+                  </select>
+                  {% endif %}
+                </div>
+                {% endif %}
+              </td>
               {% if is_tick %}
-              <div class="perm-mod-hint">{{ _('Capacidad (tick)') }}{% if w_hint %} — {{ _(w_hint) }}{% endif %}</div>
-              {% elif r_hint or (w_hint and not no_w) %}
-              <div class="perm-mod-hint">
-                {% if r_hint %}{{ _(r_hint) }}{% endif %}
-                {% if r_hint and w_hint and not no_w %} · {% endif %}
-                {% if w_hint and not no_w %}{{ _(w_hint) }}{% endif %}
-              </div>
-              {% endif %}
-
-              {% if module == 'asignaciones' %}
-              <div class="perm-mod-extra js-mode-box" id="mode-people-box" {% if not flags.w %}hidden{% endif %}>
-                <label for="assign-mode-people">{{ _('Al planificar gente') }}</label>
-                {% if assign_mode_locked %}
-                <p class="locked" style="margin:0;font-size:0.78rem;">{{ _('Siempre directo') }}</p>
-                <input type="hidden" name="assign_mode_people" value="{{ ASSIGN_MODE_DIRECT }}">
-                {% else %}
-                <select id="assign-mode-people" name="assign_mode_people">
-                  <option value="{{ ASSIGN_MODE_DIRECT }}" {% if assign_mode_people == ASSIGN_MODE_DIRECT %}selected{% endif %}>{{ _('Directo') }}</option>
-                  <option value="{{ ASSIGN_MODE_SOLICITUD }}" {% if assign_mode_people == ASSIGN_MODE_SOLICITUD %}selected{% endif %}>{{ _('Por solicitudes') }}</option>
-                </select>
-                {% endif %}
-              </div>
-              {% endif %}
-              {% if module == 'planificar_flota' %}
-              <div class="perm-mod-extra js-mode-box" id="mode-vehicles-box" {% if not flags.w %}hidden{% endif %}>
-                <label for="assign-mode-vehicles">{{ _('Al planificar flota') }}</label>
-                {% if assign_mode_locked %}
-                <p class="locked" style="margin:0;font-size:0.78rem;">{{ _('Siempre directo') }}</p>
-                <input type="hidden" name="assign_mode_vehicles" value="{{ ASSIGN_MODE_DIRECT }}">
-                {% else %}
-                <select id="assign-mode-vehicles" name="assign_mode_vehicles">
-                  <option value="{{ ASSIGN_MODE_DIRECT }}" {% if assign_mode_vehicles == ASSIGN_MODE_DIRECT %}selected{% endif %}>{{ _('Directo') }}</option>
-                  <option value="{{ ASSIGN_MODE_SOLICITUD }}" {% if assign_mode_vehicles == ASSIGN_MODE_SOLICITUD %}selected{% endif %}>{{ _('Por solicitudes') }}</option>
-                </select>
-                {% endif %}
-              </div>
-              {% endif %}
-            </td>
-            {% if is_tick %}
-            <td class="perm-col" colspan="2">
-              <label style="display:inline-flex;align-items:center;gap:0.35rem;margin:0;cursor:pointer;">
+              <td class="perm-col" colspan="2">
                 <input type="checkbox" class="js-tick" data-module="{{ module }}" data-section="{{ ns.section_id }}"
-                       name="perm__{{ module }}__tick" value="on"
+                       name="perm__{{ module }}__tick" value="on" aria-label="{{ _(label) }}"
                        {% if flags.w or flags.r %}checked{% endif %} {% if locked %}disabled{% endif %}>
-                {{ _('Activo') }}
-              </label>
-              {% if locked %}<input type="hidden" name="perm__{{ module }}__tick" value="on">{% endif %}
-            </td>
-            {% else %}
-            <td class="perm-col">
-              <input type="checkbox" class="js-row-r" data-section="{{ ns.section_id }}"
-                     name="perm__{{ module }}__r" value="on"
-                     {% if flags.r %}checked{% endif %} {% if locked %}disabled{% endif %}>
-              {% if locked %}<input type="hidden" name="perm__{{ module }}__r" value="on">{% endif %}
-            </td>
-            <td class="perm-col">
-              {% if no_w %}
-              <span class="perm-na" title="{{ _('No aplica') }}">—</span>
+                {% if locked %}<input type="hidden" name="perm__{{ module }}__tick" value="on">{% endif %}
+              </td>
               {% else %}
-              <input type="checkbox" class="js-row-w" data-section="{{ ns.section_id }}"
-                     name="perm__{{ module }}__w" value="on"
-                     {% if flags.w %}checked{% endif %} {% if locked %}disabled{% endif %}>
-              {% if locked %}<input type="hidden" name="perm__{{ module }}__w" value="on">{% endif %}
+              <td class="perm-col">
+                <input type="checkbox" class="js-row-r" data-section="{{ ns.section_id }}"
+                       name="perm__{{ module }}__r" value="on" aria-label="{{ _('Ver') }} · {{ _(label) }}"
+                       {% if flags.r %}checked{% endif %} {% if locked %}disabled{% endif %}>
+                {% if locked %}<input type="hidden" name="perm__{{ module }}__r" value="on">{% endif %}
+              </td>
+              <td class="perm-col">
+                {% if no_w %}
+                <span class="perm-na" title="{{ _('No aplica') }}">—</span>
+                {% else %}
+                <input type="checkbox" class="js-row-w" data-section="{{ ns.section_id }}"
+                       name="perm__{{ module }}__w" value="on" aria-label="{{ _('Editar') }} · {{ _(label) }}"
+                       {% if flags.w %}checked{% endif %} {% if locked %}disabled{% endif %}>
+                {% if locked %}<input type="hidden" name="perm__{{ module }}__w" value="on">{% endif %}
+                {% endif %}
+              </td>
               {% endif %}
-            </td>
-            {% endif %}
-          </tr>
-        {% endfor %}
-        </tbody></table></div>
-      </div>{# /perm-sections #}
-
-      <div class="perm-actions">
-        <button type="submit" class="btn-admin btn-admin-primary">{{ _('Guardar permisos') }}</button>
-        <button type="submit" name="reset_defaults" value="1" class="btn-admin btn-admin-ghost"
-                onclick="return spConfirm(this, {{ _('¿Restaurar todos los roles a los permisos por defecto de SignaPlan?')|tojson|forceescape }})">
-          {{ _('Restaurar defaults') }}
-        </button>
-      </div>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </section>
       {% else %}
       <div class="perm-empty">{{ _('No hay módulos configurables en este espacio.') }}</div>
       {% endif %}
@@ -389,10 +434,17 @@ main input[type="checkbox"].js-row-r:indeterminate, main input[type="checkbox"].
     var headR = document.querySelector('.js-section-r[data-section="' + sectionId + '"]');
     var headW = document.querySelector('.js-section-w[data-section="' + sectionId + '"]');
     if (headR) {
-      var allR = rBoxes.length && rBoxes.every(function (b) { return b.checked; });
-      var someR = rBoxes.some(function (b) { return b.checked; });
-      headR.checked = allR;
-      headR.indeterminate = someR && !allR;
+      if (!rBoxes.length) {
+        headR.disabled = true;
+        headR.checked = rows.length > 0;
+        headR.indeterminate = false;
+      } else {
+        headR.disabled = false;
+        var allR = rBoxes.every(function (b) { return b.checked; });
+        var someR = rBoxes.some(function (b) { return b.checked; });
+        headR.checked = allR;
+        headR.indeterminate = someR && !allR;
+      }
     }
     if (headW) {
       if (!wBoxes.length) {
@@ -442,6 +494,13 @@ main input[type="checkbox"].js-row-r:indeterminate, main input[type="checkbox"].
   document.querySelectorAll('[data-perm-section]').forEach(function (sec) {
     syncSectionHeader(sec.getAttribute('data-perm-section'));
   });
+
+  // Aviso de cambios sin guardar junto al botón.
+  var form = document.getElementById('permForm');
+  var dirty = document.getElementById('permDirty');
+  if (form && dirty) {
+    form.addEventListener('change', function () { dirty.hidden = false; });
+  }
 })();
 </script>
 {% endblock %}
