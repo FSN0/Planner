@@ -1985,5 +1985,13 @@
   "Editar todo": "Edit all",
   "Fijo para Administrador": "Fixed for Administrator",
   "Capacidad": "Capability",
-  "Capacidad especial: se activa o no": "Special capability: on or off"
+  "Capacidad especial: se activa o no": "Special capability: on or off",
+  "Qué pasa después": "What happens next",
+  "Te mandamos un enlace a tu correo.": "We email you a link.",
+  "Lo abres y se crea tu espacio al momento.": "Open it and your workspace is created instantly.",
+  "Entras con datos de ejemplo y una guía paso a paso.": "You start with sample data and a step-by-step guide.",
+  "Minúsculas, números y guiones. Es la dirección con la que entraréis todos.": "Lowercase letters, numbers and hyphens. It's the address your whole team will use.",
+  "Mínimo 8 caracteres.": "At least 8 characters.",
+  "Ese subdominio ya está en uso. Prueba con otro.": "That subdomain is already taken. Try another one.",
+  "Disponible": "Available"
 }

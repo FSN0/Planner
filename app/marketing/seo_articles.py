@@ -444,12 +444,14 @@ Subcontratas:
 
 
 def list_articles(locale: str = None):
-    from app.marketing.seo_i18n import localize_article
+    from app.marketing.seo_i18n import article_available, localize_article
     from app.services.i18n_service import get_locale
 
     loc = locale or get_locale()
     items = []
     for slug, meta in SEO_ARTICLES.items():
+        if not article_available(slug, loc):
+            continue
         localized = localize_article(meta, slug, loc)
         items.append(
             {"slug": slug, **{k: v for k, v in localized.items() if k != "body_html"}}
@@ -458,10 +460,11 @@ def list_articles(locale: str = None):
 
 
 def get_article(slug: str, locale: str = None):
-    from app.marketing.seo_i18n import localize_article
+    from app.marketing.seo_i18n import article_available, localize_article
     from app.services.i18n_service import get_locale
 
     article = SEO_ARTICLES.get(slug)
-    if article is None:
+    loc = locale or get_locale()
+    if article is None or not article_available(slug, loc):
         return None
-    return localize_article(article, slug, locale or get_locale())
+    return localize_article(article, slug, loc)

@@ -108,8 +108,9 @@ class TestSignupValidacion:
         assert tenant.plan == 'free'
         assert tenant.billing_exempt is False
         assert tenant.legal_aceptado_at is not None
-        assert tenant.legal_privacidad_version == '2026-08'
-        assert tenant.legal_condiciones_version == '2026-08'
+        from app.services.signup_service import LEGAL_CONDICIONES_VERSION, LEGAL_PRIVACIDAD_VERSION
+        assert tenant.legal_privacidad_version == LEGAL_PRIVACIDAD_VERSION
+        assert tenant.legal_condiciones_version == LEGAL_CONDICIONES_VERSION
         assert (tenant.modulos_activos or {}).get('fichaje_operario') is True
         assert (tenant.modulos_activos or {}).get('onboarding') is True
         assert (tenant.modulos_activos or {}).get('registro_jornada') is True

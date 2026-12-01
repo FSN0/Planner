@@ -5,9 +5,10 @@
     {% set meta_description = _('seo.alta.description') %}
     {% set canonical_path = url_for('marketing.alta') %}
     {% include "components/_marketing_seo_head.html" %}
-    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.3/css/all.min.css">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/marketing.css') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/marketing.css') }}?v=20261201b">
 </head>
 <body class="marketing-page">
     <header class="mkt-nav">
@@ -17,78 +18,87 @@
         {% include "components/_marketing_nav.html" %}
     </header>
 
-    <section class="mkt-section" style="max-width: 560px; margin: 0 auto;">
-        <div class="mkt-section-header">
-            <h2>{{ _('alta.heading') }}</h2>
-            <p>
-                {{ _('alta.sub') }}
-                <strong><span id="preview-sub">{{ _('alta.preview_placeholder') }}</span>.{{ base_domain }}</strong>.
-            </p>
-            <p style="color:#64748b;font-size:.9rem;margin-top:.35rem;">{{ _('alta.email_note') }}</p>
-        </div>
+    <section class="mkt-form-wrap mkt-alta">
+        <h1>{{ _('alta.heading') }}</h1>
+        <p class="mkt-alta-sub">
+            {{ _('alta.sub') }}
+            <strong><span id="preview-sub">{{ _('alta.preview_placeholder') }}</span>.{{ base_domain }}</strong>.
+        </p>
+        <ol class="mkt-alta-steps" aria-label="{{ _('Qué pasa después') }}">
+            <li>{{ _('Te mandamos un enlace a tu correo.') }}</li>
+            <li>{{ _('Lo abres y se crea tu espacio al momento.') }}</li>
+            <li>{{ _('Entras con datos de ejemplo y una guía paso a paso.') }}</li>
+        </ol>
+        <p class="mkt-field-hint" style="margin:-.9rem 0 1.4rem;">{{ _('alta.email_note') }}</p>
 
         {% with messages = get_flashed_messages(with_categories=true) %}
           {% if messages %}
             {% for category, message in messages %}
-              <div class="alert alert-{{ category }}" style="margin-bottom: 1rem;">{{ message }}</div>
+              <div class="mkt-alert mkt-alert-{{ category if category != 'error' else 'danger' }}" role="alert">{{ message }}</div>
             {% endfor %}
           {% endif %}
         {% endwith %}
 
-        <form method="POST" class="mkt-hero-card" style="text-align: left;">
+        <form method="POST" class="mkt-alta-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <label class="font-weight-bold">{{ _('alta.company_name') }}</label>
-            <input type="text" name="nombre_empresa" id="nombre_empresa" class="form-control mb-3" required
-                   value="{{ form.get('nombre_empresa', '') }}" placeholder="{{ _('Construcciones López') }}">
 
-            <label class="font-weight-bold">{{ _('alta.subdomain') }}</label>
-            <div class="input-group mb-3">
-                <input type="text" name="subdominio" id="subdominio" class="form-control" required
+            <label for="nombre_empresa">{{ _('alta.company_name') }}</label>
+            <input type="text" name="nombre_empresa" id="nombre_empresa" required maxlength="120"
+                   value="{{ form.get('nombre_empresa', '') }}" placeholder="{{ _('Construcciones López') }}"
+                   autocomplete="organization">
+
+            <label for="subdominio">{{ _('alta.subdomain') }}</label>
+            <div class="mkt-input-group">
+                <input type="text" name="subdominio" id="subdominio" required
                        pattern="[a-z0-9][a-z0-9-]{1,30}[a-z0-9]"
                        value="{{ form.get('subdominio', '') }}" placeholder="lopez"
-                       autocapitalize="none" autocomplete="off">
-                <div class="input-group-append">
-                    <span class="input-group-text">.{{ base_domain }}</span>
-                </div>
+                       autocapitalize="none" autocomplete="off" spellcheck="false"
+                       aria-describedby="subdominio-hint">
+                <span class="mkt-input-suffix">.{{ base_domain }}</span>
             </div>
+            <p class="mkt-field-hint mkt-sub-status" id="subdominio-status" aria-live="polite" hidden></p>
+            <p class="mkt-field-hint" id="subdominio-hint">{{ _('Minúsculas, números y guiones. Es la dirección con la que entraréis todos.') }}</p>
 
-            <label class="font-weight-bold">{{ _('alta.admin_email') }}</label>
-            <input type="email" name="admin_email" class="form-control mb-3" required
+            <label for="admin_email">{{ _('alta.admin_email') }}</label>
+            <input type="email" name="admin_email" id="admin_email" required
                    value="{{ form.get('admin_email', '') }}"
                    autocapitalize="none" autocomplete="username">
 
-            <label class="font-weight-bold">{{ _('Contraseña') }}</label>
-            <input type="password" name="admin_password" class="form-control mb-3" required
+            <label for="admin_password">{{ _('Contraseña') }}</label>
+            <input type="password" name="admin_password" id="admin_password" required
+                   minlength="8" autocomplete="new-password" aria-describedby="password-hint">
+            <p class="mkt-field-hint" id="password-hint">{{ _('Mínimo 8 caracteres.') }}</p>
+
+            <label for="admin_password2">{{ _('alta.password2') }}</label>
+            <input type="password" name="admin_password2" id="admin_password2" required
                    minlength="8" autocomplete="new-password">
 
-            <label class="font-weight-bold">{{ _('alta.password2') }}</label>
-            <input type="password" name="admin_password2" class="form-control mb-3" required
-                   minlength="8" autocomplete="new-password">
-
-            <div class="mb-2">
+            <div class="mkt-check">
                 <label>
-                    <input type="checkbox" name="acepta_privacidad" value="1" required>
-                    {{ _('alta.privacy_1') }}
-                    <a href="{{ mkt_url('marketing.legal', slug='privacidad') }}" target="_blank">{{ _('alta.privacy_2') }}</a>
+                    <input type="checkbox" name="acepta_privacidad" value="1" required
+                           {% if form.get('acepta_privacidad') %}checked{% endif %}>
+                    <span>{{ _('alta.privacy_1') }}
+                    <a href="{{ mkt_url('marketing.legal', slug='privacidad') }}" target="_blank">{{ _('alta.privacy_2') }}</a></span>
                 </label>
             </div>
-            <div class="mb-2">
+            <div class="mkt-check">
                 <label>
-                    <input type="checkbox" name="acepta_condiciones" value="1" required>
-                    {{ _('alta.terms_1') }}
-                    <a href="{{ mkt_url('marketing.legal', slug='condiciones') }}" target="_blank">{{ _('alta.terms_2') }}</a>
+                    <input type="checkbox" name="acepta_condiciones" value="1" required
+                           {% if form.get('acepta_condiciones') %}checked{% endif %}>
+                    <span>{{ _('alta.terms_1') }}
+                    <a href="{{ mkt_url('marketing.legal', slug='condiciones') }}" target="_blank">{{ _('alta.terms_2') }}</a></span>
                 </label>
             </div>
-            <div class="mb-4">
+            <div class="mkt-check">
                 <label>
                     <input type="checkbox" name="acepta_comunicaciones" value="1"
                            {% if form.get('acepta_comunicaciones') %}checked{% endif %}>
-                    {{ _('alta.marketing_1') }}
+                    <span>{{ _('alta.marketing_1') }}</span>
                 </label>
-                <p style="color:#64748b;font-size:.85rem;margin:.35rem 0 0 1.5rem;">{{ _('alta.marketing_hint') }}</p>
+                <p class="mkt-field-hint mkt-check-hint">{{ _('alta.marketing_hint') }}</p>
             </div>
 
-            <button type="submit" class="mkt-btn mkt-btn-primary" style="width: 100%;">{{ _('hero.cta_primary') }}</button>
+            <button type="submit" class="mkt-btn mkt-btn-primary mkt-alta-submit">{{ _('hero.cta_primary') }}</button>
         </form>
     </section>
 
@@ -136,6 +146,30 @@
         refrescarPreview();
       });
       refrescarPreview();
+
+      // Disponibilidad del subdominio en vivo (antes solo se sabía al enviar).
+      var estado = document.getElementById('subdominio-status');
+      var timer = null, ultimo = '';
+      function comprobar() {
+        var v = (sub.value || '').trim();
+        if (!estado || v === ultimo) return;
+        ultimo = v;
+        if (v.length < 3) { estado.hidden = true; return; }
+        fetch({{ mkt_url('marketing.alta_disponible')|tojson }} + '?s=' + encodeURIComponent(v), {credentials: 'same-origin'})
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) {
+            if (!d || (sub.value || '').trim() !== v) return;
+            estado.hidden = false;
+            estado.textContent = (d.ok ? '✓ ' : '') + d.msg;
+            estado.classList.toggle('is-ok', !!d.ok);
+            estado.classList.toggle('is-bad', !d.ok);
+          })
+          .catch(function () {});
+      }
+      function programar() { clearTimeout(timer); timer = setTimeout(comprobar, 400); }
+      nombre.addEventListener('input', programar);
+      sub.addEventListener('input', programar);
+      if (sub.value) comprobar();
     })();
     </script>
     {% include "components/_cookie_banner.html" %}

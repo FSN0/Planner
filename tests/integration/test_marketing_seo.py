@@ -27,7 +27,11 @@ class TestMarketingOrigin:
 class TestCanonicalHead:
 
     def test_home_www_canonica_es_apex(self, client):
-        html = client.get('/', headers=WWW).get_data(as_text=True)
+        # www redirige (301) al apex: una sola URL canónica para Google.
+        resp = client.get('/', headers=WWW)
+        assert resp.status_code == 301
+        assert resp.headers['Location'].startswith('https://signaplan.com/')
+        html = client.get('/', headers=MKT).get_data(as_text=True)
         assert 'rel="canonical" href="https://signaplan.com/"' in html
         assert 'href="https://www.signaplan.com/"' not in html
 
@@ -48,7 +52,8 @@ class TestCanonicalHead:
 class TestSitemapRobots:
 
     def test_sitemap_locs_en_apex(self, client):
-        resp = client.get('/sitemap.xml', headers=WWW)
+        assert client.get('/sitemap.xml', headers=WWW).status_code == 301
+        resp = client.get('/sitemap.xml', headers=MKT)
         assert resp.status_code == 200
         body = resp.get_data(as_text=True)
         assert '<loc>https://signaplan.com/</loc>' in body
@@ -140,3 +145,24 @@ class TestLocaleNoindex:
         )
         assert resp.status_code in (301, 302)
         assert resp.headers.get('X-Robots-Tag') == 'noindex, nofollow'
+
+
+class TestIdiomasYSubdominios:
+    def test_guia_sin_traducir_no_existe_en_otros_idiomas(self, client):
+        assert client.get('/recursos/erp-constructoras-gratis', headers=MKT).status_code == 200
+        assert client.get('/en/recursos/erp-constructoras-gratis', headers=MKT).status_code == 404
+        body = client.get('/sitemap.xml', headers=MKT).get_data(as_text=True)
+        assert '<loc>https://signaplan.com/recursos/erp-constructoras-gratis</loc>' in body
+        assert '/en/recursos/erp-constructoras-gratis' not in body
+
+    def test_subdominio_cliente_no_indexable(self, tenant_client):
+        resp = tenant_client.get('/robots.txt')
+        assert 'Disallow: /' in resp.get_data(as_text=True)
+        assert 'Allow: /' not in resp.get_data(as_text=True)
+        assert 'noindex' in tenant_client.get('/auth/login').headers.get('X-Robots-Tag', '')
+
+    def test_alta_disponible(self, client):
+        ok = client.get('/alta/disponible?s=empresa-libre-xyz', headers=MKT).get_json()
+        assert ok['ok'] is True
+        bad = client.get('/alta/disponible?s=admin', headers=MKT).get_json()
+        assert bad['ok'] is False

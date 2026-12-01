@@ -83,10 +83,12 @@
                 <a href="{{ mkt_url('marketing.recurso', slug='cuadrante-personal-obra') }}"><strong>{{ _('landing.guide.cuadrante') }}</strong></a>
                 <span>{{ _('landing.guide.cuadrante_sub') }}</span>
             </li>
+            {% if current_locale == 'es' %}{# guía solo en español #}
             <li>
                 <a href="{{ mkt_url('marketing.recurso', slug='erp-constructoras-gratis') }}"><strong>{{ _('landing.guide.erp') }}</strong></a>
                 <span>{{ _('landing.guide.erp_sub') }}</span>
             </li>
+            {% endif %}
             <li>
                 <a href="{{ mkt_url('marketing.recurso', slug='inspeccion-trabajo-construccion') }}"><strong>{{ _('landing.guide.inspeccion') }}</strong></a>
                 <span>{{ _('landing.guide.inspeccion_sub') }}</span>
@@ -95,10 +97,12 @@
                 <a href="{{ mkt_url('marketing.recurso', slug='software-constructoras') }}"><strong>{{ _('landing.guide.software') }}</strong></a>
                 <span>{{ _('landing.guide.software_sub') }}</span>
             </li>
+            {% if current_locale == 'es' %}{# guía solo en español #}
             <li>
                 <a href="{{ mkt_url('marketing.recurso', slug='programa-para-constructoras') }}"><strong>{{ _('landing.guide.programa') }}</strong></a>
                 <span>{{ _('landing.guide.programa_sub') }}</span>
             </li>
+            {% endif %}
         </ul>
         <p style="margin-top:1.25rem;">
             <a href="{{ mkt_url('marketing.recursos_index') }}">{{ _('landing.all_guides') }}</a>

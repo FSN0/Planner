@@ -1980,5 +1980,13 @@
   "Editar todo": "Editar tudo",
   "Fijo para Administrador": "Fixo para Administrador",
   "Capacidad": "Capacidade",
-  "Capacidad especial: se activa o no": "Capacidade especial: ativa ou não"
+  "Capacidad especial: se activa o no": "Capacidade especial: ativa ou não",
+  "Qué pasa después": "O que acontece a seguir",
+  "Te mandamos un enlace a tu correo.": "Enviamos-lhe um link por e-mail.",
+  "Lo abres y se crea tu espacio al momento.": "Abra-o e o seu espaço é criado de imediato.",
+  "Entras con datos de ejemplo y una guía paso a paso.": "Entra com dados de exemplo e um guia passo a passo.",
+  "Minúsculas, números y guiones. Es la dirección con la que entraréis todos.": "Minúsculas, números e hífenes. É o endereço que toda a equipa vai usar.",
+  "Mínimo 8 caracteres.": "Mínimo 8 caracteres.",
+  "Ese subdominio ya está en uso. Prueba con otro.": "Esse subdomínio já está em uso. Experimente outro.",
+  "Disponible": "Disponível"
 }

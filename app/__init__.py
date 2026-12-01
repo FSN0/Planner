@@ -285,6 +285,17 @@ def create_app():
             pass
 
     @app.after_request
+    def _noindex_tenant_hosts(response):
+        """Los espacios de cada empresa (soltec.signaplan.com…) no deben salir en Google."""
+        try:
+            from app.services.tenant_domain_service import is_marketing_host, normalize_host
+            if not is_marketing_host(normalize_host(request.host)):
+                response.headers.setdefault('X-Robots-Tag', 'noindex, nofollow')
+        except Exception:
+            pass
+        return response
+
+    @app.after_request
     def _set_content_language(response):
         """Idioma real de la respuesta (SEO + cookie si vino de /en/...)."""
         try:

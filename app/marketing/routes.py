@@ -167,6 +167,22 @@ def alta():
     )
 
 
+@marketing_bp.route('/alta/disponible')
+@limiter.limit('30 per minute')
+def alta_disponible():
+    """Comprobación en vivo del subdominio mientras se rellena el alta (no reserva nada)."""
+    _require_marketing()
+    from app.services.signup_service import SignupError, _subdominio_ocupado, validar_subdominio
+
+    try:
+        sub = validar_subdominio(request.args.get('s'))
+    except SignupError as exc:
+        return jsonify({'ok': False, 'msg': str(exc)})
+    if _subdominio_ocupado(sub):
+        return jsonify({'ok': False, 'msg': translate('Ese subdominio ya está en uso. Prueba con otro.')})
+    return jsonify({'ok': True, 'msg': translate('Disponible')})
+
+
 @marketing_bp.route('/alta/estado')
 @limiter.limit('30 per minute')
 def alta_estado():
@@ -492,12 +508,15 @@ def recurso(slug):
     article = get_article(slug, get_locale())
     if not article:
         abort(404)
+    from app.marketing.seo_i18n import article_available
+    from app.services.i18n_service import SUPPORTED_LOCALES
     legal = _legal_entity()
     return render_template(
         'marketing/recursos_articulo.html',
         current_year=datetime.utcnow().year,
         slug=slug,
         article=article,
+        hreflang_locales=[loc for loc in SUPPORTED_LOCALES if article_available(slug, loc)],
         contact_email=legal.get('email'),
     )
 
@@ -535,6 +554,9 @@ def solucion(slug):
 @marketing_bp.route('/robots.txt')
 def robots_txt():
     from app.services.seo_origin_service import marketing_url
+    if not is_marketing_host(normalize_host(request.host)):
+        # Subdominio de un cliente: nada que indexar (la web pública vive en el apex).
+        return Response("User-agent: *\nDisallow: /\n", mimetype='text/plain')
     sitemap = marketing_url('/sitemap.xml')
     body = (
         "User-agent: *\n"
@@ -570,8 +592,10 @@ def sitemap_xml():
         paths.append((f'/legal/{slug}', '0.3', 'yearly', None))
     for s in list_solutions():
         paths.append((f"/soluciones/{s['slug']}", '0.85', 'monthly', s.get('updated')))
-    for a in list_articles():
-        paths.append((f"/recursos/{a['slug']}", '0.65', 'monthly', a.get('updated')))
+    from app.marketing.seo_i18n import article_available
+    for a in list_articles(DEFAULT_LOCALE):
+        locs = [loc for loc in SUPPORTED_LOCALES if article_available(a['slug'], loc)]
+        paths.append((f"/recursos/{a['slug']}", '0.65', 'monthly', a.get('updated'), locs))
 
     def loc_url(path, locale):
         return base + marketing_path(path, locale)
@@ -581,15 +605,17 @@ def sitemap_xml():
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"',
         '        xmlns:xhtml="http://www.w3.org/1999/xhtml">',
     ]
-    for path, prio, freq, lastmod in paths:
-        for locale in SUPPORTED_LOCALES:
+    for entry in paths:
+        path, prio, freq, lastmod = entry[:4]
+        locales = entry[4] if len(entry) > 4 else SUPPORTED_LOCALES
+        for locale in locales:
             parts.append('  <url>')
             parts.append(f'    <loc>{loc_url(path, locale)}</loc>')
             if lastmod:
                 parts.append(f'    <lastmod>{lastmod}</lastmod>')
             parts.append(f'    <changefreq>{freq}</changefreq>')
             parts.append(f'    <priority>{prio}</priority>')
-            for alt in SUPPORTED_LOCALES:
+            for alt in locales:
                 parts.append(
                     f'    <xhtml:link rel="alternate" hreflang="{alt}" '
                     f'href="{loc_url(path, alt)}"/>'

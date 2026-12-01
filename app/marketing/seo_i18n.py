@@ -63,6 +63,16 @@ def _apply_overlay(out: dict, overlay: dict, keys: tuple) -> None:
         out['faq'] = [dict(entry) for entry in overlay['faq']]
 
 
+def article_available(slug: str, locale: str) -> bool:
+    """Una guía solo se publica en un idioma si tiene traducción (o es el original, es).
+
+    Servir el texto en español bajo /en/, /fr/ o /pt/ es contenido duplicado
+    y engaña a Google con lang/hreflang.
+    """
+    loc = _norm_locale(locale)
+    return loc == 'es' or slug in (ARTICLES.get(loc) or {})
+
+
 def localize_article(article: dict, slug: str, locale: str) -> dict:
     """Copy *article* and overlay the translation for *slug* / *locale*."""
     out = _copy_item(article)

@@ -295,13 +295,18 @@ def locale_href(target_locale, path=None):
     return marketing_path(path or '/', target_locale)
 
 
-def hreflang_links(path=None):
-    """Pares (hreflang, path) incluyendo x-default."""
+def hreflang_links(path=None, locales=None):
+    """Pares (hreflang, path) incluyendo x-default.
+
+    locales: idiomas en los que existe la página (p. ej. una guía sin traducir).
+    """
     if path is None and has_request_context():
         path = request.path
     path = path or '/'
     links = []
     for code in SUPPORTED_LOCALES:
+        if locales is not None and code not in locales:
+            continue
         links.append((code, marketing_path(path, code)))
     links.append(('x-default', marketing_path(path, DEFAULT_LOCALE)))
     return links

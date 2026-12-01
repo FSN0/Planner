@@ -18,7 +18,7 @@
 <meta name="robots" content="index,follow,max-image-preview:large">
 {% endif %}
 <link rel="canonical" href="{{ _canon }}">
-{% for code, alt_path in hreflang_links(_path) %}
+{% for code, alt_path in hreflang_links(_path, hreflang_locales|default(none)) %}
 <link rel="alternate" hreflang="{{ code }}" href="{{ marketing_url(alt_path) }}">
 {% endfor %}
 <link rel="icon" href="{{ url_for('static', filename='img/brand/favicon-48.png') }}?v=20260807f" type="image/png" sizes="48x48">
