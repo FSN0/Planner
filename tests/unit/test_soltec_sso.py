@@ -61,7 +61,9 @@ def _claims(**overrides):
 @pytest.fixture(autouse=True)
 def _sso_config():
     _USED_JTIS.clear()
-    with patch(
+    # Sin Redis: se prueba el respaldo en memoria (Redis guardaría los jti
+    # entre ejecuciones de la suite).
+    with patch('redis.from_url', side_effect=ConnectionError('sin redis en test')), patch(
         'app.services.soltec_sso_service.soltec_sso_enabled',
         return_value=True,
     ), patch(

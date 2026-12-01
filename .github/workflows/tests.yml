@@ -2,9 +2,9 @@ name: Tests CI
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [ main, develop, VERSION_SAAS ]
   pull_request:
-    branches: [ main, develop ]
+    branches: [ main, develop, VERSION_SAAS ]
 
 jobs:
   test:

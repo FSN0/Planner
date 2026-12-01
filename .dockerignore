@@ -39,3 +39,7 @@ coverage.xml
 # --- Sistema ---
 .DS_Store
 Thumbs.db
+
+# Volcados de base de datos: nunca en la imagen
+*.sql
+*.sql.gz
