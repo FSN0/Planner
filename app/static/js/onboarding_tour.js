@@ -2740,6 +2740,9 @@
     setTimeout(focusTimeline, 280);
   }
 
+  // Recorrido por la Auditoría de fichajes (pantalla v2: indicadores, pestañas,
+  // cola de casos y panel de detalle). Sustituye al de la pantalla antigua
+  // (secciones plegables «Desviaciones / Sin planificar / Ausencias»).
   function makeAuditWalkthroughSteps(opts) {
     opts = opts || {};
     var S = opts.startStep || 10;
@@ -2762,178 +2765,76 @@
         run();
       };
     }
-    function reloadAfterResolve() {
-      var st = loadState() || {};
-      if (typeof opts.reloadHref === 'function') return opts.reloadHref(st);
-      if (st.chapter === 'fichajes') return '/sync/auditoria?tour=fichajes&mode=solo';
-      return '/sync/auditoria?tour=fichaje&continue=1';
+    function showTab(name) {
+      var tab = qs('.aud-tab[data-tab="' + name + '"]');
+      if (tab && !tab.classList.contains('is-active')) {
+        try { tab.click(); } catch (e) { /* ignore */ }
+      }
     }
 
-    var resolveN = S;
-    var introN = includeResolve ? S + 1 : S;
-    var desvN = introN + 1;
-    var paraN = desvN + 1;
-    var ausN = paraN + 1;
-    var histN = ausN + 1;
-    var corrN = histN + 1;
-    var doneN = corrN + 1;
-
+    var n = S;
     var out = [];
+    var kpiN = n++;
+    var tabsN = n++;
+    var caseN = n++;
+    var resolveN = includeResolve ? n++ : null;
+    var marcaN = n++;
+    var doneN = n;
 
+    out.push({
+      when: band(kpiN),
+      selector: '#audKpiPorResolver, .aud-kpis',
+      title: 'Lo que pide tu decisión',
+      body: '<strong>Por resolver</strong> cuenta los casos en los que el fichaje no cuadra con el cuadrante: alguien fichó sin estar planificado, en otra obra, o no fichó. Las <strong>pelotitas rojas</strong> del tablero acaban aquí.',
+      progress: prefix + ' · auditoría',
+      nextLabel: 'Siguiente →',
+      onNext: go(tabsN),
+    });
+    out.push({
+      when: band(tabsN),
+      selector: '.aud-tabs',
+      title: 'Cuatro vistas',
+      body: '<strong>Por resolver</strong>: la cola de casos. <strong>Hoy</strong>: quién ha fichado y quién falta. <strong>Cumplimiento</strong>: % de jornadas correctas por persona. <strong>Historial</strong>: lo que ya se decidió y quién.',
+      progress: prefix + ' · vistas',
+      nextLabel: 'Siguiente →',
+      onShow: function () { showTab('resolver'); },
+      onNext: go(caseN),
+    });
+    out.push({
+      when: band(caseN),
+      selector: 'tr.aud-case, #audColaBody, .aud-tabs',
+      title: 'Un caso',
+      body: function () {
+        return qs('tr.aud-case')
+          ? 'Cada fila es un caso: quién, qué día, en qué obra y qué ha pasado (<em>No fichó</em>, <em>Fue a otra obra</em>, <em>Sin planificar</em>…). Pulsa una fila para ver el detalle con sus marcas.'
+          : 'Ahora no hay casos pendientes. Cuando alguien fiche fuera del cuadrante, aparecerá aquí una fila con quién, qué día, en qué obra y qué ha pasado.';
+      },
+      progress: prefix + ' · casos',
+      nextLabel: 'Siguiente →',
+      onShow: function () { showTab('resolver'); },
+      onNext: go(includeResolve ? resolveN : marcaN),
+    });
     if (includeResolve) {
       out.push({
         when: band(resolveN),
-        manualTarget: true,
-        title: 'Cómo resolverlo',
-        body: 'Elige una acción sobre la fila de quien acabas de fichar.',
+        selector: '.js-audit-resolve, tr.aud-case, .aud-tabs',
+        title: 'Resolver',
+        body: 'Desde el caso eliges qué hacer: <strong>Aceptar fichaje</strong>, <strong>Aceptar cambio de obra</strong>, <strong>Confirmar falta</strong> o <strong>Quitar de la obra</strong>. Queda registrado quién lo decidió. No hace falta hacerlo ahora.',
         progress: prefix + ' · resolver',
-        waitClick: true,
-        nextLabel: 'Ya lo resolví →',
-        onShow: function () {
-          var info = resolveAuditTourSection();
-          var advanced = false;
-          function goNextSections() {
-            if (advanced) return;
-            advanced = true;
-            var st = loadState() || {};
-            st.step = introN;
-            st.auditResolved = true;
-            if (info && info.kind) st.auditKind = info.kind;
-            saveState(st);
-            setTimeout(function () {
-              window.location.href = reloadAfterResolve();
-            }, 700);
-          }
-          highlightAuditParacaidista(function (btn, buttons) {
-            var list = (buttons && buttons.length) ? buttons : (btn ? [btn] : []);
-            list.forEach(function (b) {
-              b.addEventListener('click', goNextSections, true);
-            });
-          });
-          if (ui.card) {
-            var h = ui.card.querySelector('h3');
-            var p = ui.card.querySelector('p');
-            if (info && info.kind === 'desviaciones') {
-              if (h) h.textContent = t('Desviaciones: tres acciones');
-              if (p) {
-                p.innerHTML =
-                  t('<strong>Mover</strong>: cambia el cuadrante a la obra del fichaje.') + '<br>' +
-                  t('<strong>+ Añadir</strong>: mantiene la planificada y añade la del fichaje.') + '<br>' +
-                  t('<strong>Ignorar</strong>: oculta la alerta sin tocar el plan.');
-              }
-            } else if (info && info.kind === 'paracaidistas') {
-              if (h) h.textContent = t('Sin planificar: dos acciones');
-              if (p) {
-                p.innerHTML =
-                  t('<strong>Aceptar</strong>: asigna oficialmente a esa obra.') + '<br>' +
-                  t('<strong>Ignorar</strong>: oculta la alerta sin cambiar el cuadrante.');
-              }
-            } else if (info && info.kind === 'ausencias') {
-              if (h) h.textContent = t('Ausencias: qué puedes hacer');
-              if (p) {
-                p.innerHTML =
-                  t('<strong>Ausencia</strong>: confirma que no vino (el plan se mantiene).') + '<br>' +
-                  t('<strong>Falta</strong>: quita la planificación de ese día.') + '<br>' +
-                  t('<strong>Ignorar</strong>: oculta la alerta sin cambios.');
-              }
-            }
-          }
-        },
-        onNext: function () {
-          var st = loadState() || {};
-          st.step = introN;
-          st.auditResolved = true;
-          saveState(st);
-          window.location.href = reloadAfterResolve();
-        },
+        nextLabel: 'Siguiente →',
+        onNext: go(marcaN),
       });
     }
-
     out.push({
-      when: band(introN),
-      modal: true,
-      title: 'Tour de la auditoría',
-      body: 'Te voy a hacer un tour completo por la auditoría de fichajes: las secciones, el histórico y cómo corregir una marca. Solo te he pedido una acción en la alerta que acabas de resolver; el resto es para que sepas qué hay en cada sitio.',
-      progress: prefix + ' · tour',
-      nextLabel: 'Empezar el tour →',
-      onShow: function () {
-        clearTargets();
-        placeHole(null);
-        placeCardModal();
-      },
-      onNext: go(desvN),
-    });
-
-    [
-      { n: desvN, kind: 'desviaciones', progress: prefix + ' · desviaciones' },
-      { n: paraN, kind: 'paracaidistas', progress: prefix + ' · sin planificar' },
-      { n: ausN, kind: 'ausencias', progress: prefix + ' · ausencias' },
-    ].forEach(function (sec) {
-      out.push({
-        when: band(sec.n),
-        manualTarget: true,
-        title: AUDIT_SECTION_COPY[sec.kind].title,
-        body: AUDIT_SECTION_COPY[sec.kind].body,
-        progress: sec.progress,
-        nextLabel: 'Siguiente →',
-        onShow: function () { explainAuditSection(sec.kind); },
-        onNext: go(sec.n + 1),
-      });
-    });
-
-    out.push({
-      when: band(histN),
-      manualTarget: true,
-      title: 'Histórico global',
-      body: 'Aquí quedan las decisiones ya resueltas, como la de quien acabas de fichar. No hace falta pulsar ninguna fila ahora: si algún día quieres el detalle, el clic en la persona abre la actividad del día.',
-      progress: prefix + ' · histórico',
-      nextLabel: 'Siguiente →',
-      onShow: function () {
-        clearTargets();
-        openAuditHistoricoSection();
-        var toggle = qs('[data-tour="audit-historico-toggle"]');
-        var root = qs('[data-tour="audit-historico"]');
-        setTimeout(function () {
-          var row = findHistoricoTourRow();
-          var target = row || toggle || root;
-          if (!target) {
-            placeHole(null);
-            placeCardModal();
-            return;
-          }
-          if (row) row.classList.add('sp-tour-target', 'sp-tour-highlight-user');
-          else target.classList.add('sp-tour-target');
-          try { target.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
-          placeHole(target);
-          placeCardOutside(target);
-        }, 280);
-      },
-      onNext: go(corrN),
-    });
-
-    out.push({
-      when: band(corrN),
-      manualTarget: true,
-      title: 'Registrar / corregir marca',
-      body: 'Arriba a la derecha, <strong>Registrar / corregir marca</strong> sirve para añadir o cambiar un fichaje a mano (hora, obra, persona). No hace falta usarlo ahora: solo recuérdalo.',
+      when: band(marcaN),
+      selector: '[data-tour="audit-corregir-marca"]',
+      title: 'Corregir una marca',
+      body: 'Si alguien olvidó fichar o fichó mal, aquí añades o corriges la marca a mano. Queda en el registro con tu nombre y el motivo.',
       progress: prefix + ' · corregir',
-      nextLabel: 'Completar tutorial →',
-      onShow: function () {
-        clearTargets();
-        var btn = qs('[data-tour="audit-corregir-marca"]');
-        if (btn) {
-          try { btn.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
-          btn.classList.add('sp-tour-target');
-          placeHole(btn);
-          placeCardNear(btn);
-        } else {
-          placeHole(null);
-          placeCardModal();
-        }
-      },
+      nextLabel: 'Terminar',
+      ifMissing: 'skip',
       onNext: go(doneN),
     });
-
     out.push({
       when: function () {
         var st = loadState() || {};
@@ -2943,7 +2844,6 @@
       body: '',
       onShow: function () { onFinish(); },
     });
-
     return out;
   }
 
@@ -3850,7 +3750,7 @@
         },
         selector: '[data-tour="nav-auditoria-fichajes"]',
         title: 'Auditoría de fichajes',
-        body: 'Pulsa <strong>Auditoría fichajes</strong> en el menú (sección Jornada). Ahí revisas fichajes sin planificar, desviaciones y ausencias.',
+        body: 'Pulsa <strong>Auditoría fichajes</strong> en el menú (sección Operaciones). Ahí revisas los fichajes que no cuadran con el cuadrante.',
         progress: 'Fichaje · menú',
         waitClick: true,
         advanceTo: 9,
@@ -3869,13 +3769,12 @@
         },
         manualTarget: true,
         title: 'Qué es la auditoría',
-        body: 'Aquí caen las marcas que hay que mirar: fichaje sin planificar (pelotita roja) o en una obra distinta a la del cuadrante. No es un castigo: es el sitio para aceptar, mover o ignorar.',
+        body: 'Aquí caen las marcas que hay que mirar: fichaje sin planificar (pelotita roja) o en una obra distinta a la del cuadrante. No es un castigo: es el sitio donde decides qué vale.',
         progress: 'Fichaje · auditoría',
         nextLabel: 'Siguiente →',
         cardPlacement: 'away',
         onShow: function () {
-          highlightAuditSection();
-          var root = qs('[data-tour="audit-paracaidistas"], #collapseParacaidistas, main');
+          var root = qs('#audColaBody') || qs('.aud-kpis') || qs('main');
           if (root) placeCardOutside(root);
         },
         onNext: function () {
@@ -6835,7 +6734,7 @@
         },
         selector: '[data-tour="nav-auditoria-fichajes"]',
         title: 'Auditoría de fichajes',
-        body: 'Pulsa <strong>Auditoría fichajes</strong> en el menú (sección Jornada). Ahí resolvemos el desvío.',
+        body: 'Pulsa <strong>Auditoría fichajes</strong> en el menú (sección Operaciones). Ahí resolvemos el desvío.',
         progress: 'Fichajes · menú',
         waitClick: true,
         advanceTo: 13,
@@ -6852,12 +6751,11 @@
           return pathIs(/\/sync\/auditoria/) && (st.chapter === 'fichajes') &&
             (st.step || 0) >= 13 && (st.step || 0) < 14;
         },
-        selector: '[data-tour="audit-desviaciones"], [data-tour="audit-paracaidistas"], .auditoria-section, main',
+        selector: 'tr.aud-case, #audColaBody, .aud-kpis, main',
         title: 'Tu fichaje en auditoría',
-        body: 'Abrimos la sección donde ha caído tu fichaje de Oficina (desviación o sin planificar) y te explicamos cuál es.',
+        body: 'Tu fichaje de Oficina no estaba en el cuadrante, así que aparece como un caso por resolver. Te enseño cómo se lee y se resuelve.',
         progress: 'Fichajes · auditoría',
         nextLabel: 'Siguiente →',
-        onShow: function () { highlightAuditSection(); },
         onNext: function () {
           var st = loadState() || {};
           st.step = 14;
