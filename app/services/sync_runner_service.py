@@ -53,9 +53,24 @@ def run_auto_sync_obras(modo='Automático'):
     try:
         service = get_sync_adapter()
         diff = service.get_diff_obras()
-        nuevas_limpias = [o for o in diff['nuevas'] if not o.get('warn_jefe') and not o.get('warn_encargado')]
-        act_limpias = [o for o in diff['actualizadas'] if not o.get('warn_jefe') and not o.get('warn_encargado')]
-        errores = (len(diff['nuevas']) - len(nuevas_limpias)) + (len(diff['actualizadas']) - len(act_limpias))
+        # Antes, una obra con jefe o encargado sin emparejar se saltaba entera cada
+        # noche: no se creaba (y los fichajes en ella quedaban sin obra) ni se
+        # actualizaba. Ahora se crea/actualiza igual y solo queda vacío (o como
+        # estaba) el responsable que no se resuelve; se avisa en el log.
+        nuevas_limpias = list(diff['nuevas'])
+        act_limpias = list(diff['actualizadas'])
+        pendientes_resp = []
+        for o in nuevas_limpias + act_limpias:
+            faltan = []
+            if o.get('warn_jefe'):
+                faltan.append(f"jefe «{o.get('jefe_odoo_raw') or '?'}»")
+                o['jefe_obra_id'] = None
+            if o.get('warn_encargado'):
+                faltan.append(f"encargado «{o.get('enc_odoo_raw') or '?'}»")
+                o['encargado_id'] = None
+            if faltan:
+                pendientes_resp.append(f"{o.get('codigo') or o.get('odoo_id')}: {', '.join(faltan)}")
+        errores = len(pendientes_resp)  # visible en ámbar en el Centro Odoo
 
         for obj in nuevas_limpias:
             f_inicio = datetime.strptime(obj['fecha_inicio'], "%Y-%m-%d").date() if obj.get('fecha_inicio') else None
@@ -105,7 +120,14 @@ def run_auto_sync_obras(modo='Automático'):
                 obra.fecha_fin = ahora.date()
                 obra.fecha_importacion = ahora
 
-        detalle = f"Sync automática obras. {errores} omitida(s) por responsables sin resolver." if errores else "Sync automática obras completada."
+        if pendientes_resp:
+            detalle = (
+                f"Sync automática obras completada. {len(pendientes_resp)} con responsable sin emparejar "
+                "(se deja vacío o como estaba; revisar en Odoo o en la ficha de la persona): "
+                + '; '.join(pendientes_resp[:40])
+            )
+        else:
+            detalle = "Sync automática obras completada."
         db.session.add(SyncLog(
             fecha=ahora, tipo='Obras', modo=modo,
             nuevos=len(nuevas_limpias), actualizados=len(act_limpias),
