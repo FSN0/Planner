@@ -301,6 +301,12 @@ def flush_notification_queues():
         )
 
         def _run(_tenant_data):
+            try:
+                from app.services.laboral_altas_service import avisar_pendientes
+                avisar_pendientes()
+            except Exception:
+                app.logger.exception('Altas laborales: aviso por correo')
+                db.session.rollback()
             n_deb = flush_debounce_due()
             n_dig = flush_digest_for_hour()
             if n_deb or n_dig:

@@ -74,17 +74,9 @@ def run_auto_sync_obras(modo='Automático'):
 
         for obj in nuevas_limpias:
             f_inicio = datetime.strptime(obj['fecha_inicio'], "%Y-%m-%d").date() if obj.get('fecha_inicio') else None
-            from app.services.obra_estado_service import (
-                ESTADO_EN_GARANTIA,
-                ESTADO_PENDIENTE,
-            )
-            # Ejecución nueva → Pendiente (oficina activa). Garantía → ya planificable.
-            estado_in = obj.get('estado') or ESTADO_PENDIENTE
-            estado = (
-                ESTADO_EN_GARANTIA
-                if estado_in == ESTADO_EN_GARANTIA
-                else ESTADO_PENDIENTE
-            )
+            from app.services.obra_estado_service import estado_para_obra_nueva
+            # Ejecución nueva → Pendiente (oficina activa). Garantía / contratadas → tal cual.
+            estado = estado_para_obra_nueva(obj.get('estado'))
             db.session.add(Obra(
                 external_ids={'odoo': str(obj['odoo_id'])},
                 codigo=obj['codigo'], nombre=obj['nombre'],

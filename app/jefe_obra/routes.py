@@ -62,6 +62,9 @@ def panel():
     )
     from app.services.fleet_overview_service import flota_hoy_para_panel
     ctx['flota_hoy'] = flota_hoy_para_panel(current_user)
+    # Obras pre-contratadas / contratadas de su alcance por fecha de inicio
+    from app.services.proximos_inicios_service import proximos_inicios_obra
+    ctx['proximos_inicios'] = proximos_inicios_obra(current_user)
     return render_template('jefe_panel.html', **ctx)
 
 

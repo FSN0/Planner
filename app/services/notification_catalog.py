@@ -39,6 +39,9 @@ NOTIFICATION_EVENTS = (
     ('sol_resuelta', 'Solicitud resuelta', 'Solicitudes',
      MODE_IMMEDIATE, (RECIPIENT_JEFE, RECIPIENT_TRABAJADOR, RECIPIENT_REQUESTER),
      DELIVERY_MODES, 'email_sol_resuelta'),
+    # Laboral
+    ('laboral_alta', 'Alta en obra: enviar documentación a la plataforma', 'Laboral',
+     MODE_DEBOUNCE, (RECIPIENT_LABORAL,), DELIVERY_MODES, None),
     # Jornada
     ('desvio_fichaje', 'Desvío de fichaje (plan ≠ real)', 'Jornada',
      MODE_DEBOUNCE, (RECIPIENT_JEFE,), DELIVERY_MODES, None),
@@ -105,6 +108,12 @@ DEFAULT_HORA_LIMITE_ENTRADA = '08:30'
 
 # Texto de ayuda (tooltip) por evento: qué correo es y cuándo salta.
 EVENT_HELP = {
+    'laboral_alta': (
+        'Avisa a Laboral cuando entra personal en una obra por una solicitud '
+        '(y, si está activado, por asignación directa), para que envíe la '
+        'documentación a la plataforma de acceso. El aviso queda también en '
+        'Solicitudes → Laboral.'
+    ),
     'asignacion': (
         'Avisa cuando se asigna personal a una obra. '
         'Si el modo es «Agrupar», junta varios cambios de la misma sesión en un solo correo.'

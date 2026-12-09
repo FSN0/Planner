@@ -421,6 +421,7 @@ def catalog_definitions(ctx: dict) -> dict[str, dict]:
             'badge': int(ctx.get('pending_notifications') or 0),
             'badge_personal': int(ctx.get('pending_solicitudes_personal') or 0),
             'badge_vehiculos': int(ctx.get('pending_solicitudes_vehiculos') or 0),
+            'badge_laboral': int(ctx.get('pending_solicitudes_laboral') or 0),
         },
         ITEM_AUSENCIAS: {
             'id': ITEM_AUSENCIAS,
@@ -795,6 +796,7 @@ def item_is_available(item_id: str, user, ctx: dict) -> bool:
         return (
             user_can(user, 'solicitudes', 'r')
             or user_can(user, 'solicitudes_vehiculos', 'r')
+            or user_can(user, 'solicitudes_laboral', 'r')
         )
     if item_id == ITEM_AUSENCIAS:
         return user_can(user, 'ausencias', 'r')

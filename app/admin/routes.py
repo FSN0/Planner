@@ -682,17 +682,25 @@ def import_obras_confirm():
 def solicitudes_list():
     can_personal = can_view_solicitudes_personal(current_user)
     can_flota = can_view_solicitudes_flota(current_user)
-    if not can_personal and not can_flota:
+    can_laboral = user_can(current_user, 'solicitudes_laboral', 'r')
+    if not can_personal and not can_flota and not can_laboral:
         flash(translate('No tienes permiso para ver solicitudes.'), 'danger')
         return redirect(url_for('main.dashboard'))
 
-    seccion = request.args.get('seccion', 'personal')
-    if seccion not in ('personal', 'vehiculos'):
-        seccion = 'personal'
-    if seccion == 'vehiculos' and not can_flota:
-        seccion = 'personal'
-    elif seccion == 'personal' and not can_personal and can_flota:
-        seccion = 'vehiculos'
+    # Cada pestaña según su permiso; si piden una que no ven, la primera que sí.
+    visibles = [sec for sec, ok in (
+        ('personal', can_personal), ('vehiculos', can_flota), ('laboral', can_laboral)) if ok]
+    seccion = request.args.get('seccion') or visibles[0]
+    if seccion not in visibles:
+        seccion = visibles[0]
+    tabs_ctx = dict(
+        can_tab_personal=can_personal,
+        can_tab_vehiculos=can_flota,
+        can_tab_laboral=can_laboral,
+    )
+
+    if seccion == 'laboral':
+        return _solicitudes_laboral_view(tabs_ctx)
 
     # Por defecto el buzón muestra lo que hay que atender (igual que el badge del menú).
     estado = request.args.get('estado', 'abiertas')
@@ -743,6 +751,7 @@ def solicitudes_list():
             estados_posibles=estados_posibles,
             tipos_posibles=tipos_posibles,
             can_resolve_vehiculo=can_resolve_vehiculo,
+            **tabs_ctx,
         )
 
     # --- SECCIÓN PERSONAL (default) ---
@@ -860,7 +869,57 @@ def solicitudes_list():
         can_resolve_vehiculo=can_resolve_vehiculo,
         solicitudes_inbox_vacio=solicitudes_inbox_vacio,
         tiene_jefes=tiene_jefes,
+        **tabs_ctx,
     )
+
+
+def _solicitudes_laboral_view(tabs_ctx):
+    """Pestaña Laboral: altas en obra con documentación por enviar a la plataforma."""
+    from app.models import AltaLaboral
+    from app.services.laboral_altas_service import altas_directas_activas, listar
+
+    estado = request.args.get('estado', AltaLaboral.ESTADO_PENDIENTE)
+    if estado not in (AltaLaboral.ESTADO_PENDIENTE, AltaLaboral.ESTADO_ENVIADA, 'todas'):
+        estado = AltaLaboral.ESTADO_PENDIENTE
+    obra_id = request.args.get('obra_id')
+    obra_seleccionada = Obra.query.get(int(obra_id)) if obra_id and obra_id.isdigit() else None
+    altas = listar(estado, obra_id=obra_seleccionada.id if obra_seleccionada else None)
+    return render_template(
+        'admin_solicitudes_list.html',
+        seccion='laboral',
+        solicitudes=[],
+        solicitudes_vehiculo=[],
+        altas_laborales=altas,
+        estado_filtro=estado,
+        obra_filtro=obra_seleccionada,
+        date_filtro=None,
+        stats={},
+        can_marcar_laboral=user_can(current_user, 'solicitudes_laboral', 'w'),
+        altas_directas=altas_directas_activas(),
+        **tabs_ctx,
+    )
+
+
+@admin_bp.route('/solicitudes-laboral/<int:alta_id>/marcar', methods=['POST'])
+@login_required
+@permission_required('solicitudes_laboral', 'w')
+def solicitud_laboral_marcar(alta_id):
+    """Marca un alta como documentación enviada (o la vuelve a pendiente)."""
+    from app.models import AltaLaboral
+    from app.services.laboral_altas_service import marcar
+
+    alta = AltaLaboral.query.get_or_404(alta_id)
+    enviada = (request.form.get('enviada') or '1') == '1'
+    marcar(alta, enviada, current_user)
+    db.session.commit()
+    if enviada:
+        flash(translate('Documentación marcada como enviada.'), 'success')
+    else:
+        flash(translate('Alta devuelta a pendiente.'), 'info')
+    nxt = request.form.get('next') or ''
+    if not nxt.startswith('/') or nxt.startswith('//'):
+        nxt = url_for('admin.solicitudes_list', seccion='laboral')
+    return redirect(nxt)
 
 
 @admin_bp.route('/solicitudes-vehiculo/<int:solicitud_id>')
@@ -2801,6 +2860,9 @@ def panel():
     # Flota hoy (en lugar de un segundo bloque de solicitudes): uso y avisos ITV/seguro.
     from app.services.fleet_overview_service import flota_hoy_para_panel
     ctx['flota_hoy'] = flota_hoy_para_panel(current_user)
+    # Obras pre-contratadas / contratadas por fecha de inicio (previsión de personal)
+    from app.services.proximos_inicios_service import proximos_inicios_obra
+    ctx['proximos_inicios'] = proximos_inicios_obra(current_user)
     return render_template("admin_panel.html", **ctx)
 
 
@@ -4332,6 +4394,7 @@ def api_planificador_resources():
     if obras_ids and user_panel_mode(current_user, PANEL_PLANIFICADOR) == 'office' and not jefe_id:
         q = q.filter(Obra.id.in_(obras_ids))
     obras = q.all()
+    from app.services.obra_estado_service import obra_estado_previo_inicio
 
     worker_ids = _planificador_worker_ids_from_request()
     if worker_ids and win_start and win_end:
@@ -4347,6 +4410,8 @@ def api_planificador_resources():
         "fecha_inicio": obra.fecha_inicio.strftime("%Y-%m-%d") if obra.fecha_inicio else "",
         "fecha_fin": obra.fecha_fin.strftime("%d/%m/%y") if obra.fecha_fin else "",
         "fecha_fin_iso": obra.fecha_fin.strftime("%Y-%m-%d") if obra.fecha_fin else "",
+        "estado": obra.estado or "",
+        "previa_inicio": obra_estado_previo_inicio(obra.estado),
     } for obra in obras]
     
     return jsonify(resources)
@@ -4698,6 +4763,24 @@ def api_planificador_events():
 
     # MARCADOR FIN DE OBRA
     obras_objs = Obra.query.filter(Obra.id.in_(obras_ids)).all()
+    # OBRA AÚN NO INICIADA (pre-contratada / contratada): fila tramada hasta su
+    # fecha de inicio; desde ese día, calendario normal. Id estable y rango fijo
+    # para que al desplazar la ventana no se duplique ni se quede corto.
+    from app.services.obra_estado_service import obra_estado_previo_inicio
+    for o in obras_objs:
+        if not obra_estado_previo_inicio(o.estado):
+            continue
+        prev_end = o.fecha_inicio or date(2100, 1, 1)
+        events.append({
+            "id": f"obra_previa_inicio_{o.id}",
+            "resourceId": str(o.id),
+            "start": (prev_end - timedelta(days=3650)).strftime("%Y-%m-%d"),
+            "end": prev_end.strftime("%Y-%m-%d"),
+            "type": "background",
+            "content": "",
+            "className": "obra-previa-inicio",
+            "worker_id": "SYSTEM",
+        })
     for o in obras_objs:
         if o.fecha_fin:
             events.append({

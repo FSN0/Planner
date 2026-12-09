@@ -809,6 +809,30 @@
     z-index: 0 !important; pointer-events: none !important; 
 }
 
+/* Obra pre-contratada / contratada: fila tramada y algo más oscura hasta su
+   fecha de inicio (desde ese día, calendario normal). */
+.vis-item.vis-background.obra-previa-inicio {
+    background-color: rgba(100, 116, 139, 0.16) !important;
+    background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(71, 85, 105, 0.20) 0 2px,
+        transparent 2px 9px
+    ) !important;
+    border: 0 !important;
+    border-right: 2px solid rgba(37, 99, 235, 0.55) !important;
+    z-index: 0 !important;
+    pointer-events: none !important;
+}
+.planif-group-previa a { color: #475569 !important; }
+.planif-badge-previa {
+    display: inline-block;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.25);
+    color: #334155;
+    font-weight: 600;
+}
+
 /* POPOVER del operario seleccionado */
 #worker-popover,
 .planificador-worker-popover {

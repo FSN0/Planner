@@ -526,3 +526,30 @@ body.aud-hoy-drawer-resizing * { cursor: ns-resize !important; }
 /* v2.0 — Aviso de dato desfasado en la tarjeta de cumplimiento */
 .aud-kpi-stale { display: block; margin-top: .3rem; font-size: .68rem; font-weight: 600; color: #b45309; background: #fffbeb; border: 1px solid #fde68a; border-radius: 7px; padding: .2rem .45rem; }
 .aud-kpi-stale a { color: #92400e; text-decoration: underline; }
+
+/* Sin planificar: persona | última asignación | este día | próxima | acción */
+.aud-sp-head,
+.aud-sp-row { grid-template-columns: minmax(140px, 200px) 1fr minmax(120px, 0.8fr) 1fr auto; }
+.aud-sp-act {
+  margin-top: 0.2rem; height: 3px; width: 100%; max-width: 120px;
+  background: #e2e8f0; border-radius: 2px; overflow: hidden;
+}
+.aud-sp-act span { display: block; height: 100%; max-width: 100%; background: #64748b; }
+.aud-sp-acc { display: flex; justify-content: flex-end; }
+.aud-sp-acc .aud-pill { font-size: 0.7rem; white-space: nowrap; text-decoration: none; }
+.aud-hoy-chip--ausente { background: #eff6ff; border-color: #bfdbfe; }
+.aud-hoy-chip--ausente .aud-hoy-chip-st { color: #1d4ed8; }
+.aud-hoy-chip--parcial { background: #fff; }
+.aud-sp-resumen {
+  display: flex; align-items: center; gap: 0.6rem; margin: 0 0 0.5rem;
+  font-size: 0.78rem; color: var(--aud-muted);
+}
+.aud-sp-resumen b { color: var(--aud-ink); }
+.aud-sp-bar {
+  flex: 0 0 160px; height: 8px; border-radius: 4px; background: #fee2e2; overflow: hidden;
+}
+.aud-sp-bar span { display: block; height: 100%; background: #16a34a; }
+@media (max-width: 991px) {
+  .aud-sp-row { grid-template-columns: 1fr auto; }
+  .aud-sp-acc { grid-column: 1 / -1; justify-content: flex-start; }
+}

@@ -1,6 +1,6 @@
 {# templates/admin_solicitudes_list.html #}
 {% extends "base.html" %}
-{% block title %}{% if seccion == 'vehiculos' %}{{ _('Solicitudes de vehículos') }}{% else %}{{ _('Solicitudes de personal') }}{% endif %}{% endblock %}
+{% block title %}{% if seccion == 'vehiculos' %}{{ _('Solicitudes de vehículos') }}{% elif seccion == 'laboral' %}{{ _('Solicitudes · Laboral') }}{% else %}{{ _('Solicitudes de personal') }}{% endif %}{% endblock %}
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
@@ -60,23 +60,26 @@
     <div class="page-toolbar">
       <div class="page-toolbar-left">
         <h1 class="page-toolbar-title">
-          {% if seccion == 'vehiculos' %}{{ _('Solicitudes de vehículos') }}{% else %}{{ _('Solicitudes de personal') }}{% endif %}
+          {% if seccion == 'vehiculos' %}{{ _('Solicitudes de vehículos') }}{% elif seccion == 'laboral' %}{{ _('Altas en obra · documentación') }}{% else %}{{ _('Solicitudes de personal') }}{% endif %}
         </h1>
         <span class="page-toolbar-count">
-          {% if seccion == 'vehiculos' %}{{ solicitudes_vehiculo|length }}{% else %}{{ solicitudes|length }}{% endif %} {{ _('registros') }}
+          {% if seccion == 'vehiculos' %}{{ solicitudes_vehiculo|length }}{% elif seccion == 'laboral' %}{{ altas_laborales|length }}{% else %}{{ solicitudes|length }}{% endif %} {{ _('registros') }}
         </span>
       </div>
     </div>
 
     <div class="mb-2 d-flex" style="gap: 0.4rem;">
+      {% if can_tab_personal is not defined or can_tab_personal %}
       <a href="{{ url_for('admin.solicitudes_list', seccion='personal') }}"
-         class="btn-admin {% if seccion != 'vehiculos' %}btn-admin-primary{% else %}btn-admin-ghost{% endif %}"
+         class="btn-admin {% if seccion == 'personal' %}btn-admin-primary{% else %}btn-admin-ghost{% endif %}"
          style="font-size: 0.78rem;">
         <i class="fas fa-users mr-1"></i> {{ _('Personal') }}
         {% if pending_solicitudes_personal and pending_solicitudes_personal > 0 %}
           <span class="solicitudes-tab-badge" title="{{ _('Abiertas') }}">{{ pending_solicitudes_personal }}</span>
         {% endif %}
       </a>
+      {% endif %}
+      {% if can_tab_vehiculos is not defined or can_tab_vehiculos %}
       <a href="{{ url_for('admin.solicitudes_list', seccion='vehiculos') }}"
          class="btn-admin {% if seccion == 'vehiculos' %}btn-admin-primary{% else %}btn-admin-ghost{% endif %}"
          style="font-size: 0.78rem;">
@@ -85,6 +88,17 @@
           <span class="solicitudes-tab-badge" title="{{ _('Abiertas') }}">{{ pending_solicitudes_vehiculos }}</span>
         {% endif %}
       </a>
+      {% endif %}
+      {% if can_tab_laboral %}
+      <a href="{{ url_for('admin.solicitudes_list', seccion='laboral') }}"
+         class="btn-admin {% if seccion == 'laboral' %}btn-admin-primary{% else %}btn-admin-ghost{% endif %}"
+         style="font-size: 0.78rem;">
+        <i class="fas fa-id-card mr-1"></i> {{ _('Laboral') }}
+        {% if pending_solicitudes_laboral and pending_solicitudes_laboral > 0 %}
+          <span class="solicitudes-tab-badge" title="{{ _('Documentación pendiente de enviar') }}">{{ pending_solicitudes_laboral }}</span>
+        {% endif %}
+      </a>
+      {% endif %}
     </div>
 
     {% if seccion == 'personal' and resumen_estados is defined %}
@@ -107,6 +121,9 @@
     {% endif %}
 
     <section class="admin-panel admin-panel-flush admin-panel--no-header">
+      {% if seccion == 'laboral' %}
+      {% include "components/_solicitudes_laboral.html" %}
+      {% else %}
 
       {% if obra_filtro or date_filtro %}
       <div class="admin-filter-chips">
@@ -423,6 +440,7 @@
         {% endif %}
       {% endif %}
       {% endif %}
+      {% endif %}{# laboral #}
     </section>
   </main>
 </div>

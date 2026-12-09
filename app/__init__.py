@@ -49,9 +49,16 @@ if not event.contains(SASession, 'after_begin', _restore_tenant_search_path):
     event.listen(SASession, 'after_begin', _restore_tenant_search_path)
 
 
+def _install_laboral_altas():
+    # Altas para Laboral: escucha las asignaciones nuevas en cualquier sesión.
+    from app.services.laboral_altas_service import install
+    install()
+
+
 def create_app():
     from app.services.i18n_service import install_flask_flash_i18n
     install_flask_flash_i18n()
+    _install_laboral_altas()
 
     app = Flask(__name__)
     app.config.from_object(Config)
@@ -443,6 +450,7 @@ def create_app():
                 pending_notifications=0,
                 pending_solicitudes_personal=0,
                 pending_solicitudes_vehiculos=0,
+                pending_solicitudes_laboral=0,
                 unread_logs_count=0,
                 unread_laboral_count=0,
                 modulos_activos={},
@@ -475,6 +483,7 @@ def create_app():
         pending_count = 0
         pending_personal = 0
         pending_vehiculos = 0
+        pending_laboral = 0
         unread_logs_count = 0
         unread_laboral_count = 0
 
@@ -508,6 +517,7 @@ def create_app():
                     badges = count_open_solicitud_badges(current_user)
                     pending_personal = badges['personal']
                     pending_vehiculos = badges['vehiculos']
+                    pending_laboral = badges.get('laboral', 0)
                     pending_count = badges['total']
 
                     if logs_from_cache:
@@ -538,6 +548,7 @@ def create_app():
                 pending_count = 0
                 pending_personal = 0
                 pending_vehiculos = 0
+                pending_laboral = 0
                 unread_logs_count = 0
                 unread_laboral_count = 0
 
@@ -776,6 +787,7 @@ def create_app():
                     'pending_notifications': pending_count,
                     'pending_solicitudes_personal': pending_personal,
                     'pending_solicitudes_vehiculos': pending_vehiculos,
+                    'pending_solicitudes_laboral': pending_laboral,
                     'unread_logs_count': unread_logs_count,
                     'unread_laboral_count': unread_laboral_count,
                     'doc_errores': doc_errores,
@@ -787,6 +799,7 @@ def create_app():
                 pending_count = int(_badge_prefs.get('pending_notifications') or 0)
                 pending_personal = int(_badge_prefs.get('pending_solicitudes_personal') or 0)
                 pending_vehiculos = int(_badge_prefs.get('pending_solicitudes_vehiculos') or 0)
+                pending_laboral = int(_badge_prefs.get('pending_solicitudes_laboral') or 0)
                 unread_logs_count = int(_badge_prefs.get('unread_logs_count') or 0)
                 unread_laboral_count = int(_badge_prefs.get('unread_laboral_count') or 0)
                 doc_errores = int(_badge_prefs.get('doc_errores') or 0)
@@ -806,6 +819,7 @@ def create_app():
                     'pending_notifications': pending_count,
                     'pending_solicitudes_personal': pending_personal,
                     'pending_solicitudes_vehiculos': pending_vehiculos,
+                    'pending_solicitudes_laboral': pending_laboral,
                     'unread_logs_count': unread_logs_count,
                     'unread_laboral_count': unread_laboral_count,
                     'tenant_has_odoo': tenant_has_odoo,
@@ -841,6 +855,7 @@ def create_app():
             pending_notifications=pending_count,
             pending_solicitudes_personal=pending_personal,
             pending_solicitudes_vehiculos=pending_vehiculos,
+            pending_solicitudes_laboral=pending_laboral,
             unread_logs_count=unread_logs_count,
             unread_laboral_count=unread_laboral_count,
             modulos_activos=modulos_activos,

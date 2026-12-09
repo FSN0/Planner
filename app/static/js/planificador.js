@@ -1970,6 +1970,19 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (htmlStr) htmlStr += ' | ';
                 htmlStr += '<span style="color:#64748b; font-weight:bold;"><i class="fas fa-flag-checkered mr-1"></i> ' + t('Fin') + ': ' + group.fecha_fin + '</span>';
             }
+            if (group.previa_inicio) {
+                // Obra aún no iniciada: la fila sale tramada hasta su fecha de inicio.
+                var iniTxt = '';
+                if (group.fecha_inicio) {
+                    var mIni = moment(group.fecha_inicio, 'YYYY-MM-DD');
+                    if (mIni.isValid()) iniTxt = ' · ' + t('inicio') + ' ' + mIni.format('DD/MM/YY');
+                }
+                if (htmlStr) htmlStr += ' | ';
+                htmlStr += '<span class="planif-badge-previa" title="' +
+                    pmdEsc(t('Obra aún no iniciada: hasta su fecha de inicio la fila sale tramada')) + '">' +
+                    '<i class="far fa-calendar-alt"></i> ' + pmdEsc(t(group.estado || 'Contratada')) + pmdEsc(iniTxt) + '</span>';
+                container.classList.add('planif-group-previa');
+            }
             codeEl.innerHTML = htmlStr;
 
             var btn = document.createElement('div');
@@ -2600,6 +2613,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 fecha_fin: g.fecha_fin,
                 fecha_inicio: g.fecha_inicio || '',
                 fecha_fin_iso: g.fecha_fin_iso || '',
+                estado: g.estado || '',
+                previa_inicio: !!g.previa_inicio,
                 orden: index,
                 // R: solicitudes arriba; N: borrador nueva asignación abajo;
                 // W{id}: operarios (hecho+fantasma a la misma altura).
@@ -2663,6 +2678,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 fecha_fin: g.fecha_fin,
                 fecha_inicio: g.fecha_inicio || '',
                 fecha_fin_iso: g.fecha_fin_iso || '',
+                estado: g.estado || '',
+                previa_inicio: !!g.previa_inicio,
                 orden: orden0 + index,
                 subgroupStack: { R: true, N: true },
                 subgroupOrder: 'subgroupOrder',
@@ -3202,6 +3219,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     orden: index,
                     fecha_inicio: g.fecha_inicio || '',
                     fecha_fin_iso: g.fecha_fin_iso || '',
+                    estado: g.estado || '',
+                    previa_inicio: !!g.previa_inicio,
                     fecha_fin: g.fecha_fin,
                 });
             } else {
@@ -3212,6 +3231,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     fecha_fin: g.fecha_fin,
                     fecha_inicio: g.fecha_inicio || '',
                     fecha_fin_iso: g.fecha_fin_iso || '',
+                    estado: g.estado || '',
+                    previa_inicio: !!g.previa_inicio,
                     orden: index,
                 });
             }

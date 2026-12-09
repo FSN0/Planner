@@ -678,6 +678,44 @@ class Asignacion(db.Model):
         return f'<Asignacion Obra:{self.obra_id} User:{self.user_id} Fecha:{self.fecha}>'
 
 
+class AltaLaboral(db.Model):
+    """
+    Aviso a Laboral: un trabajador entra en una obra y hay que enviar su
+    documentación a la plataforma de acceso de esa obra.
+
+    Una fila por trabajador + obra + solicitud (o sin solicitud si viene de una
+    asignación directa). Las asignaciones posteriores solo amplían las fechas.
+    """
+    __tablename__ = 'altas_laborales'
+    ESTADO_PENDIENTE = 'PENDIENTE'
+    ESTADO_ENVIADA = 'ENVIADA'
+
+    id = db.Column(db.Integer, primary_key=True)
+    obra_id = db.Column(db.Integer, db.ForeignKey('obras.id', ondelete='CASCADE'), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    company_id = db.Column(db.Integer, db.ForeignKey('companies.id', ondelete='SET NULL'), nullable=True)
+    solicitud_id = db.Column(db.Integer, db.ForeignKey('solicitudes.id', ondelete='SET NULL'), nullable=True, index=True)
+    origen = db.Column(db.String(20), nullable=False, default='solicitud')  # solicitud | directa
+    fecha_inicio = db.Column(db.Date, nullable=False)
+    fecha_fin = db.Column(db.Date, nullable=False)
+    estado = db.Column(db.String(20), nullable=False, default='PENDIENTE', index=True)
+    enviada_por_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
+    enviada_at = db.Column(db.DateTime, nullable=True)
+    # Correo a Laboral ya encolado/enviado (lo hace la tarea periódica).
+    avisada_at = db.Column(db.DateTime, nullable=True, index=True)
+    created_at = db.Column(db.DateTime, default=_utc_now)
+    updated_at = db.Column(db.DateTime, default=_utc_now, onupdate=_utc_now)
+
+    obra = db.relationship('Obra')
+    trabajador = db.relationship('User', foreign_keys=[user_id])
+    company = db.relationship('Company')
+    solicitud = db.relationship('Solicitud')
+    enviada_por = db.relationship('User', foreign_keys=[enviada_por_id])
+
+    def __repr__(self):
+        return f'<AltaLaboral Obra:{self.obra_id} User:{self.user_id} {self.estado}>'
+
+
 class InerciaCorte(db.Model):
     """
     Corta la casa de un trabajador a partir de una fecha.
@@ -1435,8 +1473,10 @@ class EmailNotifQueue(db.Model):
     event_key = db.Column(db.String(64), nullable=False, index=True)
     mode = db.Column(db.String(16), nullable=False, index=True)  # debounce|digest
     recipient_user_id = db.Column(
-        db.Integer, db.ForeignKey('users.id'), nullable=False, index=True
+        db.Integer, db.ForeignKey('users.id'), nullable=True, index=True
     )
+    # Destinatario externo (sin usuario): «Otros correos» de la matriz.
+    recipient_email = db.Column(db.String(254), nullable=True)
     batch_key = db.Column(db.String(160), nullable=False, index=True)
     # {lines: [{summary, subject, body}], meta: {...}}
     payload = db.Column(db.JSON, nullable=False, default=dict)

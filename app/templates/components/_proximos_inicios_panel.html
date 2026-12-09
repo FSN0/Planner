@@ -1,0 +1,73 @@
+{# Módulo «Próximos inicios de obra» de los paneles de Inicio (un tercio de ancho).
+   Requiere proximos_inicios (proximos_inicios_service.proximos_inicios_obra). #}
+{% set pi = proximos_inicios %}
+{% set _avisos = (pi.vencidas or [])|length + (pi.sin_fecha or [])|length %}
+<section class="admin-panel dashboard-panel proximos-inicios" id="proximosInicios">
+  <div class="dashboard-panel-head">
+    <h2 class="admin-panel-title">{{ _('Próximos inicios') }}</h2>
+    {% if pi.proximas %}<span class="pi-count">{{ pi.proximas|length }}</span>{% endif %}
+  </div>
+
+  {% macro pi_row(i, vencida=False) %}
+    {% set o = i.obra %}
+    <li class="pi-row{% if vencida %} pi-row--vencida{% endif %}">
+      <div class="pi-date{% if vencida %} pi-date--vencida{% elif i.dias is not none and i.dias <= 7 %} pi-date--pronto{% endif %}">
+        {% if i.fecha %}
+          <span class="pi-date-mes">{{ _(i.mes_abbr) }}{% if i.anio != today.year %} {{ i.anio % 100 }}{% endif %}</span>
+          <span class="pi-date-dia">{{ i.dia }}</span>
+        {% else %}
+          <span class="pi-date-dia">?</span>
+        {% endif %}
+      </div>
+      <div class="pi-body">
+        <div class="pi-title" title="{{ o.nombre }}">{% if o.codigo %}<span class="pi-code">{{ o.codigo }}</span> {% endif %}{{ o.nombre }}</div>
+        <div class="pi-meta">
+          {% if vencida %}
+            <span class="pi-when pi-when--vencida">{{ _('Debía empezar hace 1 día') if i.dias == -1 else _('Debía empezar hace {n} días', n=-i.dias) }}</span>
+          {% elif i.dias is none %}
+            <span class="pi-when">{{ _('Sin fecha de inicio') }}</span>
+          {% elif i.dias == 0 %}
+            <span class="pi-when pi-when--hoy">{{ _('Empieza hoy') }}</span>
+          {% elif i.dias == 1 %}
+            <span class="pi-when pi-when--pronto">{{ _('Empieza mañana') }}</span>
+          {% else %}
+            <span class="pi-when{% if i.dias <= 7 %} pi-when--pronto{% endif %}">{{ _('En {n} días', n=i.dias) }}</span>
+          {% endif %}
+          <span class="pi-estado {{ 'pi-estado--pre' if i.es_pre else 'pi-estado--con' }}">{{ _(o.estado) }}</span>
+          {% if i.jefe_nombre %}<span class="pi-jefe" title="{{ _('Jefe de obra') }}"><i class="fas fa-user-tie"></i> {{ i.jefe_nombre }}</span>{% endif %}
+        </div>
+      </div>
+      <span class="pi-staff{% if not i.planificados %} pi-staff--none{% endif %}"
+            title="{{ _('{n} planificados', n=i.planificados) if i.planificados else _('Sin personal') }}">
+        <i class="fas fa-hard-hat"></i> {{ i.planificados or 0 }}
+      </span>
+    </li>
+  {% endmacro %}
+
+  {% if pi.proximas %}
+    <ul class="pi-list">
+      {% for i in pi.proximas %}{{ pi_row(i) }}{% endfor %}
+    </ul>
+  {% else %}
+    <div class="pi-empty">
+      <span class="pi-empty-icon"><i class="far fa-calendar-check"></i></span>
+      <div class="pi-empty-title">{{ _('Sin inicios previstos') }}</div>
+      <div class="pi-empty-text">{{ _('Ninguna obra contratada tiene fecha de inicio próxima.') }}</div>
+    </div>
+  {% endif %}
+
+  {% if _avisos %}
+  <details class="pi-more">
+    <summary>
+      <i class="fas fa-exclamation-triangle"></i>
+      {% if pi.vencidas %}{{ _('{n} con inicio ya pasado', n=pi.vencidas|length) }}{% endif %}
+      {% if pi.vencidas and pi.sin_fecha %} · {% endif %}
+      {% if pi.sin_fecha %}{{ _('{n} sin fecha de inicio', n=pi.sin_fecha|length) }}{% endif %}
+    </summary>
+    <ul class="pi-list">
+      {% for i in pi.vencidas %}{{ pi_row(i, vencida=True) }}{% endfor %}
+      {% for i in pi.sin_fecha %}{{ pi_row(i) }}{% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+</section>

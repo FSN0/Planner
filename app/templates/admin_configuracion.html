@@ -600,6 +600,14 @@
                             </span>
                             {% endif %}
                           </span>
+                          {% if ev.key not in target_events %}
+                          <input type="text" name="notif__{{ ev.key }}__extra"
+                                 class="form-control form-control-sm mt-1 notif-extra-emails"
+                                 value="{{ ev.extra|join(', ') }}"
+                                 placeholder="{{ _('Otros correos (separados por coma)') }}"
+                                 title="{{ _('Direcciones que reciben este aviso aunque no sean usuarios de la app') }}"
+                                 style="font-weight: normal; font-size: 0.75rem;">
+                          {% endif %}
                         </td>
                         <td>
                           <select name="notif__{{ ev.key }}__mode" class="admin-form-control">
@@ -635,6 +643,17 @@
                     </tbody>
                   </table>
                 </div>
+                {% if grp.name == 'Laboral' %}
+                <input type="hidden" name="laboral_altas_directas_present" value="1">
+                <label class="d-flex align-items-start mt-2" style="gap: 0.5rem; font-size: 0.8rem; font-weight: normal;">
+                  <input type="checkbox" name="laboral_altas_directas" value="1" class="mt-1"
+                         {% if notif_matrix.laboral_altas_directas %}checked{% endif %}>
+                  <span>
+                    {{ _('Avisar también de las asignaciones directas (hechas en el planificador sin solicitud)') }}
+                    <br><span class="text-muted">{{ _('Las altas salen en Solicitudes → Laboral. Quién ve esa pestaña se decide en Permisos por rol.') }}</span>
+                  </span>
+                </label>
+                {% endif %}
               </div>
               {% endfor %}
             </div>

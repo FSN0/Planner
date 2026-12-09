@@ -581,18 +581,10 @@ def commit_obras():
     
     try:
         # 1. Procesar Nuevas
-        from app.services.obra_estado_service import (
-            ESTADO_EN_GARANTIA,
-            ESTADO_PENDIENTE,
-        )
+        from app.services.obra_estado_service import estado_para_obra_nueva
         for obj in data.get('nuevas', []):
             fecha = datetime.strptime(obj['fecha_inicio'], "%Y-%m-%d").date() if obj.get('fecha_inicio') else None
-            estado_in = obj.get('estado') or ESTADO_PENDIENTE
-            estado = (
-                ESTADO_EN_GARANTIA
-                if estado_in == ESTADO_EN_GARANTIA
-                else ESTADO_PENDIENTE
-            )
+            estado = estado_para_obra_nueva(obj.get('estado'))
             nueva_obra = Obra(
                 external_ids={'odoo': str(obj['odoo_id'])},
                 codigo=obj['codigo'],
@@ -1309,7 +1301,7 @@ def auditoria_fichajes():
         seccion = (request.args.get('seccion') or '').strip()
         registro_id = request.args.get('registro_id', type=int)
         tab = (request.args.get('tab') or '').strip()
-        if tab not in ('resolver', 'hoy', 'cumplimiento', 'historial'):
+        if tab not in ('resolver', 'hoy', 'sin_planificar', 'cumplimiento', 'historial'):
             tab = 'historial' if seccion in ('historial', 'correcciones', 'odoo') else 'resolver'
 
         es_oficina = user_panel_mode(current_user, PANEL_AUDITORIA_FICHAJES) == 'office'
@@ -1438,6 +1430,38 @@ def auditoria_hoy():
     except Exception:
         current_app.logger.exception('Fallo al cargar roster de hoy')
         return jsonify({'success': False, 'error': translate('No se pudo cargar el día de hoy')}), 500
+
+
+@sync_bp.route('/auditoria/sin_planificar', methods=['GET'])
+@login_required
+def auditoria_sin_planificar():
+    """Personal propio (empresa principal) sin planificación en un día."""
+    from datetime import date as date_cls
+
+    from flask import current_app
+    from app.services.auditoria_sin_planificar_service import sin_planificar_dia
+    from app.utils.timezone_utils import today_local
+
+    if not _auditoria_accesible():
+        return jsonify({'success': False, 'error': translate('Acceso denegado')}), 403
+    try:
+        hoy = today_local()
+        raw = (request.args.get('fecha') or '').strip()[:10]
+        dia = hoy
+        if raw:
+            try:
+                dia = date_cls.fromisoformat(raw)
+            except ValueError:
+                dia = hoy
+        if dia > hoy:
+            dia = hoy
+        data = sin_planificar_dia(current_user, dia=dia, q=(request.args.get('q') or '').strip())
+        data['es_hoy'] = dia == hoy
+        data['hoy_calendario'] = hoy.isoformat()
+        return jsonify({'success': True, **data})
+    except Exception:
+        current_app.logger.exception('Fallo al cargar sin planificar')
+        return jsonify({'success': False, 'error': translate('No se pudo cargar la sección')}), 500
 
 
 @sync_bp.route('/auditoria/casos_dia', methods=['GET'])

@@ -32,6 +32,7 @@ PERMISSION_MODULES = (
     ('subcontratas', 'Subcontratas', 'Personal'),
     ('solicitudes', 'Solicitudes de personal', 'Personal'),
     ('solicitudes_vehiculos', 'Solicitudes de flota', 'Personal'),
+    ('solicitudes_laboral', 'Solicitudes · Laboral (documentación)', 'Personal'),
     ('ausencias', 'Ausencias', 'Personal'),
     ('documentacion', 'Documentación', 'Cumplimiento'),
     ('certificacion', 'Certificación de horario', 'Cumplimiento'),
@@ -103,6 +104,9 @@ SSO_READ_ONLY_MODULES = frozenset({'soltec_alta_odoo', 'soltec_portal'})
 
 ADMIN_LOCKED_MODULES = frozenset({'configuracion', 'permisos'})
 
+# Módulos que un rol custom NO hereda de los defaults de laboral.
+NO_INHERIT_MODULES = frozenset({'solicitudes_laboral'})
+
 # Defaults históricos adaptados al modelo nuevo
 # Admin: casi todo, excepto portal propio (fichaje/calendario/ausencias del operario).
 _DEFAULTS = {
@@ -137,6 +141,7 @@ _DEFAULTS = {
     },
     ROLE_LABORAL: {
         'inicio': frozenset('r'),
+        'solicitudes_laboral': frozenset('rw'),
         'ausencias': frozenset('rw'),
         'auditoria_fichajes': frozenset('rw'),
         'mapa_fichajes': frozenset('r'),
@@ -287,6 +292,10 @@ def default_actions(role: str, module: str) -> frozenset:
     module = normalize_module(module)
     role_map = _DEFAULTS.get(role)
     if role_map is None:
+        # Roles custom heredan los defaults de laboral, salvo los módulos que
+        # se conceden a mano desde Permisos.
+        if module in NO_INHERIT_MODULES:
+            return frozenset()
         role_map = _DEFAULTS.get(ROLE_LABORAL) or {}
     return frozenset(role_map.get(module, frozenset()))
 
@@ -333,6 +342,7 @@ MODULE_WRITE_HINTS = {
     'subcontratas': 'Crear / editar empresas',
     'solicitudes': 'Resolver solicitudes de personal (crear = planificar en modo solicitud)',
     'solicitudes_vehiculos': 'Resolver solicitudes de flota',
+    'solicitudes_laboral': 'Marcar la documentación como enviada a la plataforma',
     'ausencias': 'Crear / aprobar ausencias y conflictos',
     'auditoria_fichajes': 'Resolver incidencias y sincronizar',
     'mapa_fichajes': 'Solo consulta',

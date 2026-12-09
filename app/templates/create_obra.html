@@ -115,6 +115,8 @@
                 <label class="admin-form-label">{{ _('Estado') }}</label>
                 <select name="estado" class="form-control custom-select">
                   <option value="Pendiente" {% if est == 'Pendiente' %}selected{% endif %}>{{ _('Pendiente') }}</option>
+                  <option value="Pre-contratada" {% if est == 'Pre-contratada' %}selected{% endif %}>{{ _('Pre-contratada') }}</option>
+                  <option value="Contratada" {% if est == 'Contratada' %}selected{% endif %}>{{ _('Contratada') }}</option>
                   <option value="En Curso" {% if est == 'En Curso' %}selected{% endif %}>{{ _('En Curso') }}</option>
                   <option value="En Garantía" {% if est == 'En Garantía' %}selected{% endif %}>{{ _('En Garantía') }}</option>
                   <option value="Finalizada" {% if est == 'Finalizada' %}selected{% endif %}>{{ _('Finalizada') }}</option>

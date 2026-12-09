@@ -154,7 +154,7 @@
                       </span>
                     {% endif %}
                     {% if item['id'] == 'solicitudes' and item['badge'] and item['badge'] > 0 %}
-                      <span class="sidebar-badges" title="{{ _('Personal') }}: {{ item.get('badge_personal') or 0 }} · {{ _('Vehículos') }}: {{ item.get('badge_vehiculos') or 0 }}">
+                      <span class="sidebar-badges" title="{{ _('Personal') }}: {{ item.get('badge_personal') or 0 }} · {{ _('Vehículos') }}: {{ item.get('badge_vehiculos') or 0 }}{% if item.get('badge_laboral') %} · {{ _('Laboral') }}: {{ item.get('badge_laboral') }}{% endif %}">
                         <span class="sidebar-badge">{{ '99+' if item['badge'] > 99 else item['badge'] }}</span>
                       </span>
                     {% endif %}

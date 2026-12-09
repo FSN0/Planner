@@ -28,6 +28,7 @@ _ADMIN_RULES = (
     ('/admin/api/planificador/', 'planificador', 'r', {'POST': 'w'}),
     ('/admin/api/planificador/fichajes-estado', 'planificador', 'r', {}),
     ('/admin/solicitudes-vehiculo', 'solicitudes_vehiculos', 'r', {'POST': 'w'}),
+    ('/admin/solicitudes-laboral', 'solicitudes_laboral', 'r', {'POST': 'w'}),
     ('/admin/solicitudes', 'solicitudes', 'r', {'POST': 'w'}),
     ('/admin/ausencias', 'ausencias', 'r', {'POST': 'w'}),
     ('/admin/api/rate_worker', 'valoraciones', 'w', {'POST': 'w'}),
@@ -215,9 +216,10 @@ def path_allows_user(user) -> bool:
     module, action = matched
     if user_can(user, module, action):
         return True
-    # Buzón unificado: personal o flota
+    # Buzón unificado: personal o flota (o solo ver la pestaña Laboral)
     if module == 'solicitudes' and (
         user_can(user, 'solicitudes_vehiculos', action)
+        or (action == 'r' and user_can(user, 'solicitudes_laboral', 'r'))
     ):
         return True
     # Coches libres: módulo propio o lectura de flota
@@ -323,6 +325,9 @@ def enforce_rules(rules, *, redirect_to='main.dashboard', require_auth=True):
         return None
     # Misma lógica OR que path_allows_user (buzón / coches libres / ficha empresa)
     if module == 'solicitudes' and user_can(current_user, 'solicitudes_vehiculos', action):
+        return None
+    if (module == 'solicitudes' and action == 'r'
+            and user_can(current_user, 'solicitudes_laboral', 'r')):
         return None
     if module == 'vehiculos_libres' and user_can(current_user, 'vehiculos', 'r'):
         return None

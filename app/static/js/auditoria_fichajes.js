@@ -1,4 +1,4 @@
-/* Auditoría de fichajes: Por resolver / Hoy / Cumplimiento / Historial.
+/* Auditoría de fichajes: Por resolver / Hoy / Sin planificar / Cumplimiento / Historial.
  * Configuración y textos llegan en window.AUD_CFG (los pinta la plantilla). */
 (function () {
   'use strict';
@@ -20,6 +20,7 @@
     hoyData: null,
     hoyFecha: null, // YYYY-MM-DD; null = día calendario actual
     hoyDrawer: { userId: null, fecha: null, open: false },
+    sp: { loaded: false, data: null, fecha: null, filtro: '' },
     sel: null,
     cases: {},
     sort: { key: null, dir: 'asc' },
@@ -118,16 +119,17 @@
     state.hist.loaded = false;
     state.cumpLoaded = false;
     state.hoyLoaded = false;
+    state.sp.loaded = false;
   }
 
   function switchTab(name) {
-    if (['resolver', 'hoy', 'cumplimiento', 'historial'].indexOf(name) < 0) name = 'resolver';
+    if (['resolver', 'hoy', 'sin_planificar', 'cumplimiento', 'historial'].indexOf(name) < 0) name = 'resolver';
     state.tab = name;
     $$('.aud-tab').forEach(function (b) { b.classList.toggle('is-active', b.dataset.tab === name); });
     $$('.aud-panel').forEach(function (p) { p.hidden = p.dataset.panel !== name; });
     // El periodo no aplica al roster de hoy.
     var per = $('#audPeriodo');
-    if (per) per.hidden = name === 'hoy';
+    if (per) per.hidden = name === 'hoy' || name === 'sin_planificar';
     try {
       var url = new URL(window.location.href);
       url.searchParams.set('tab', name);
@@ -135,6 +137,7 @@
     } catch (e) { /* ignore */ }
     if (name !== 'hoy') closeHoyDrawer();
     if (name === 'hoy') loadHoy(false);
+    if (name === 'sin_planificar') loadSp(false);
     if (name === 'cumplimiento' && !state.cumpLoaded) loadCumplimiento();
     if (name === 'historial' && !state.hist.loaded) loadHistorial();
     if (name === 'resolver') {
@@ -148,6 +151,7 @@
     invalidateLazy();
     if (state.tab === 'resolver') applyColaFilters();
     else if (state.tab === 'hoy') loadHoy(true);
+    else if (state.tab === 'sin_planificar') loadSp(true);
     else if (state.tab === 'historial') {
       state.hist.page = 1;
       loadHistorial();
@@ -311,6 +315,166 @@
     html += '</div>';
     body.innerHTML = html;
     markHoyRowSelected();
+  }
+
+  /* ---------- Sin planificar (personal propio sin plan en el día) ---------- */
+
+  function fmtN(tpl, n) { return String(tpl || '').replace('{n}', n); }
+
+  function haceTxt(n) {
+    if (n === 1) return T.sp_ayer || 'ayer';
+    return fmtN(T.sp_hace || 'hace {n} días', n);
+  }
+
+  function enTxt(n) {
+    if (n === 1) return T.sp_manana || 'mañana';
+    return fmtN(T.sp_en || 'en {n} días', n);
+  }
+
+  function syncSpNav(data) {
+    var fecha = data.hoy || state.sp.fecha;
+    var cal = data.hoy_calendario || fecha;
+    state.sp.fecha = fecha;
+    var inp = $('#audSpFecha');
+    if (inp) { inp.value = fecha || ''; inp.max = cal || ''; }
+    var next = $('#audSpNext');
+    if (next) next.disabled = !!(data.es_hoy || (fecha && cal && fecha >= cal));
+    var goToday = $('#audSpToday');
+    if (goToday) goToday.hidden = !!data.es_hoy;
+    var hint = $('#audSpHint');
+    if (hint && data.hoy_txt) {
+      hint.textContent = data.laborable === false
+        ? (T.sp_no_laborable || '')
+        : (T.sp_hint || '{d}').replace('{d}', data.hoy_txt);
+    }
+  }
+
+  function loadSp(force) {
+    if (state.sp.loaded && !force) { renderSp(); return; }
+    var body = $('#audSpBody');
+    if (body) body.innerHTML = '<div class="aud-loading">' + escapeHtml(T.loading || 'Cargando…') + '</div>';
+    var params = { q: sharedQ() };
+    if (state.sp.fecha) params.fecha = state.sp.fecha;
+    getJson(U.sin_planificar, params).then(function (data) {
+      if (!data || !data.success) {
+        if (body) body.innerHTML = '<div class="aud-empty"><div class="aud-empty-title">' +
+          escapeHtml((data && data.error) || T.http_fail || 'Error') + '</div></div>';
+        return;
+      }
+      state.sp.data = data;
+      state.sp.loaded = true;
+      var cnt = $('#audSpTabCount');
+      if (cnt) {
+        var tot = data.totales || {};
+        cnt.textContent = (tot.disponible || 0) + (tot.ficho || 0);
+        cnt.classList.toggle('is-alert', (tot.ficho || 0) > 0);
+      }
+      syncSpNav(data);
+      renderSp();
+    }).catch(function () {
+      if (body) body.innerHTML = '<div class="aud-empty"><div class="aud-empty-title">' +
+        escapeHtml(T.network || 'Error de red') + '</div></div>';
+    });
+  }
+
+  function spObraChip(o, estado, extra) {
+    var titulo = (o.codigo ? o.codigo + ' · ' : '') + (o.obra || '—');
+    return '<div class="aud-hoy-chip aud-hoy-chip--' + estado + '">' +
+      '<span class="aud-hoy-chip-obra">' +
+      (o.obra_id ? linkHtml('obra', o.obra_id, titulo) : escapeHtml(titulo)) +
+      '</span><span class="aud-hoy-chip-st">' + extra + '</span></div>';
+  }
+
+  function renderSp() {
+    var data = state.sp.data;
+    var body = $('#audSpBody');
+    if (!body || !data) return;
+    var tot = data.totales || {};
+    var setN = function (id, n) { var el = $(id); if (el) el.textContent = n || 0; };
+    setN('#audSpFAll', tot.personas);
+    setN('#audSpFFicho', tot.ficho);
+    setN('#audSpFDisp', tot.disponible);
+    setN('#audSpFAus', tot.ausente);
+
+    var filas = (data.personas || []).filter(function (p) {
+      return !state.sp.filtro || p.estado === state.sp.filtro;
+    });
+    var html = '';
+    if (tot.internos) {
+      var plan = Math.max(0, tot.internos - (tot.personas || 0));
+      var pct = Math.round(plan * 100 / tot.internos);
+      html += '<div class="aud-sp-resumen">' +
+        '<div class="aud-sp-bar" title="' + plan + ' / ' + tot.internos + '">' +
+        '<span style="width:' + pct + '%"></span></div>' +
+        '<span><b>' + plan + '</b> ' + escapeHtml(T.sp_de || 'de') + ' <b>' + tot.internos + '</b> ' +
+        escapeHtml(T.sp_resumen || 'personas propias del cuadrante tienen obra este día') + ' (' + pct + '%)</span>' +
+        '</div>';
+    }
+    if (!filas.length) {
+      body.innerHTML = html + '<div class="aud-empty"><div class="aud-empty-title">' +
+        escapeHtml(T.sp_empty || 'Nadie sin planificar.') + '</div></div>';
+      return;
+    }
+    html += '<div class="aud-hoy-list aud-sp-list">';
+    html += '<div class="aud-hoy-head aud-sp-head" aria-hidden="true"><div></div>' +
+      '<div>' + escapeHtml(T.sp_ultima || 'Última asignación') + '</div>' +
+      '<div>' + escapeHtml(T.sp_hoy || 'Este día') + '</div>' +
+      '<div>' + escapeHtml(T.sp_proxima || 'Próxima') + '</div><div></div></div>';
+    filas.forEach(function (p) {
+      var tone = p.estado === 'ficho' ? ' is-problem' : (p.estado === 'ausente' ? ' is-parcial' : '');
+      html += '<div class="aud-hoy-row aud-sp-row' + tone + ' js-aud-sp-dia" data-user-id="' + p.user_id +
+        '" data-fecha="' + escapeHtml(p.fecha || data.hoy || '') + '" title="' +
+        escapeHtml(T.hoy_timeline || 'Ver historial del día') + '">';
+      // Persona
+      html += '<div class="aud-hoy-person">' + linkHtml('worker', p.user_id, p.nombre, 'aud-strong');
+      if (p.categoria) html += '<span class="aud-muted"> · ' + escapeHtml(p.categoria) + '</span>';
+      var d30 = Math.min(30, p.dias_30 || 0);
+      html += '<div class="aud-sp-act" title="' + escapeHtml(fmtN(T.sp_dias30, p.dias_30 || 0)) + '">' +
+        '<span style="width:' + Math.round(d30 * 100 / 22) + '%"></span></div>';
+      html += '</div>';
+      // Última
+      html += '<div class="aud-hoy-col"><div class="aud-hoy-col-label">' + escapeHtml(T.sp_ultima) + '</div><div class="aud-hoy-plazas">';
+      if (p.ultima) {
+        var extra = escapeHtml(p.ultima.fecha_txt + ' · ' + haceTxt(p.ultima.hace));
+        if (p.ultima.mas > 0) extra += ' · ' + escapeHtml(fmtN(T.sp_mas, p.ultima.mas));
+        html += spObraChip(p.ultima, p.ultima.hace > 14 ? 'sin_fichar' : 'parcial', extra);
+      } else {
+        html += '<span class="aud-muted">' + escapeHtml(T.sp_nunca || 'Nunca asignado') + '</span>';
+      }
+      html += '</div></div>';
+      // Este día
+      html += '<div class="aud-hoy-col"><div class="aud-hoy-col-label">' + escapeHtml(T.sp_hoy) + '</div><div class="aud-hoy-plazas">';
+      if (p.fichaje) {
+        html += spObraChip(p.fichaje, 'auditar',
+          escapeHtml((T.sp_ficho_en || 'Fichó en') + (p.fichaje.entrada ? ' · ' + p.fichaje.entrada : '')));
+      } else if (p.ausencia) {
+        html += '<div class="aud-hoy-chip aud-hoy-chip--ausente"><span class="aud-hoy-chip-obra">' +
+          escapeHtml(p.ausencia.tipo) + '</span><span class="aud-hoy-chip-st">' +
+          escapeHtml((T.sp_hasta || '{d}').replace('{d}', p.ausencia.hasta)) + '</span></div>';
+      } else {
+        html += '<div class="aud-hoy-chip aud-hoy-chip--ok"><span class="aud-hoy-chip-st">' +
+          escapeHtml(T.sp_disponible || 'Disponible') + '</span></div>';
+      }
+      html += '</div></div>';
+      // Próxima
+      html += '<div class="aud-hoy-col"><div class="aud-hoy-col-label">' + escapeHtml(T.sp_proxima) + '</div><div class="aud-hoy-plazas">';
+      if (p.proxima) {
+        html += spObraChip(p.proxima, 'parcial', escapeHtml(p.proxima.fecha_txt + ' · ' + enTxt(p.proxima.en)));
+      } else {
+        html += '<span class="aud-muted">' + escapeHtml(T.sp_sin_proxima || '—') + '</span>';
+      }
+      html += '</div></div>';
+      // Acción
+      html += '<div class="aud-sp-acc">';
+      if (p.estado !== 'ausente' && U.tablero) {
+        html += '<a class="aud-pill aud-pill--soft" href="' + escapeHtml(U.tablero) + '?selected_date=' +
+          encodeURIComponent(p.fecha || data.hoy || '') + '" target="_blank" rel="noopener">' +
+          '<i class="fas fa-calendar-plus"></i> ' + escapeHtml(T.sp_planificar || 'Planificar') + '</a>';
+      }
+      html += '</div></div>';
+    });
+    html += '</div>';
+    body.innerHTML = html;
   }
 
   function hoyMetricasHtml(m) {
@@ -1418,6 +1582,49 @@
       var dia = e.target.closest('.js-aud-dia');
       if (dia && window.PersonDayTimeline) {
         window.PersonDayTimeline.openModal(dia.dataset.userId, dia.dataset.fecha, TIMELINE_OPTS);
+      }
+    });
+
+    // Sin planificar: filtros, navegación por días y clic en fila → historial del día.
+    $$('.js-aud-sp-filtro').forEach(function (b) {
+      b.addEventListener('click', function () {
+        state.sp.filtro = b.dataset.spFiltro || '';
+        $$('.js-aud-sp-filtro').forEach(function (x) { x.classList.toggle('is-active', x === b); });
+        renderSp();
+      });
+    });
+    function spGo(fecha) {
+      state.sp.fecha = fecha;
+      state.sp.loaded = false;
+      loadSp(true);
+    }
+    var spPrev = $('#audSpPrev');
+    if (spPrev) spPrev.addEventListener('click', function () {
+      var base = state.sp.fecha || (state.sp.data && state.sp.data.hoy);
+      if (base) spGo(shiftIsoDate(base, -1));
+    });
+    var spNext = $('#audSpNext');
+    if (spNext) spNext.addEventListener('click', function () {
+      var base = state.sp.fecha || (state.sp.data && state.sp.data.hoy);
+      var max = (state.sp.data && state.sp.data.hoy_calendario) || base;
+      if (base && base < max) spGo(shiftIsoDate(base, 1));
+    });
+    var spFecha = $('#audSpFecha');
+    if (spFecha) spFecha.addEventListener('change', function () {
+      var v = (spFecha.value || '').trim();
+      if (!v) return;
+      var max = spFecha.max || v;
+      spGo(v > max ? max : v);
+    });
+    var spToday = $('#audSpToday');
+    if (spToday) spToday.addEventListener('click', function () {
+      spGo((state.sp.data && state.sp.data.hoy_calendario) || null);
+    });
+    document.addEventListener('click', function (e) {
+      if (e.target.closest('a, button, input')) return;
+      var row = e.target.closest('.js-aud-sp-dia');
+      if (row && window.PersonDayTimeline) {
+        window.PersonDayTimeline.openModal(row.dataset.userId, row.dataset.fecha, TIMELINE_OPTS);
       }
     });
 

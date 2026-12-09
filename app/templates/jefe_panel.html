@@ -3,7 +3,7 @@
 {% block body_class %}layout-admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261201j">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261209b">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/person_day_timeline.css') }}">
 {% endblock %}
 
@@ -112,30 +112,8 @@
         {% endif %}
       </section>
 
-      {% if flota_hoy %}
-      {% include "components/_flota_hoy_panel.html" %}
-      {% elif not user_assigns_direct %}
-      <section class="admin-panel dashboard-panel">
-        <div class="dashboard-panel-head">
-          <h2 class="admin-panel-title">{{ _('Solicitudes por estado') }}</h2>
-        </div>
-        <div class="dashboard-chart-row">
-          <div class="dashboard-chart-donut">
-            <canvas id="chartSolicitudes" height="140"></canvas>
-          </div>
-          <ul class="dashboard-legend">
-            {% for est, cnt in solicitudes_por_estado.items() %}
-            <li>
-              <span class="dashboard-legend-dot dashboard-legend-dot--{{ est|lower }}"></span>
-              <span>{{ _( {'PENDIENTE':'Pendiente','EN_PROCESO':'En proceso','CUMPLIDA':'Cumplida','CERRADA_PARCIAL':'Cerrada P.','DENEGADA':'Denegada','CANCELADA':'Cancelada'}.get(est, est) ) }}</span>
-              <strong>{{ cnt }}</strong>
-            </li>
-            {% else %}
-            <li class="text-muted small">{{ _('Sin solicitudes en tus obras') }}</li>
-            {% endfor %}
-          </ul>
-        </div>
-      </section>
+      {% if proximos_inicios %}
+      {% include "components/_proximos_inicios_panel.html" %}
       {% endif %}
 
       <section class="admin-panel dashboard-panel">
@@ -248,6 +226,32 @@
     </div>
 
     <div class="dashboard-bottom-grid">
+      {% if flota_hoy %}
+      {% include "components/_flota_hoy_panel.html" %}
+      {% elif not user_assigns_direct %}
+      <section class="admin-panel dashboard-panel">
+        <div class="dashboard-panel-head">
+          <h2 class="admin-panel-title">{{ _('Solicitudes por estado') }}</h2>
+        </div>
+        <div class="dashboard-chart-row">
+          <div class="dashboard-chart-donut">
+            <canvas id="chartSolicitudes" height="140"></canvas>
+          </div>
+          <ul class="dashboard-legend">
+            {% for est, cnt in solicitudes_por_estado.items() %}
+            <li>
+              <span class="dashboard-legend-dot dashboard-legend-dot--{{ est|lower }}"></span>
+              <span>{{ _( {'PENDIENTE':'Pendiente','EN_PROCESO':'En proceso','CUMPLIDA':'Cumplida','CERRADA_PARCIAL':'Cerrada P.','DENEGADA':'Denegada','CANCELADA':'Cancelada'}.get(est, est) ) }}</span>
+              <strong>{{ cnt }}</strong>
+            </li>
+            {% else %}
+            <li class="text-muted small">{{ _('Sin solicitudes en tus obras') }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </section>
+      {% endif %}
+
       {% if muestra_auditoria_fichajes %}
       <section class="admin-panel admin-panel-flush dashboard-panel">
         <div class="dashboard-panel-head dashboard-panel-head--padded">

@@ -65,6 +65,28 @@ def _config_to_key(event: str) -> str:
     return f'notif.{event}.to'[:50]
 
 
+def _config_extra_key(event: str) -> str:
+    return f'notif.{event}.extra'[:50]
+
+
+_EMAIL_RX = None
+
+
+def parse_extra_emails(raw) -> list[str]:
+    """«Otros correos» de un evento: direcciones sueltas separadas por coma,
+    punto y coma o espacios. Descarta lo que no parece un correo."""
+    import re
+    global _EMAIL_RX
+    if _EMAIL_RX is None:
+        _EMAIL_RX = re.compile(r'^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$')
+    out = []
+    for part in re.split(r'[\s,;]+', str(raw or '')):
+        part = part.strip().lower()
+        if part and _EMAIL_RX.match(part) and part not in out:
+            out.append(part)
+    return out
+
+
 def ensure_notif_queue_table():
     """Crea email_notif_queue en el schema actual del tenant si falta.
 
@@ -382,7 +404,17 @@ def get_event_settings(event_key: str) -> dict:
         mode = default_mode if default_mode in allowed else MODE_OFF
     raw_to = get_tenant_config(_config_to_key(key), default=None)
     recipients = _parse_recipients_raw(raw_to, default_to)
-    return {'mode': mode, 'recipients': recipients, 'allowed_modes': allowed}
+    extra = parse_extra_emails(get_tenant_config(_config_extra_key(key), default='') or '')
+    return {'mode': mode, 'recipients': recipients, 'allowed_modes': allowed, 'extra': extra}
+
+
+def set_event_extra_emails(event_key: str, raw) -> None:
+    key = normalize_event_key(event_key)
+    if not get_event(key):
+        return
+    emails = parse_extra_emails(raw)
+    # '' lo trata get_tenant_config como «sin config»: usamos 'none' para vacío.
+    set_tenant_config(_config_extra_key(key), ','.join(emails) if emails else CONFIG_INCLUDE_NONE)
 
 
 def set_event_settings(event_key: str, mode: str, recipients: list[str]):
@@ -427,6 +459,7 @@ def matrix_for_ui() -> dict:
             'mode': st['mode'],
             'recipients': st['recipients'],
             'allowed_modes': st['allowed_modes'],
+            'extra': st.get('extra') or [],
         }
         if group not in by_group:
             by_group[group] = []
@@ -455,7 +488,16 @@ def matrix_for_ui() -> dict:
         'mode_labels': {m: mode_label(m) for m in DELIVERY_MODES},
         'role_users': office_users_by_role(),
         'recipient_opts': recipient_opts,
+        'laboral_altas_directas': _altas_directas_activas(),
     }
+
+
+def _altas_directas_activas() -> bool:
+    try:
+        from app.services.laboral_altas_service import altas_directas_activas
+        return altas_directas_activas()
+    except Exception:
+        return False
 
 
 def save_matrix_from_form(form) -> None:
@@ -473,6 +515,13 @@ def save_matrix_from_form(form) -> None:
         mode = form.get(f'notif__{key}__mode') or MODE_OFF
         recipients = form.getlist(f'notif__{key}__to')
         set_event_settings(key, mode, recipients)
+        if f'notif__{key}__extra' in form:
+            set_event_extra_emails(key, form.get(f'notif__{key}__extra'))
+
+    # Laboral: avisar también de asignaciones directas (sin solicitud)
+    if form.get('laboral_altas_directas_present') == '1':
+        from app.services.laboral_altas_service import set_altas_directas
+        set_altas_directas(form.get('laboral_altas_directas') == '1')
 
     # Personas por rol (si el formulario trae el panel)
     if form.get('notif_users_panel') == '1':
@@ -624,6 +673,51 @@ def _enqueue(user, event_key: str, mode: str, batch_key: str, line: dict, flush_
     ))
 
 
+def _enqueue_external(email: str, event_key: str, mode: str, batch_key: str, line: dict, flush_after):
+    """Como _enqueue pero para una dirección suelta (sin usuario)."""
+    from app.services.i18n_service import DEFAULT_LOCALE
+    if not ensure_notif_queue_table():
+        _send_now_emails([email], line.get('subject') or event_key, line.get('body') or '', line.get('html'))
+        return
+    row = (
+        EmailNotifQueue.query.filter_by(
+            event_key=event_key, mode=mode, recipient_user_id=None,
+            recipient_email=email, batch_key=batch_key,
+        )
+        .order_by(EmailNotifQueue.id.desc())
+        .first()
+    )
+    if row:
+        payload = dict(row.payload or {})
+        payload['lines'] = list(payload.get('lines') or []) + [line]
+        row.payload = payload
+        if mode == MODE_DEBOUNCE:
+            row.flush_after = flush_after
+        db.session.add(row)
+        return
+    db.session.add(EmailNotifQueue(
+        event_key=event_key, mode=mode, recipient_user_id=None,
+        recipient_email=email, batch_key=batch_key,
+        payload={'lines': [line]}, flush_after=flush_after, locale=DEFAULT_LOCALE,
+    ))
+
+
+def _send_now_emails(emails, subject, body, html=None):
+    from app.services.email_service import send_email
+    if emails:
+        send_email(subject, list(emails), body, html_body=html)
+
+
+def _row_destination(row):
+    """(email, locale) de una fila de la cola: usuario o dirección externa."""
+    from app.services.i18n_service import DEFAULT_LOCALE
+    if row.recipient_user_id:
+        user = User.query.get(row.recipient_user_id)
+        email = (getattr(user, 'email', None) or '').strip() if user else ''
+        return email, (row.locale or _user_locale(user))
+    return (getattr(row, 'recipient_email', None) or '').strip(), (row.locale or DEFAULT_LOCALE)
+
+
 def event_allows_send(event_key: str) -> bool:
     """True si el evento no está en off (para flujos sin User / sin tenant pleno)."""
     try:
@@ -718,7 +812,9 @@ def dispatch_localized(
             seen.add(email)
             clean.append(u)
         users = clean
-    if not users:
+    user_emails = {(u.email or '').strip().lower() for u in users}
+    extra = [e for e in (st.get('extra') or []) if e not in user_emails]
+    if not users and not extra:
         return False
 
     if st['mode'] == MODE_IMMEDIATE:
@@ -734,6 +830,14 @@ def dispatch_localized(
                 emails,
                 text_fn(loc),
                 html_body=html_fn(loc) if html_fn else None,
+            )
+        if extra:
+            from app.services.i18n_service import DEFAULT_LOCALE
+            send_email(
+                subject_fn(DEFAULT_LOCALE),
+                extra,
+                text_fn(DEFAULT_LOCALE),
+                html_body=html_fn(DEFAULT_LOCALE) if html_fn else None,
             )
         return True
 
@@ -757,6 +861,17 @@ def dispatch_localized(
         }
         bkey = f'{base_batch}:u{u.id}'
         _enqueue(u, key, st['mode'], bkey, line, flush_after)
+    if extra:
+        from app.services.i18n_service import DEFAULT_LOCALE
+        loc = DEFAULT_LOCALE
+        line = {
+            'summary': (summary_fn(loc) if summary_fn else subject_fn(loc)),
+            'subject': subject_fn(loc),
+            'body': text_fn(loc),
+            'html': html_fn(loc) if html_fn else None,
+        }
+        for email in extra:
+            _enqueue_external(email, key, st['mode'], f'{base_batch}:e:{email}'[:160], line, flush_after)
     try:
         db.session.flush()
     except Exception:
@@ -843,11 +958,9 @@ def flush_debounce_due() -> int:
     )
     sent = 0
     for row in rows:
-        user = User.query.get(row.recipient_user_id)
-        email = (getattr(user, 'email', None) or '').strip() if user else ''
+        email, loc = _row_destination(row)
         lines = list((row.payload or {}).get('lines') or [])
         if email and lines:
-            loc = row.locale or _user_locale(user)
             subject, body = _compose_batch_email(row.event_key, lines, loc)
             ok = bool(send_email(subject, [email], body))
             if ok:
@@ -882,11 +995,9 @@ def flush_digest_for_hour(hour_hhmm: str | None = None) -> int:
     rows = EmailNotifQueue.query.filter_by(mode=MODE_DIGEST).order_by(EmailNotifQueue.id.asc()).all()
     sent = 0
     for row in rows:
-        user = User.query.get(row.recipient_user_id)
-        email = (getattr(user, 'email', None) or '').strip() if user else ''
+        email, loc = _row_destination(row)
         lines = list((row.payload or {}).get('lines') or [])
         if email and lines:
-            loc = row.locale or _user_locale(user)
             subject, body = _compose_batch_email(row.event_key, lines, loc)
             ok = bool(send_email(subject, [email], body))
             if ok:

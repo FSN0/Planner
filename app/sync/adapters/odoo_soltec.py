@@ -575,7 +575,10 @@ class Adapter(BaseSyncAdapter):
         return found
 
     def _bim_activos_domain(self):
-        """Proyectos en Ejecución o Garantía (activos en Odoo = planificables aquí)."""
+        """Proyectos en Ejecución o Garantía (activos), más PRE-Contratado y
+        Contratado (aún sin arrancar: previsión de personal)."""
+        from app.services.obra_estado_service import odoo_state_es_previo_inicio
+
         # Histórico Soltec: state_id 6 ≈ Ejecución
         states = self._bim_state_ids_by_keyword('Ejecuci', 'Garant')
         if not states:
@@ -584,6 +587,12 @@ class Adapter(BaseSyncAdapter):
                 "[Odoo Adapter - Tenant %s] Usando state_id=6 (fallback Ejecución)",
                 self.tenant_id,
             )
+        previos = {
+            sid: name
+            for sid, name in self._bim_state_ids_by_keyword('contrat').items()
+            if odoo_state_es_previo_inicio(name)
+        }
+        states.update(previos)
         self._bim_state_name_by_id = states
         ids = list(states.keys())
         if len(ids) == 1:
@@ -595,7 +604,11 @@ class Adapter(BaseSyncAdapter):
         return self._bim_activos_domain()
 
     def get_diff_obras(self):
-        from app.services.obra_estado_service import map_odoo_bim_state_name
+        from app.services.obra_estado_service import (
+            map_odoo_bim_state_name,
+            obra_estado_cerrado,
+            obra_estado_previo_inicio,
+        )
 
         wanted = [
             'id', 'name', 'nombre', 'customer_id', 'date_ini', 'state_id',
@@ -689,6 +702,15 @@ class Adapter(BaseSyncAdapter):
                     (Obra.codigo == codigo_limpio)
                 ),
             ).first()
+
+            if (
+                local_obra
+                and obra_estado_cerrado(local_obra.estado)
+                and obra_estado_previo_inicio(estado_local)
+            ):
+                # Cerrada aquí y en Odoo vuelve a «contratado»: no la resucitamos
+                # sola (podría ser un retroceso de stage en Odoo); queda tal cual.
+                continue
 
             if local_obra:
                 parsed_data['local_id'] = local_obra.id

@@ -190,6 +190,10 @@
                     <span class="badge-soft badge-soft-blue">
                       <span class="status-dot blue"></span> {{ _('En Garantía') }}
                     </span>
+                  {% elif obra.estado in ('Pre-contratada', 'Contratada') %}
+                    <span class="badge-soft badge-soft-slate" title="{{ _('Aún no iniciada') }}{% if obra.fecha_inicio %} · {{ _('inicio') }} {{ obra.fecha_inicio.strftime('%d/%m/%Y') }}{% endif %}">
+                      <i class="far fa-calendar-alt" style="font-size:0.7em;"></i> {{ _(obra.estado) }}
+                    </span>
                   {% elif obra.estado == 'Finalizada' %}
                     <span class="badge-soft badge-soft-slate">
                       <span class="status-dot gray"></span> {{ _('Finalizada') }}

@@ -28,6 +28,7 @@ _CTX_FIELDS: dict[str, tuple[str, ...]] = {
         'pending_notifications',
         'pending_solicitudes_personal',
         'pending_solicitudes_vehiculos',
+        'pending_solicitudes_laboral',
     ),
     'logs': ('unread_logs_count',),
     'logs_laboral': ('unread_laboral_count',),
@@ -67,6 +68,9 @@ def _ve_modulo(user, key: str) -> bool:
         return True
     try:
         from app.services.permission_service import user_can
+        if modulo == 'solicitudes':
+            return any(user_can(user, m, 'r') for m in (
+                'solicitudes', 'solicitudes_vehiculos', 'solicitudes_laboral'))
         return bool(user_can(user, modulo, 'r'))
     except Exception:
         return True

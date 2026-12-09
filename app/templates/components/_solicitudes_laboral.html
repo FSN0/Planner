@@ -1,0 +1,126 @@
+{# Pestaña Solicitudes → Laboral: altas en obra con documentación por enviar a la plataforma. #}
+<div class="admin-filter-chips" style="flex-wrap: wrap;">
+  <span class="text-muted" style="font-size: 0.78rem;">
+    <i class="fas fa-info-circle mr-1"></i>
+    {{ _('Cada fila es una persona que entra en una obra por una solicitud. Envía su documentación a la plataforma de acceso de la obra y márcala como enviada.') }}
+    {% if altas_directas %}
+      {{ _('También se incluyen las asignaciones directas del planificador (sin solicitud).') }}
+    {% endif %}
+  </span>
+  {% if obra_filtro %}
+    <span class="badge-soft badge-soft-blue">{{ _('Obra') }}: {{ obra_filtro.nombre }}</span>
+    <a href="{{ url_for('admin.solicitudes_list', seccion='laboral', estado=estado_filtro) }}" class="btn-admin btn-admin-ghost ml-auto" style="font-size: 0.72rem;">
+      <i class="fas fa-times"></i> {{ _('Limpiar') }}
+    </a>
+  {% endif %}
+</div>
+
+<form class="admin-filter-bar" method="get">
+  <input type="hidden" name="seccion" value="laboral">
+  {% if obra_filtro %}<input type="hidden" name="obra_id" value="{{ obra_filtro.id }}">{% endif %}
+  <div class="admin-filter-group">
+    <label for="estado_laboral">{{ _('Estado') }}</label>
+    <select id="estado_laboral" name="estado" class="form-control custom-select" onchange="this.form.submit()">
+      <option value="PENDIENTE" {% if estado_filtro == 'PENDIENTE' %}selected{% endif %}>{{ _('Pendientes de enviar') }}</option>
+      <option value="ENVIADA" {% if estado_filtro == 'ENVIADA' %}selected{% endif %}>{{ _('Enviadas') }}</option>
+      <option value="todas" {% if estado_filtro == 'todas' %}selected{% endif %}>{{ _('Todos') }}</option>
+    </select>
+  </div>
+  <noscript><button type="submit" class="btn-admin btn-admin-primary">{{ _('Filtrar') }}</button></noscript>
+</form>
+
+{% if altas_laborales %}
+<div class="admin-table-scroll">
+  <table class="filterable-table admin-data-table mb-0" id="solicitudesLaboralTable">
+    <thead>
+      <tr class="header-row">
+        <th>{{ _('Obra') }}</th>
+        <th>{{ _('Trabajador') }}</th>
+        <th class="col-mobile-hide">{{ _('Empresa') }}</th>
+        <th>{{ _('Fechas') }}</th>
+        <th class="col-mobile-hide">{{ _('Origen') }}</th>
+        <th class="col-mobile-hide">{{ _('Jefe') }}</th>
+        <th class="col-mobile-hide">{{ _('Aviso') }}</th>
+        <th>{{ _('Estado') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for a in altas_laborales %}
+      <tr class="data-row">
+        <td class="col-identity">
+          {% if a.obra %}
+            <a class="table-link-primary" href="{{ url_for('admin.obra_panel', obra_id=a.obra.id) }}">
+              {% if a.obra.codigo %}<span class="cell-code">{{ a.obra.codigo }}</span> {% endif %}{{ a.obra.nombre }}
+            </a>
+          {% else %}—{% endif %}
+        </td>
+        <td>
+          {% if a.trabajador %}
+            <a class="table-link-primary" href="{{ url_for('admin.worker_panel', user_id=a.trabajador.id) }}">
+              {{ a.trabajador.name }} {{ a.trabajador.lastname }}
+            </a>
+            {% if a.trabajador.dni %}<br><span class="text-muted small">{{ a.trabajador.dni }}</span>{% endif %}
+          {% else %}—{% endif %}
+        </td>
+        <td class="col-mobile-hide">{{ a.company.nombre if a.company else '—' }}</td>
+        <td>
+          <span class="text-nowrap">{{ a.fecha_inicio.strftime('%d/%m/%y') }}</span>
+          {% if a.fecha_fin and a.fecha_fin != a.fecha_inicio %}–<span class="text-nowrap">{{ a.fecha_fin.strftime('%d/%m/%y') }}</span>{% endif %}
+        </td>
+        <td class="col-mobile-hide">
+          {% if a.solicitud_id %}
+            <a href="{{ url_for('admin.solicitud_detail', solicitud_id=a.solicitud_id) }}" class="table-link-primary">{{ _('Solicitud') }} #{{ a.solicitud_id }}</a>
+          {% else %}
+            <span class="badge-soft badge-soft-slate">{{ _('Asignación directa') }}</span>
+          {% endif %}
+        </td>
+        <td class="col-mobile-hide">
+          {% set jefe = a.obra.jefe_obra if a.obra and a.obra.jefe_obra is defined else none %}
+          {{ (jefe.name ~ ' ' ~ jefe.lastname) if jefe else '—' }}
+        </td>
+        <td class="text-muted col-mobile-hide">{{ a.created_at|format_dt('%d/%m/%y %H:%M') if a.created_at else '—' }}</td>
+        <td class="col-status">
+          {% if a.estado == 'ENVIADA' %}
+            <span class="badge-soft badge-soft-green" title="{% if a.enviada_por %}{{ a.enviada_por.name }} {{ a.enviada_por.lastname }}{% endif %}{% if a.enviada_at %} · {{ a.enviada_at|format_dt('%d/%m/%y %H:%M') }}{% endif %}">
+              <i class="fas fa-check"></i> {{ _('Enviada') }}
+            </span>
+            {% if can_marcar_laboral %}
+            <form method="post" action="{{ url_for('admin.solicitud_laboral_marcar', alta_id=a.id) }}" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="enviada" value="0">
+              <input type="hidden" name="next" value="{{ request.full_path }}">
+              <button type="submit" class="btn-admin btn-admin-ghost" style="font-size: 0.7rem;" title="{{ _('Volver a pendiente') }}">
+                <i class="fas fa-undo"></i>
+              </button>
+            </form>
+            {% endif %}
+          {% else %}
+            {% if can_marcar_laboral %}
+            <form method="post" action="{{ url_for('admin.solicitud_laboral_marcar', alta_id=a.id) }}" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="enviada" value="1">
+              <input type="hidden" name="next" value="{{ request.full_path }}">
+              <button type="submit" class="btn-admin btn-admin-primary" style="font-size: 0.72rem;">
+                <i class="fas fa-paper-plane"></i> {{ _('Marcar enviada') }}
+              </button>
+            </form>
+            {% else %}
+              <span class="badge-soft badge-soft-amber">{{ _('Pendiente') }}</span>
+            {% endif %}
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="table-empty-state">
+  <i class="fas fa-id-card"></i>
+  {% if estado_filtro == 'PENDIENTE' %}
+    {{ _('No hay documentación pendiente de enviar.') }}
+  {% else %}
+    {{ _('No hay altas con los filtros actuales.') }}
+  {% endif %}
+</div>
+{% endif %}

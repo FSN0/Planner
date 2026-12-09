@@ -23,12 +23,18 @@ def count_open_solicitud_badges(user) -> dict:
     personal = 0
     vehiculos = 0
     if not user or not getattr(user, 'is_authenticated', False):
-        return {'personal': 0, 'vehiculos': 0, 'total': 0}
+        return {'personal': 0, 'vehiculos': 0, 'laboral': 0, 'total': 0}
+
+    # Laboral: altas con documentación pendiente de enviar (bandeja común).
+    laboral = 0
+    if user_can(user, 'solicitudes_laboral', 'r'):
+        from app.services.laboral_altas_service import contar_pendientes
+        laboral = contar_pendientes()
 
     can_pers_w = user_can(user, 'solicitudes', 'w')
     can_veh_w = user_can(user, 'solicitudes_vehiculos', 'w')
     if not can_pers_w and not can_veh_w:
-        return {'personal': 0, 'vehiculos': 0, 'total': 0}
+        return {'personal': 0, 'vehiculos': 0, 'laboral': laboral, 'total': laboral}
 
     mode = user_panel_mode(user, PANEL_SOLICITUDES)
 
@@ -68,5 +74,6 @@ def count_open_solicitud_badges(user) -> dict:
     return {
         'personal': int(personal or 0),
         'vehiculos': int(vehiculos or 0),
-        'total': int((personal or 0) + (vehiculos or 0)),
+        'laboral': int(laboral or 0),
+        'total': int((personal or 0) + (vehiculos or 0) + (laboral or 0)),
     }
