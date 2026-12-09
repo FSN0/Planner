@@ -3612,7 +3612,7 @@ html.sidebar-collapsed .admin-main {
 @media (max-width: 1400px) {
   .dashboard-page .dashboard-kpi-grid { grid-template-columns: repeat(3, 1fr); }
   .dashboard-page .dashboard-main-grid { grid-template-columns: 1fr 1fr; }
-  .dashboard-page .dashboard-main-grid .dashboard-panel:last-child { grid-column: 1 / -1; }
+  .dashboard-page .dashboard-main-grid .dashboard-panel:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 @media (max-width: 991.98px) {
   .dashboard-page .dashboard-kpi-grid { grid-template-columns: repeat(2, 1fr); }
