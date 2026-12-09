@@ -2110,5 +2110,6 @@
   "Próximos inicios": "Prochains démarrages",
   "Sin inicios previstos": "Aucun démarrage prévu",
   "Ninguna obra contratada tiene fecha de inicio próxima.": "Aucun chantier sous contrat n'a de date de démarrage prochaine.",
-  "{n} con inicio ya pasado": "{n} dont la date de démarrage est passée"
+  "{n} con inicio ya pasado": "{n} dont la date de démarrage est passée",
+  "Ver / ocultar": "Afficher / masquer"
 }

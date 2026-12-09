@@ -58,11 +58,14 @@
 
   {% if _avisos %}
   <details class="pi-more">
-    <summary>
+    <summary title="{{ _('Ver / ocultar') }}">
       <i class="fas fa-exclamation-triangle"></i>
-      {% if pi.vencidas %}{{ _('{n} con inicio ya pasado', n=pi.vencidas|length) }}{% endif %}
-      {% if pi.vencidas and pi.sin_fecha %} · {% endif %}
-      {% if pi.sin_fecha %}{{ _('{n} sin fecha de inicio', n=pi.sin_fecha|length) }}{% endif %}
+      <span class="pi-more-txt">
+        {% if pi.vencidas %}{{ _('{n} con inicio ya pasado', n=pi.vencidas|length) }}{% endif %}
+        {% if pi.vencidas and pi.sin_fecha %} · {% endif %}
+        {% if pi.sin_fecha %}{{ _('{n} sin fecha de inicio', n=pi.sin_fecha|length) }}{% endif %}
+      </span>
+      <i class="fas fa-chevron-down pi-more-chev"></i>
     </summary>
     <ul class="pi-list">
       {% for i in pi.vencidas %}{{ pi_row(i, vencida=True) }}{% endfor %}

@@ -5387,7 +5387,14 @@ table.dataTable tbody td { border-top: 0; border-bottom: 1px solid #eef2f6; vert
   justify-content: center; background: rgba(37,99,235,.08); color: #2563eb; font-size: 1.05rem; margin-bottom: .3rem; }
 .proximos-inicios .pi-empty-title { font-weight: 600; font-size: .84rem; color: #334155; }
 .proximos-inicios .pi-empty-text { font-size: .74rem; color: #94a3b8; max-width: 16rem; }
-.proximos-inicios .pi-more { margin-top: .4rem; padding-top: .4rem; border-top: 1px dashed #e2e8f0; }
-.proximos-inicios .pi-more > summary { cursor: pointer; font-size: .72rem; color: #b45309; font-weight: 600; list-style: none; }
+.proximos-inicios .pi-more { margin-top: .5rem; }
+.proximos-inicios .pi-more > summary { cursor: pointer; list-style: none; user-select: none; display: flex; align-items: center; gap: .45rem;
+  padding: .4rem .6rem; border-radius: 8px; background: #fffbeb; border: 1px solid #fde68a;
+  font-size: .74rem; color: #92400e; font-weight: 600; transition: background .15s, border-color .15s; }
 .proximos-inicios .pi-more > summary::-webkit-details-marker { display: none; }
-.proximos-inicios .pi-more[open] > summary { margin-bottom: .2rem; }
+.proximos-inicios .pi-more > summary:hover { background: #fef3c7; border-color: #fcd34d; }
+.proximos-inicios .pi-more > summary:focus-visible { outline: 2px solid #f59e0b; outline-offset: 2px; }
+.proximos-inicios .pi-more-txt { flex: 1; min-width: 0; }
+.proximos-inicios .pi-more-chev { font-size: .7rem; transition: transform .2s; }
+.proximos-inicios .pi-more[open] > summary { margin-bottom: .25rem; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.proximos-inicios .pi-more[open] .pi-more-chev { transform: rotate(180deg); }

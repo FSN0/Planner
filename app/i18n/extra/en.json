@@ -2115,5 +2115,6 @@
   "Próximos inicios": "Upcoming starts",
   "Sin inicios previstos": "No starts scheduled",
   "Ninguna obra contratada tiene fecha de inicio próxima.": "No contracted site has an upcoming start date.",
-  "{n} con inicio ya pasado": "{n} with start date already passed"
+  "{n} con inicio ya pasado": "{n} with start date already passed",
+  "Ver / ocultar": "Show / hide"
 }
