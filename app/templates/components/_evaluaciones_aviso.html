@@ -1,0 +1,46 @@
+{# Aviso abajo a la derecha: el jefe tiene un periodo de evaluación abierto con pendientes.
+   Se puede cerrar; vuelve a salir al día siguiente mientras queden pendientes. #}
+{% if evaluaciones_resumen and evaluaciones_resumen.abierto and evaluaciones_resumen.pendientes > 0
+      and not (request.endpoint or '').startswith('evaluaciones.') %}
+{% set _dias = (evaluaciones_resumen.fecha_limite - evaluaciones_resumen.fecha_limite.today()).days %}
+<div class="eval-aviso" id="evalAviso" role="status" hidden>
+  <button type="button" class="eval-aviso-close" aria-label="{{ _('Cerrar') }}" onclick="evalAvisoCerrar()">&times;</button>
+  <div class="eval-aviso-title"><i class="fas fa-star-half-alt"></i> {{ _('Evaluaciones') }}</div>
+  <p class="eval-aviso-text">
+    {{ _('Tienes') }} <strong>{{ evaluaciones_resumen.pendientes }}</strong>
+    {{ _('operarios por evaluar') if evaluaciones_resumen.pendientes != 1 else _('operario por evaluar') }}.
+    {% if _dias <= 0 %}
+      <strong>{{ _('Hoy es el último día.') }}</strong>
+    {% else %}
+      {{ _('Plazo hasta el') }} <strong>{{ evaluaciones_resumen.fecha_limite.strftime('%d/%m') }}</strong>
+      ({{ _dias }} {{ _('días') if _dias != 1 else _('día') }}).
+    {% endif %}
+  </p>
+  <a href="{{ url_for('evaluaciones.index') }}" class="eval-aviso-btn">{{ _('Ir a evaluar') }}</a>
+</div>
+<style>
+  .eval-aviso{position:fixed;right:18px;bottom:18px;z-index:1060;width:300px;max-width:calc(100vw - 32px);
+    background:#fff;border:1px solid #e2e8f0;border-left:4px solid #f59e0b;border-radius:10px;
+    box-shadow:0 10px 30px rgba(15,23,42,.18);padding:.85rem 1rem .9rem;font-size:.88rem;color:#334155}
+  .eval-aviso-title{font-weight:700;color:#0f172a;margin-bottom:.3rem}
+  .eval-aviso-title i{color:#f59e0b;margin-right:.25rem}
+  .eval-aviso-text{margin:0 0 .6rem;line-height:1.4}
+  .eval-aviso-btn{display:inline-block;background:#0f172a;color:#fff !important;border-radius:7px;padding:.35rem .8rem;
+    font-weight:600;text-decoration:none !important}
+  .eval-aviso-close{position:absolute;top:4px;right:8px;border:0;background:none;font-size:1.3rem;line-height:1;color:#94a3b8;cursor:pointer}
+  @media (max-width:576px){.eval-aviso{left:16px;right:16px;bottom:12px;width:auto}}
+</style>
+<script>
+(function(){
+  var KEY = 'evalAvisoOculto';
+  var hoy = new Date().toISOString().slice(0, 10);
+  var oculto = null;
+  try { oculto = localStorage.getItem(KEY); } catch (e) {}
+  if (oculto !== hoy) { document.getElementById('evalAviso').hidden = false; }
+  window.evalAvisoCerrar = function(){
+    document.getElementById('evalAviso').hidden = true;
+    try { localStorage.setItem(KEY, hoy); } catch (e) {}
+  };
+})();
+</script>
+{% endif %}

@@ -26,6 +26,7 @@ MODULOS_DISPONIBLES = {
     'certificacion': 'Certificación de horario',
     'contratacion': 'Contratación (alta con enlace)',
     'portal_subcontrata': 'Portal del admin de subcontrata',
+    'evaluaciones': 'Evaluaciones (valoraciones y evaluación periódica de operarios)',
 }
 
 # Solo adaptadores realmente implementados en app/sync/adapters/.

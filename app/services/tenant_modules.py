@@ -66,9 +66,18 @@ def has_notas(tenant=None):
     return _soltec_fallback('notas', tenant)
 
 
+def has_evaluaciones(tenant=None):
+    """
+    Módulo Evaluaciones: valoraciones de operarios (actitud / conocimiento) y
+    periodos de evaluación obligatoria para jefes de obra.
+    Encendido si la clave no está (las valoraciones ya eran de producto).
+    """
+    return module_enabled('evaluaciones', tenant, default=True)
+
+
 def has_valoraciones(tenant=None):
-    """Puntuación de operarios: va en el producto, no es módulo a medida."""
-    return True
+    """Puntuación de operarios: forma parte del módulo Evaluaciones."""
+    return has_evaluaciones(tenant)
 
 
 def has_auditoria_vehiculos(tenant=None):

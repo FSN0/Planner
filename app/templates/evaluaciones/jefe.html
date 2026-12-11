@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Evaluaciones') }}{% endblock %}
+{% block body_class %}layout-admin{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261209d">
+<style>
+  .eval-intro{background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:.9rem 1.1rem;margin-bottom:1rem;color:#78350f}
+  .eval-intro h2{font-size:1rem;font-weight:700;margin:0 0 .35rem;color:#78350f}
+  .eval-intro p{margin:0;font-size:.9rem;line-height:1.45}
+  .eval-intro--closed{background:#fef2f2;border-color:#fecaca;color:#7f1d1d}
+  .eval-intro--closed h2{color:#7f1d1d}
+  .eval-card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;margin-bottom:1.25rem;overflow:hidden}
+  .eval-card-head{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;justify-content:space-between;padding:.8rem 1rem;border-bottom:1px solid #e2e8f0}
+  .eval-card-title{font-weight:700;color:#0f172a;margin:0;font-size:1rem}
+  .eval-card-meta{font-size:.82rem;color:#64748b}
+  .eval-progress{height:6px;background:#f1f5f9;border-radius:3px;overflow:hidden;width:160px}
+  .eval-progress>span{display:block;height:100%;background:#16a34a}
+  .eval-tabs{display:flex;gap:.25rem;padding:.5rem 1rem 0;border-bottom:1px solid #e2e8f0}
+  .eval-tab{border:0;background:none;padding:.45rem .75rem;font-size:.85rem;font-weight:600;color:#64748b;border-bottom:2px solid transparent;cursor:pointer}
+  .eval-tab.is-active{color:#0f172a;border-bottom-color:#0f172a}
+  .eval-row{display:flex;align-items:center;gap:.75rem;padding:.65rem 1rem;border-bottom:1px solid #f1f5f9}
+  .eval-row:last-child{border-bottom:0}
+  .eval-row-name{flex:1;min-width:0}
+  .eval-row-name strong{color:#0f172a}
+  .eval-row-sub{font-size:.78rem;color:#64748b}
+  .eval-row-actions{display:flex;gap:.35rem;flex-shrink:0}
+  .eval-pill{display:inline-block;font-size:.75rem;font-weight:700;border-radius:999px;padding:.1rem .5rem;background:#f1f5f9;color:#334155}
+  .eval-pill--ok{background:#dcfce7;color:#166534}
+  .eval-pill--np{background:#f1f5f9;color:#64748b}
+  .eval-empty{padding:1.25rem 1rem;color:#64748b;font-size:.9rem;text-align:center}
+  @media (max-width:576px){.eval-row{flex-wrap:wrap}.eval-row-actions{width:100%;justify-content:flex-end}}
+</style>
+{% endblock %}
+
+{% block wrapper %}
+<div class="admin-shell">
+  {% include "_admin_sidebar.html" %}
+  <main class="admin-main admin-main--compact">
+
+    <div class="page-toolbar">
+      <div class="page-toolbar-left">
+        <h1 class="page-toolbar-title">{{ _('Evaluaciones') }}</h1>
+      </div>
+      {% if puede_gestionar %}
+      <div class="page-toolbar-actions">
+        <a href="{{ url_for('evaluaciones.gestion') }}" class="btn-admin btn-admin-ghost">
+          <i class="fas fa-cog"></i> {{ _('Gestionar periodos') }}
+        </a>
+      </div>
+      {% endif %}
+    </div>
+
+    {% set actual = plazos[0] if plazos else none %}
+    {% if actual and actual.abierto %}
+    <div class="eval-intro">
+      <h2><i class="fas fa-info-circle"></i> {{ _('Toca evaluar a tu equipo') }}</h2>
+      <p>
+        {{ _('Estos son los operarios que han trabajado al menos') }} {{ actual.periodo.min_dias }}
+        {{ _('días en tus obras entre el') }} {{ actual.periodo.ventana_desde.strftime('%d/%m/%Y') }}
+        {{ _('y el') }} {{ actual.periodo.ventana_hasta.strftime('%d/%m/%Y') }}.
+        {{ _('Puntúa a cada uno de 0 a 5 en actitud y conocimiento. Si alguno no lo conoces lo suficiente, márcalo como «No procede».') }}
+        <strong>{{ _('Tienes hasta el') }} {{ actual.plazo.fecha_limite.strftime('%d/%m/%Y') }}</strong>;
+        {{ _('después se cierra y solo un administrador puede reabrirlo.') }}
+      </p>
+    </div>
+    {% elif actual and actual.pendientes %}
+    <div class="eval-intro eval-intro--closed">
+      <h2><i class="fas fa-lock"></i> {{ _('El plazo se ha cerrado') }}</h2>
+      <p>{{ _('Te quedaron') }} {{ actual.pendientes }} {{ _('operarios sin evaluar. Pide a un administrador que te reabra el plazo para terminarlas.') }}</p>
+    </div>
+    {% endif %}
+
+    {% for bloque in plazos %}
+    {% set total = bloque.tareas|length %}
+    {% set hechas = total - bloque.pendientes %}
+    <section class="eval-card" data-plazo="{{ bloque.plazo.id }}">
+      <div class="eval-card-head">
+        <div>
+          <h2 class="eval-card-title">{{ bloque.periodo.nombre }}</h2>
+          <div class="eval-card-meta">
+            {% if bloque.abierto %}
+              <i class="fas fa-lock-open text-success"></i> {{ _('Abierto hasta el') }} {{ bloque.plazo.fecha_limite.strftime('%d/%m/%Y') }}
+            {% else %}
+              <i class="fas fa-lock"></i> {{ _('Cerrado el') }} {{ bloque.plazo.fecha_limite.strftime('%d/%m/%Y') }}
+            {% endif %}
+            · {{ hechas }}/{{ total }} {{ _('completadas') }}
+          </div>
+        </div>
+        <div class="eval-progress" title="{{ hechas }}/{{ total }}"><span style="width: {{ (100 * hechas / total)|round|int if total else 100 }}%"></span></div>
+      </div>
+
+      <div class="eval-tabs">
+        <button type="button" class="eval-tab is-active" data-filter="pendiente">{{ _('Pendientes') }} ({{ bloque.pendientes }})</button>
+        <button type="button" class="eval-tab" data-filter="hecha">{{ _('Hechas') }} ({{ bloque.hechas + bloque.no_procede }})</button>
+      </div>
+
+      <div class="eval-list">
+        {% for t in bloque.tareas %}
+        <div class="eval-row" data-estado="{{ 'pendiente' if t.estado == 'pendiente' else 'hecha' }}" {% if t.estado != 'pendiente' %}hidden{% endif %}>
+          <div class="eval-row-name">
+            <strong>{{ t.user.name }} {{ t.user.lastname }}</strong>
+            <div class="eval-row-sub">
+              {{ t.dias }} {{ _('días fichados en tus obras') }}
+              {% if t.user.company_rel %} · {{ t.user.company_rel.nombre }}{% endif %}
+              {% if t.estado == 'no_procede' and t.nota %} · {{ t.nota }}{% endif %}
+            </div>
+          </div>
+          {% if t.estado == 'hecha' and t.rating %}
+            <span class="eval-pill eval-pill--ok" title="{{ _('Actitud') }} / {{ _('Conocimiento') }}">{{ t.rating.actitud }} / {{ t.rating.conocimiento }}</span>
+          {% elif t.estado == 'no_procede' %}
+            <span class="eval-pill eval-pill--np">{{ _('No procede') }}</span>
+          {% endif %}
+          {% if bloque.abierto %}
+          <div class="eval-row-actions">
+            {% if t.estado == 'no_procede' %}
+              <button type="button" class="btn-admin btn-admin-ghost btn-sm" onclick="evalDeshacer({{ t.id }})">{{ _('Deshacer') }}</button>
+            {% else %}
+              <button type="button" class="btn-admin btn-admin-primary btn-sm"
+                      onclick="evalAbrir({{ t.id }}, {{ (t.user.name ~ ' ' ~ t.user.lastname)|tojson|forceescape }}, {{ (t.rating.actitud if t.rating else none)|tojson|forceescape }}, {{ (t.rating.conocimiento if t.rating else none)|tojson|forceescape }}, {{ ((t.rating.reason or '') if t.rating else '')|tojson|forceescape }})">
+                <i class="fas fa-star"></i> {{ _('Evaluar') if t.estado == 'pendiente' else _('Corregir') }}
+              </button>
+              {% if t.estado == 'pendiente' %}
+              <button type="button" class="btn-admin btn-admin-ghost btn-sm" onclick="evalNoProcede({{ t.id }})">{{ _('No procede') }}</button>
+              {% endif %}
+            {% endif %}
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+        <div class="eval-empty" data-empty="pendiente" {% if bloque.pendientes %}hidden{% endif %}>
+          <i class="fas fa-check-circle text-success"></i> {{ _('No te queda nadie por evaluar en este periodo.') }}
+        </div>
+        <div class="eval-empty" data-empty="hecha" hidden {% if bloque.hechas + bloque.no_procede %}data-has="1"{% endif %}>
+          {{ _('Aún no has evaluado a nadie.') }}
+        </div>
+      </div>
+    </section>
+    {% else %}
+    <div class="eval-card"><div class="eval-empty">{{ _('Ahora mismo no tienes ningún periodo de evaluación.') }}</div></div>
+    {% endfor %}
+
+  </main>
+</div>
+
+<div class="modal fade entity-rating-modal" id="evalModal" tabindex="-1" role="dialog">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title mb-0"><i class="fas fa-star mr-1"></i> {{ _('Evaluar a') }} <span id="evalNombre"></span></h5>
+        <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="evalTareaId">
+        {% with btn_class='eval-btn', dim_prefix='eval' %}
+          {% include 'components/_rating_dimensions.html' %}
+        {% endwith %}
+        {% set motivo_obl = plazos and plazos[0].periodo.motivo_obligatorio %}
+        <label class="form-label-sm" for="evalMotivo">{{ _('Motivo') }}{% if not motivo_obl %} <span class="text-muted">({{ _('opcional') }})</span>{% endif %}</label>
+        <textarea id="evalMotivo" class="form-control mb-3" rows="3" placeholder="{{ _('Describe el motivo de la valoración…') }}"></textarea>
+        <button type="button" class="btn-admin btn-admin-primary btn-block" id="evalGuardar" onclick="evalGuardar()">
+          <i class="fas fa-save mr-1"></i> {{ _('Guardar evaluación') }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/rating_dims.js') }}?v=20260923a"></script>
+<script>
+(function(){
+  var MOTIVO_OBLIGATORIO = {{ (plazos and plazos[0].periodo.motivo_obligatorio)|tojson }};
+  var dims = RatingDims.bind({ btnClass: 'eval-btn', actitudInput: '#evalActitud', conocimientoInput: '#evalConocimiento' });
+
+  document.querySelectorAll('.eval-card').forEach(function(card){
+    card.querySelectorAll('.eval-tab').forEach(function(tab){
+      tab.addEventListener('click', function(){
+        var f = tab.getAttribute('data-filter');
+        card.querySelectorAll('.eval-tab').forEach(function(t){ t.classList.toggle('is-active', t === tab); });
+        var visibles = 0;
+        card.querySelectorAll('.eval-row').forEach(function(r){
+          var show = r.getAttribute('data-estado') === f;
+          r.hidden = !show; if (show) visibles++;
+        });
+        card.querySelectorAll('.eval-empty').forEach(function(e){
+          e.hidden = !(e.getAttribute('data-empty') === f && visibles === 0);
+        });
+      });
+    });
+  });
+
+  function post(url, payload){
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload || {})
+    }).then(function(r){ return r.json().then(function(j){ if (!r.ok || !j.success) throw new Error(j.message || {{ _('Error')|tojson }}); return j; }); });
+  }
+  function fail(e){ Swal.fire({{ _('Error')|tojson }}, e.message, 'error'); }
+
+  window.evalAbrir = function(id, nombre, actitud, conocimiento, motivo){
+    $('#evalTareaId').val(id);
+    $('#evalNombre').text(nombre);
+    dims.reset();
+    if (actitud !== null || conocimiento !== null) dims.set(actitud, conocimiento);
+    $('#evalMotivo').val(motivo || '');
+    $('#evalModal').modal('show');
+  };
+  window.evalGuardar = function(){
+    var v = dims.get();
+    if (v.actitud === null || v.conocimiento === null) {
+      Swal.fire({{ _('Falta la nota')|tojson }}, {{ _('Puntúa actitud y conocimiento.')|tojson }}, 'warning'); return;
+    }
+    var motivo = ($('#evalMotivo').val() || '').trim();
+    if (MOTIVO_OBLIGATORIO && !motivo) {
+      Swal.fire({{ _('Falta el motivo')|tojson }}, {{ _('El motivo es obligatorio.')|tojson }}, 'warning'); return;
+    }
+    $('#evalGuardar').prop('disabled', true);
+    post('/evaluaciones/api/tarea/' + $('#evalTareaId').val() + '/evaluar',
+         { actitud: v.actitud, conocimiento: v.conocimiento, reason: motivo })
+      .then(function(){ location.reload(); })
+      .catch(function(e){ $('#evalGuardar').prop('disabled', false); fail(e); });
+  };
+  window.evalNoProcede = function(id){
+    Swal.fire({
+      title: {{ _('¿No procede evaluarlo?')|tojson }},
+      text: {{ _('Por ejemplo, si apenas has coincidido con él. Puedes indicar el motivo (opcional).')|tojson }},
+      input: 'text',
+      showCancelButton: true,
+      confirmButtonText: {{ _('Marcar «No procede»')|tojson }},
+      cancelButtonText: {{ _('Cancelar')|tojson }}
+    }).then(function(res){
+      if (!res.isConfirmed) return;
+      post('/evaluaciones/api/tarea/' + id + '/no_procede', { nota: res.value || '' })
+        .then(function(){ location.reload(); }).catch(fail);
+    });
+  };
+  window.evalDeshacer = function(id){
+    post('/evaluaciones/api/tarea/' + id + '/no_procede', { deshacer: true })
+      .then(function(){ location.reload(); }).catch(fail);
+  };
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Evaluaciones') }} · {{ _('Gestión') }}{% endblock %}
+{% block body_class %}layout-admin{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261209d">
+<style>
+  .evg-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem;margin-bottom:1.25rem}
+  @media (max-width:992px){.evg-grid{grid-template-columns:1fr}}
+  .evg-card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:1rem 1.1rem}
+  .evg-card h2{font-size:1rem;font-weight:700;color:#0f172a;margin:0 0 .25rem}
+  .evg-help{font-size:.82rem;color:#64748b;margin:0 0 .85rem}
+  .evg-row{display:grid;grid-template-columns:1fr 1fr;gap:.6rem .9rem}
+  @media (max-width:576px){.evg-row{grid-template-columns:1fr}}
+  .evg-field label{font-size:.8rem;font-weight:600;color:#334155;margin-bottom:.2rem;display:block}
+  .evg-field small{color:#64748b;font-size:.75rem}
+  .evg-switch{display:flex;align-items:flex-start;gap:.5rem;margin:.35rem 0 .7rem;font-size:.88rem}
+  .evg-switch input{margin-top:.2rem}
+  .evg-next{font-size:.82rem;color:#166534;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:.45rem .7rem;margin-bottom:.8rem}
+  .evg-periodo{background:#fff;border:1px solid #e2e8f0;border-radius:10px;margin-bottom:1rem;overflow:hidden}
+  .evg-periodo-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem 1rem;padding:.8rem 1rem;border-bottom:1px solid #e2e8f0}
+  .evg-periodo-title{font-weight:700;color:#0f172a;margin:0;font-size:1rem}
+  .evg-meta{font-size:.8rem;color:#64748b}
+  .evg-badge{display:inline-block;font-size:.72rem;font-weight:700;border-radius:999px;padding:.12rem .55rem}
+  .evg-badge--open{background:#dcfce7;color:#166534}
+  .evg-badge--closed{background:#f1f5f9;color:#475569}
+  .evg-badge--late{background:#fee2e2;color:#991b1b}
+  .evg-table{width:100%;font-size:.86rem}
+  .evg-table th{font-size:.72rem;text-transform:uppercase;letter-spacing:.03em;color:#64748b;font-weight:700;padding:.5rem 1rem;border-bottom:1px solid #e2e8f0;white-space:nowrap}
+  .evg-table td{padding:.55rem 1rem;border-bottom:1px solid #f1f5f9;vertical-align:middle}
+  .evg-table tr:last-child td{border-bottom:0}
+  .evg-bar{height:6px;background:#f1f5f9;border-radius:3px;overflow:hidden;width:90px;display:inline-block;vertical-align:middle;margin-right:.4rem}
+  .evg-bar>span{display:block;height:100%;background:#16a34a}
+  .evg-actions{display:flex;gap:.35rem;justify-content:flex-end;flex-wrap:wrap}
+  .evg-table-wrap{overflow-x:auto}
+  .evg-detail td{background:#f8fafc;font-size:.82rem}
+</style>
+{% endblock %}
+
+{% block wrapper %}
+<div class="admin-shell">
+  {% include "_admin_sidebar.html" %}
+  <main class="admin-main admin-main--compact">
+
+    <div class="page-toolbar">
+      <div class="page-toolbar-left">
+        <h1 class="page-toolbar-title">{{ _('Evaluaciones') }}</h1>
+        <span class="page-toolbar-count">{{ _('Evaluación periódica de operarios por sus jefes de obra') }}</span>
+      </div>
+    </div>
+
+    <div class="evg-grid">
+      <form class="evg-card" method="POST" action="{{ url_for('evaluaciones.gestion_config') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <h2><i class="fas fa-cog"></i> {{ _('Configuración') }}</h2>
+        <p class="evg-help">{{ _('Cada periodo, cada jefe de obra recibe la lista de operarios que han fichado en sus obras al menos los días indicados, y tiene un plazo para evaluarlos. Las notas son las mismas que las valoraciones de siempre y cuentan para la reputación.') }}</p>
+
+        <label class="evg-switch">
+          <input type="checkbox" name="auto" value="1" {% if cfg.auto %}checked{% endif %}>
+          <span><strong>{{ _('Abrir los periodos automáticamente') }}</strong><br>
+          <small class="text-muted">{{ _('Si está apagado, solo se abren con el botón «Abrir periodo ahora».') }}</small></span>
+        </label>
+
+        <div class="evg-row">
+          <div class="evg-field">
+            <label for="evgVeces">{{ _('Veces al año') }}</label>
+            <select id="evgVeces" name="veces" class="form-control form-control-sm">
+              {% for n in (1, 2, 3, 4) %}
+              <option value="{{ n }}" {% if cfg.veces == n %}selected{% endif %}>{{ n }} — {{ {1: _('anual'), 2: _('cada 6 meses'), 3: _('cada 4 meses'), 4: _('cada 3 meses')}[n] }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="evg-field">
+            <label for="evgPrimera">{{ _('Fecha de la primera apertura del año') }}</label>
+            {% set _mm, _dd = cfg.primera_fecha.split('-') %}
+            <input id="evgPrimera" type="date" class="form-control form-control-sm"
+                   value="{{ hoy.year }}-{{ _mm }}-{{ _dd }}"
+                   onchange="document.getElementById('evgPrimeraHidden').value = this.value.slice(5)">
+            <input type="hidden" id="evgPrimeraHidden" name="primera_fecha" value="{{ cfg.primera_fecha }}">
+            <small>{{ _('Este año') }}: {% for f in fechas_anio %}{{ f.strftime('%d/%m') }}{% if not loop.last %}, {% endif %}{% endfor %}</small>
+          </div>
+          <div class="evg-field">
+            <label for="evgMin">{{ _('Días mínimos en sus obras') }}</label>
+            <input id="evgMin" type="number" min="1" max="365" name="min_dias" value="{{ cfg.min_dias }}" class="form-control form-control-sm">
+            <small>{{ _('Días con fichaje desde el periodo anterior.') }}</small>
+          </div>
+          <div class="evg-field">
+            <label for="evgPlazo">{{ _('Plazo para evaluar (días)') }}</label>
+            <input id="evgPlazo" type="number" min="1" max="90" name="plazo_dias" value="{{ cfg.plazo_dias }}" class="form-control form-control-sm">
+            <small>{{ _('Después se cierra y solo un admin puede reabrirlo.') }}</small>
+          </div>
+        </div>
+
+        <label class="evg-switch mt-2">
+          <input type="checkbox" name="motivo_obligatorio" value="1" {% if cfg.motivo_obligatorio %}checked{% endif %}>
+          <span><strong>{{ _('Motivo obligatorio') }}</strong><br>
+          <small class="text-muted">{{ _('Si está apagado, el jefe puede guardar solo las dos notas.') }}</small></span>
+        </label>
+
+        {% if proximas %}
+        <div class="evg-next"><i class="far fa-calendar-check"></i> {{ _('Próxima apertura automática') }}: <strong>{{ proximas[0].strftime('%d/%m/%Y') }}</strong></div>
+        {% endif %}
+        <button type="submit" class="btn-admin btn-admin-primary"><i class="fas fa-save"></i> {{ _('Guardar configuración') }}</button>
+      </form>
+
+      <form class="evg-card" method="POST" action="{{ url_for('evaluaciones.gestion_abrir') }}"
+            onsubmit="return confirm({{ _('Se abrirá el periodo y los jefes de obra verán sus evaluaciones pendientes desde ya. ¿Continuar?')|tojson|forceescape }});">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <h2><i class="fas fa-play-circle"></i> {{ _('Abrir periodo ahora') }}</h2>
+        <p class="evg-help">{{ _('Abre un periodo hoy con la configuración actual. Por defecto cuenta los días desde el final del periodo anterior hasta ayer.') }}</p>
+        <div class="evg-field mb-2">
+          <label for="evgNombre">{{ _('Nombre') }}</label>
+          <input id="evgNombre" name="nombre" class="form-control form-control-sm" value="{{ nuevo_nombre }}">
+        </div>
+        <div class="evg-row">
+          <div class="evg-field">
+            <label for="evgDesde">{{ _('Contar fichajes desde') }}</label>
+            <input id="evgDesde" type="date" name="desde" class="form-control form-control-sm" value="{{ nuevo_desde.isoformat() }}">
+          </div>
+          <div class="evg-field">
+            <label for="evgHasta">{{ _('hasta') }}</label>
+            <input id="evgHasta" type="date" name="hasta" class="form-control form-control-sm" value="{{ nuevo_hasta.isoformat() }}" max="{{ hoy.isoformat() }}">
+          </div>
+        </div>
+        <p class="evg-help mt-2 mb-2">{{ _('Mínimo') }} {{ cfg.min_dias }} {{ _('días') }} · {{ _('plazo') }} {{ cfg.plazo_dias }} {{ _('días') }} · {{ _('motivo') }} {{ _('obligatorio') if cfg.motivo_obligatorio else _('opcional') }}</p>
+        <button type="submit" class="btn-admin btn-admin-primary"><i class="fas fa-play"></i> {{ _('Abrir periodo') }}</button>
+      </form>
+    </div>
+
+    <h2 class="h6 font-weight-bold text-dark mb-2">{{ _('Periodos') }}</h2>
+    {% for item in periodos %}
+    {% set p = item.periodo %}
+    <section class="evg-periodo">
+      <div class="evg-periodo-head">
+        <div>
+          <h3 class="evg-periodo-title">{{ p.nombre }}
+            {% if item.abierto %}<span class="evg-badge evg-badge--open">{{ _('Abierto') }}</span>{% else %}<span class="evg-badge evg-badge--closed">{{ _('Cerrado') }}</span>{% endif %}
+          </h3>
+          <div class="evg-meta">
+            {{ _('Abierto el') }} {{ p.fecha_apertura.strftime('%d/%m/%Y') }}
+            ({{ _('automático') if p.origen == 'auto' else _('manual') }})
+            · {{ _('fichajes del') }} {{ p.ventana_desde.strftime('%d/%m/%Y') }} {{ _('al') }} {{ p.ventana_hasta.strftime('%d/%m/%Y') }}
+            · {{ _('mín.') }} {{ p.min_dias }} {{ _('días') }}
+          </div>
+        </div>
+        <div class="d-flex align-items-center" style="gap:.75rem;">
+          <span class="evg-meta"><span class="evg-bar"><span style="width: {{ item.pct }}%"></span></span>{{ item.total - item.pendientes }}/{{ item.total }}</span>
+          <form method="POST" action="{{ url_for('evaluaciones.gestion_borrar', periodo_id=p.id) }}"
+                onsubmit="return confirm({{ _('¿Borrar este periodo? Las valoraciones que ya se hicieron se conservan.')|tojson|forceescape }});">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-light border btn-sm" title="{{ _('Borrar periodo') }}"><i class="fas fa-trash-alt text-danger"></i></button>
+          </form>
+        </div>
+      </div>
+      <div class="evg-table-wrap">
+      <table class="evg-table">
+        <thead>
+          <tr>
+            <th>{{ _('Jefe de obra') }}</th>
+            <th>{{ _('Avance') }}</th>
+            <th>{{ _('Hechas') }}</th>
+            <th>{{ _('No procede') }}</th>
+            <th>{{ _('Pendientes') }}</th>
+            <th>{{ _('Plazo') }}</th>
+            <th class="text-right">{{ _('Acciones') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for j in item.jefes %}
+          <tr>
+            <td><strong>{{ j.jefe.name }} {{ j.jefe.lastname }}</strong></td>
+            <td><span class="evg-bar"><span style="width: {{ j.pct }}%"></span></span>{{ j.pct }}%</td>
+            <td>{{ j.hechas }}</td>
+            <td>{{ j.no_procede }}</td>
+            <td>{% if j.pendientes %}<strong class="{% if not j.abierto %}text-danger{% endif %}">{{ j.pendientes }}</strong>{% else %}0{% endif %}</td>
+            <td class="text-nowrap">
+              {% if j.abierto %}
+                <span class="evg-badge evg-badge--open">{{ _('hasta') }} {{ j.plazo.fecha_limite.strftime('%d/%m') }}</span>
+              {% elif j.pendientes %}
+                <span class="evg-badge evg-badge--late">{{ _('cerrado') }} {{ j.plazo.fecha_limite.strftime('%d/%m') }}</span>
+              {% else %}
+                <span class="evg-badge evg-badge--closed">{{ _('completo') }}</span>
+              {% endif %}
+              {% if j.plazo.reaperturas %}<small class="text-muted d-block">{{ _('reabierto') }} {{ j.plazo.reaperturas }}×</small>{% endif %}
+            </td>
+            <td>
+              <div class="evg-actions">
+                <button type="button" class="btn btn-light border btn-sm" onclick="evgDetalle(this, {{ j.plazo.id }})">{{ _('Ver') }}</button>
+                {% if j.abierto %}
+                <form method="POST" action="{{ url_for('evaluaciones.gestion_cerrar', plazo_id=j.plazo.id) }}"
+                      onsubmit="return confirm({{ _('¿Cerrar ya el plazo de este jefe?')|tojson|forceescape }});">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-light border btn-sm">{{ _('Cerrar') }}</button>
+                </form>
+                {% else %}
+                <form method="POST" action="{{ url_for('evaluaciones.gestion_reabrir', plazo_id=j.plazo.id) }}" class="d-flex" style="gap:.25rem;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="date" name="hasta" class="form-control form-control-sm" style="width:auto;" min="{{ hoy.isoformat() }}"
+                         title="{{ _('Nueva fecha límite (vacío = hoy + plazo)') }}">
+                  <button type="submit" class="btn-admin btn-admin-primary btn-sm">{{ _('Reabrir') }}</button>
+                </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7" class="text-muted">{{ _('Ningún jefe de obra tenía operarios con los días mínimos en este periodo.') }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </section>
+    {% else %}
+    <div class="evg-card text-muted">{{ _('Todavía no se ha abierto ningún periodo de evaluación.') }}</div>
+    {% endfor %}
+
+  </main>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function(){
+  var ESTADOS = { pendiente: {{ _('Pendiente')|tojson }}, hecha: {{ _('Hecha')|tojson }}, no_procede: {{ _('No procede')|tojson }} };
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  window.evgDetalle = function(btn, plazoId){
+    var tr = btn.closest('tr');
+    var next = tr.nextElementSibling;
+    if (next && next.classList.contains('evg-detail')) { next.remove(); return; }
+    fetch('/evaluaciones/gestion/plazo/' + plazoId + '/detalle')
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        var rows = (j.tareas || []).map(function(t){
+          var nota = t.estado === 'hecha' ? (t.actitud + ' / ' + t.conocimiento) : '';
+          return '<tr><td><a href="' + esc(t.worker_url) + '">' + esc(t.nombre) + '</a></td><td>' + esc(t.dias) + ' {{ _('días') }}</td><td>' +
+                 esc(ESTADOS[t.estado] || t.estado) + '</td><td>' + esc(nota) + '</td><td>' + esc(t.motivo) + '</td></tr>';
+        }).join('');
+        var det = document.createElement('tr');
+        det.className = 'evg-detail';
+        det.innerHTML = '<td colspan="7"><table class="table table-sm mb-0"><thead><tr><th>{{ _('Operario') }}</th><th>{{ _('Días') }}</th><th>{{ _('Estado') }}</th><th>{{ _('Actitud') }} / {{ _('Conocimiento') }}</th><th>{{ _('Motivo') }}</th></tr></thead><tbody>' + rows + '</tbody></table></td>';
+        tr.parentNode.insertBefore(det, tr.nextSibling);
+      });
+  };
+})();
+</script>
+{% endblock %}

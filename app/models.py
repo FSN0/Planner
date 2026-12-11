@@ -1320,6 +1320,13 @@ class Rating(db.Model):
     conocimiento = db.Column(db.Integer, nullable=True)  # 0–5 (v2)
     reason = db.Column(db.Text, nullable=True)
     created_at = db.Column(db.DateTime, default=_utc_now)
+    # Si se hizo dentro de un periodo de evaluación obligatoria (módulo Evaluaciones).
+    evaluacion_periodo_id = db.Column(
+        db.Integer,
+        db.ForeignKey('evaluacion_periodos.id', ondelete='SET NULL'),
+        nullable=True,
+        index=True,
+    )
     
     # >>> NUEVO: Para poder resetear la suma sin borrar el dato
     is_active = db.Column(db.Boolean, default=True, nullable=False) 
@@ -1337,6 +1344,99 @@ class Rating(db.Model):
     def display_score(self):
         from app.services.rating_service import rating_display_score
         return rating_display_score(self)
+
+
+class EvaluacionPeriodo(db.Model):
+    """
+    Periodo de evaluación obligatoria (módulo Evaluaciones).
+
+    Al abrirse se reparte a cada jefe de obra la lista de operarios que han
+    fichado en sus obras al menos min_dias días dentro de la ventana
+    [ventana_desde, ventana_hasta]. Cada evaluación que hace el jefe es una
+    valoración normal (tabla ratings) y cuenta para la reputación igual que
+    las demás.
+    """
+    __tablename__ = 'evaluacion_periodos'
+
+    id = db.Column(db.Integer, primary_key=True)
+    nombre = db.Column(db.String(120), nullable=False)
+    fecha_apertura = db.Column(db.Date, nullable=False)
+    # Fecha de calendario que lo disparó (solo aperturas automáticas).
+    fecha_programada = db.Column(db.Date, nullable=True, index=True)
+    ventana_desde = db.Column(db.Date, nullable=False)
+    ventana_hasta = db.Column(db.Date, nullable=False)
+    min_dias = db.Column(db.Integer, nullable=False)
+    plazo_dias = db.Column(db.Integer, nullable=False)
+    motivo_obligatorio = db.Column(db.Boolean, nullable=False, default=False)
+    origen = db.Column(db.String(10), nullable=False, default='manual')  # auto | manual
+    created_by_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
+    created_at = db.Column(db.DateTime, default=_utc_now)
+
+    created_by = db.relationship('User', foreign_keys=[created_by_id])
+    jefes = db.relationship(
+        'EvaluacionJefe', backref='periodo', cascade='all, delete-orphan',
+        lazy='dynamic',
+    )
+
+
+class EvaluacionJefe(db.Model):
+    """Plazo de un jefe dentro de un periodo. El admin puede reabrirlo."""
+    __tablename__ = 'evaluacion_jefes'
+    __table_args__ = (
+        db.UniqueConstraint('periodo_id', 'jefe_id', name='uq_evaluacion_jefe'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    periodo_id = db.Column(
+        db.Integer, db.ForeignKey('evaluacion_periodos.id', ondelete='CASCADE'),
+        nullable=False, index=True,
+    )
+    jefe_id = db.Column(
+        db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'),
+        nullable=False, index=True,
+    )
+    # Último día (incluido) en el que puede evaluar.
+    fecha_limite = db.Column(db.Date, nullable=False)
+    reaperturas = db.Column(db.Integer, nullable=False, default=0)
+    reabierto_por_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
+    reabierto_at = db.Column(db.DateTime, nullable=True)
+
+    jefe = db.relationship('User', foreign_keys=[jefe_id])
+    reabierto_por = db.relationship('User', foreign_keys=[reabierto_por_id])
+    tareas = db.relationship(
+        'EvaluacionTarea', backref='jefe_plazo', cascade='all, delete-orphan',
+        lazy='dynamic',
+    )
+
+
+class EvaluacionTarea(db.Model):
+    """Un operario que un jefe tiene que evaluar en un periodo."""
+    __tablename__ = 'evaluacion_tareas'
+    __table_args__ = (
+        db.UniqueConstraint('evaluacion_jefe_id', 'user_id', name='uq_evaluacion_tarea'),
+    )
+
+    ESTADO_PENDIENTE = 'pendiente'
+    ESTADO_HECHA = 'hecha'
+    ESTADO_NO_PROCEDE = 'no_procede'
+
+    id = db.Column(db.Integer, primary_key=True)
+    evaluacion_jefe_id = db.Column(
+        db.Integer, db.ForeignKey('evaluacion_jefes.id', ondelete='CASCADE'),
+        nullable=False, index=True,
+    )
+    user_id = db.Column(
+        db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'),
+        nullable=False, index=True,
+    )
+    dias = db.Column(db.Integer, nullable=False, default=0)
+    estado = db.Column(db.String(12), nullable=False, default='pendiente', index=True)
+    rating_id = db.Column(db.Integer, db.ForeignKey('ratings.id', ondelete='SET NULL'), nullable=True)
+    nota = db.Column(db.Text, nullable=True)  # motivo de «no procede»
+    completada_at = db.Column(db.DateTime, nullable=True)
+
+    user = db.relationship('User', foreign_keys=[user_id])
+    rating = db.relationship('Rating', foreign_keys=[rating_id])
     
     
 class Festivo(db.Model):

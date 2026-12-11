@@ -323,6 +323,7 @@ def create_app():
     # ---------------------------------------------------------
     from app.auth.routes import auth_bp
     from app.jefe_obra.routes import jefe_bp
+    from app.evaluaciones.routes import evaluaciones_bp
     from app.admin.routes import admin_bp
     from app.routes import main_bp
     from app.notas.routes import notas_bp
@@ -354,6 +355,7 @@ def create_app():
     app.register_blueprint(empleado_bp)
     app.register_blueprint(compliance_bp)
     app.register_blueprint(subcontrata_bp)
+    app.register_blueprint(evaluaciones_bp)
 
     @app.before_request
     def _limitar_contratacion_abierta():
@@ -469,6 +471,7 @@ def create_app():
                 tenant_has_notas=False,
                 tenant_has_valoraciones=False,
                 tenant_has_auditoria_vehiculos=False,
+                evaluaciones_resumen=None,
                 user_assigns_direct=False,
                 user_assigns_via_solicitud=False,
                 jefe_obra_assigns_direct=False,
@@ -576,6 +579,7 @@ def create_app():
         tenant_has_notas = False
         tenant_has_valoraciones = False
         tenant_has_auditoria_vehiculos = False
+        evaluaciones_resumen = None
         user_assigns_direct = False
         user_assigns_via_solicitud = False
         user_assigns_vehicles_direct = False
@@ -611,6 +615,15 @@ def create_app():
                 tenant_has_notas = has_notas(tenant)
                 tenant_has_valoraciones = has_valoraciones(tenant)
                 tenant_has_auditoria_vehiculos = has_auditoria_vehiculos(tenant)
+                if tenant_has_valoraciones and current_user.is_authenticated:
+                    # Periodo de evaluación del jefe (menú + aviso). Savepoint:
+                    # si la tabla aún no existe en este schema no rompe la página.
+                    try:
+                        from app.services.evaluaciones_service import resumen_jefe
+                        with db.session.begin_nested():
+                            evaluaciones_resumen = resumen_jefe(current_user)
+                    except Exception:
+                        evaluaciones_resumen = None
                 try:
                     from app.models import ROLE_JEFE as _ROLE_JEFE
                     from app.services.assign_mode_service import (
@@ -832,6 +845,8 @@ def create_app():
                     'tenant_has_avisos_laborales': tenant_has_avisos_laborales,
                     'tenant_has_notas': tenant_has_notas,
                     'tenant_has_valoraciones': tenant_has_valoraciones,
+                    'tenant_has_evaluaciones': tenant_has_valoraciones,
+                    'evaluaciones_resumen': evaluaciones_resumen,
                     'tenant_has_auditoria_vehiculos': tenant_has_auditoria_vehiculos,
                     'user_assigns_direct': user_assigns_direct,
                     'jefe_obra_assigns_direct': jefe_obra_assigns_direct,
@@ -874,6 +889,7 @@ def create_app():
             tenant_has_notas=tenant_has_notas,
             tenant_has_valoraciones=tenant_has_valoraciones,
             tenant_has_auditoria_vehiculos=tenant_has_auditoria_vehiculos,
+            evaluaciones_resumen=evaluaciones_resumen,
             user_assigns_direct=user_assigns_direct,
             user_assigns_via_solicitud=user_assigns_via_solicitud,
             user_assigns_vehicles_direct=user_assigns_vehicles_direct,

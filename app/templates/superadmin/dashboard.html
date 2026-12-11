@@ -390,6 +390,11 @@
                 {% if key in ('notas', 'auditoria_vehiculos') and (not t.modulos_activos or t.modulos_activos.get(key) is none) and (t.subdominio or '')|lower == 'soltec' %}
                     {% set activo = True %}
                 {% endif %}
+                {# Módulos encendidos por defecto: si la clave no está, el switch sale marcado
+                   (si no, guardar el formulario los apagaría sin querer). #}
+                {% if key in ('evaluaciones', 'documentacion', 'certificacion', 'contratacion', 'portal_subcontrata') and (not t.modulos_activos or t.modulos_activos.get(key) is none) %}
+                    {% set activo = True %}
+                {% endif %}
                 
                 <div class="custom-control custom-switch mb-3">
                     <input type="checkbox" class="custom-control-input odoo-switch" data-tenant="{{ t.id }}" data-modulo="{{ key }}" name="modulos" value="{{ key }}" id="modModal_{{ t.id }}_{{ key }}" {% if activo %}checked{% endif %}>

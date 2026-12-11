@@ -57,6 +57,7 @@ ITEM_CERTIFICACION = 'certificacion'
 ITEM_CONTRATACION = 'contratacion'
 ITEM_MI_DOCUMENTACION = 'mi_documentacion'
 ITEM_SUB_PERSONAL = 'sub_personal'
+ITEM_EVALUACIONES = 'evaluaciones'
 
 # Roles de oficina: no usan el portal «mi calendario / fichaje / horas».
 _ROLES_OFICINA = frozenset({ROLE_ADMIN, ROLE_JEFE, ROLE_LABORAL, ROLE_RRHH})
@@ -99,6 +100,7 @@ ALL_ITEM_KEYS = (
     ITEM_CONTRATACION,
     ITEM_MI_DOCUMENTACION,
     ITEM_SUB_PERSONAL,
+    ITEM_EVALUACIONES,
 )
 
 
@@ -184,7 +186,7 @@ def _default_sections_blueprint() -> list[dict]:
         {
             'id': 'sec_ops',
             'title': str(_('Operaciones')),
-            'items': [ITEM_SOLICITUDES, ITEM_AUDITORIA_FICH],
+            'items': [ITEM_SOLICITUDES, ITEM_EVALUACIONES, ITEM_AUDITORIA_FICH],
         },
         {
             'id': 'sec_docs',
@@ -354,6 +356,17 @@ def catalog_definitions(ctx: dict) -> dict[str, dict]:
             children=_subcontratas_children(ctx),
             data_tour='nav-empresas',
         ),
+        ITEM_EVALUACIONES: {
+            'id': ITEM_EVALUACIONES,
+            'label': str(_('Evaluaciones')),
+            'icon': 'fa-star-half-alt',
+            'kind': 'link',
+            'href': url_for('evaluaciones.index'),
+            'active': _ep().startswith('evaluaciones.'),
+            'data_tour': None,
+            'badge': int(getattr(ctx.get('evaluaciones_resumen'), 'pendientes', 0) or 0)
+            if getattr(ctx.get('evaluaciones_resumen'), 'abierto', False) else 0,
+        },
         ITEM_DOCUMENTACION: {
             'id': ITEM_DOCUMENTACION,
             'label': str(_('Documentación')),
@@ -892,6 +905,15 @@ def item_is_available(item_id: str, user, ctx: dict) -> bool:
         if not has_contratacion() or not user_can(user, 'contratacion', 'r'):
             return False
         return getattr(user, 'role', None) not in (ROLE_OPERARIO, ROLE_ADMIN_SUBCONTRATA)
+    if item_id == ITEM_EVALUACIONES:
+        # Jefe: solo mientras tiene un periodo de evaluación (abierto o cerrado
+        # con pendientes). Gestión (admin / oficina de valoraciones): siempre.
+        if not ctx.get('tenant_has_evaluaciones'):
+            return False
+        if getattr(ctx.get('evaluaciones_resumen'), 'visible', False):
+            return True
+        from app.services.evaluaciones_service import puede_gestionar
+        return puede_gestionar(user)
     if item_id == ITEM_MI_DOCUMENTACION:
         from app.services.tenant_modules import has_documentacion
         if getattr(user, 'hiring_state', None):

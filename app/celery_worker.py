@@ -208,7 +208,36 @@ celery.conf.beat_schedule = {
         'task': 'app.celery_worker.sweep_solicitudes_abiertas',
         'schedule': crontab(minute='4,19,34,49'),
     },
+    # Módulo Evaluaciones: abre el periodo el día programado (si la empresa
+    # tiene la apertura automática activada). Dos pasadas por si una falla.
+    'evaluaciones-apertura-automatica': {
+        'task': 'app.celery_worker.evaluaciones_apertura_automatica',
+        'schedule': crontab(hour='6,13', minute=10),
+    },
 }
+
+
+@celery.task
+def evaluaciones_apertura_automatica():
+    """Abre los periodos de evaluación programados para hoy en cada tenant."""
+    with app.app_context():
+        from app.services.tenant_modules import has_evaluaciones
+        from app.services.evaluaciones_service import tick_apertura_automatica
+
+        def _tick(tenant_data):
+            if not has_evaluaciones():
+                return
+            periodo = tick_apertura_automatica()
+            if periodo is not None:
+                app.logger.info(
+                    ">>> Evaluaciones: periodo '%s' abierto en %s",
+                    periodo.nombre, tenant_data['subdominio'],
+                )
+
+        try:
+            _for_each_tenant(_tick, solo_odoo=False)
+        finally:
+            _cleanup_db_session()
 
 
 @celery.task
