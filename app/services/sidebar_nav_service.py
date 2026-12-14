@@ -58,6 +58,7 @@ ITEM_CONTRATACION = 'contratacion'
 ITEM_MI_DOCUMENTACION = 'mi_documentacion'
 ITEM_SUB_PERSONAL = 'sub_personal'
 ITEM_EVALUACIONES = 'evaluaciones'
+ITEM_FIRMAS = 'firmas'
 
 # Roles de oficina: no usan el portal «mi calendario / fichaje / horas».
 _ROLES_OFICINA = frozenset({ROLE_ADMIN, ROLE_JEFE, ROLE_LABORAL, ROLE_RRHH})
@@ -101,6 +102,7 @@ ALL_ITEM_KEYS = (
     ITEM_MI_DOCUMENTACION,
     ITEM_SUB_PERSONAL,
     ITEM_EVALUACIONES,
+    ITEM_FIRMAS,
 )
 
 
@@ -191,7 +193,7 @@ def _default_sections_blueprint() -> list[dict]:
         {
             'id': 'sec_docs',
             'title': str(_('Cumplimiento')),
-            'items': [ITEM_DOCUMENTACION],
+            'items': [ITEM_DOCUMENTACION, ITEM_FIRMAS],
         },
         {
             'id': 'sec_sys',
@@ -366,6 +368,16 @@ def catalog_definitions(ctx: dict) -> dict[str, dict]:
             'data_tour': None,
             'badge': int(getattr(ctx.get('evaluaciones_resumen'), 'pendientes', 0) or 0)
             if getattr(ctx.get('evaluaciones_resumen'), 'abierto', False) else 0,
+        },
+        ITEM_FIRMAS: {
+            'id': ITEM_FIRMAS,
+            'label': str(_('Firmar contratos')),
+            'icon': 'fa-file-signature',
+            'kind': 'link',
+            'href': url_for('firma.empresa_lista'),
+            'active': _ep().startswith('firma.empresa'),
+            'data_tour': None,
+            'badge': _firmas_pendientes(),
         },
         ITEM_DOCUMENTACION: {
             'id': ITEM_DOCUMENTACION,
@@ -905,6 +917,9 @@ def item_is_available(item_id: str, user, ctx: dict) -> bool:
         if not has_contratacion() or not user_can(user, 'contratacion', 'r'):
             return False
         return getattr(user, 'role', None) not in (ROLE_OPERARIO, ROLE_ADMIN_SUBCONTRATA)
+    if item_id == ITEM_FIRMAS:
+        from app.services.tenant_modules import has_firma_contratos
+        return has_firma_contratos() and user_can(user, 'firma_contratos', 'w')
     if item_id == ITEM_EVALUACIONES:
         # Jefe: solo mientras tiene un periodo de evaluación (abierto o cerrado
         # con pendientes). Gestión (admin / oficina de valoraciones): siempre.
@@ -920,6 +935,19 @@ def item_is_available(item_id: str, user, ctx: dict) -> bool:
             return True
         return has_documentacion() and user_can(user, 'documentacion', 'r') and _is_operario(user)
     return False
+
+
+def _firmas_pendientes() -> int:
+    from flask_login import current_user
+    from app.services.tenant_modules import has_firma_contratos
+    try:
+        if not has_firma_contratos() or not user_can(current_user, 'firma_contratos', 'w'):
+            return 0
+        from app.models import ContratoFirma
+        with db.session.begin_nested():
+            return ContratoFirma.query.filter_by(estado='pendiente_empresa').count()
+    except Exception:
+        return 0
 
 
 def _raw_prefs(user) -> dict:

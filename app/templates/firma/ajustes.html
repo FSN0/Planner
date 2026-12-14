@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Ajustes de firma') }}{% endblock %}
+{% block body_class %}layout-admin{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261209d">
+<style>
+  .eval-page > *{flex-shrink:0}
+  .fa-card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:1rem 1.1rem;margin-bottom:1rem;max-width:760px}
+  .fa-card h2{font-size:.95rem;margin:0 0 .75rem}
+  .fa-help{font-size:.82rem;color:#64748b}
+</style>
+{% endblock %}
+{% block wrapper %}
+<div class="admin-shell">
+  {% include "_admin_sidebar.html" %}
+  <main class="admin-main admin-main--compact eval-page">
+    <div class="page-toolbar">
+      <div class="page-toolbar-left"><h1 class="page-toolbar-title">{{ _('Ajustes de firma de contratos') }}</h1></div>
+    </div>
+
+    <form method="post" class="fa-card">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h2>{{ _('SMS para el código del trabajador') }}</h2>
+      <div class="form-group">
+        <label for="modo">{{ _('Envío') }}</label>
+        <select class="form-control" id="modo" name="modo">
+          <option value="" {% if not cfg.modo %}selected{% endif %}>{{ _('Sin configurar (no se puede firmar)') }}</option>
+          <option value="labsmobile" {% if cfg.modo == 'labsmobile' %}selected{% endif %}>LabsMobile</option>
+          <option value="simulado" {% if cfg.modo == 'simulado' %}selected{% endif %}>{{ _('Simulado (pruebas: no envía nada)') }}</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <div class="form-group col-md-6">
+          <label for="usuario">{{ _('Usuario de LabsMobile') }}</label>
+          <input class="form-control" id="usuario" name="usuario" value="{{ cfg.usuario }}" autocomplete="off">
+          <small class="fa-help">{{ _('Vacío si usas la API key en lugar de usuario y contraseña de API.') }}</small>
+        </div>
+        <div class="form-group col-md-6">
+          <label for="token">{{ _('Contraseña de API o API key') }}</label>
+          <input class="form-control" id="token" name="token" type="password" autocomplete="new-password" placeholder="{{ _('Guardada (déjalo vacío para no cambiarla)') if cfg.token else '' }}">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group col-md-8">
+          <label for="url">{{ _('Dirección de envío (API REST)') }}</label>
+          <input class="form-control" id="url" name="url" value="{{ cfg.url }}" placeholder="{{ url_defecto }}">
+        </div>
+        <div class="form-group col-md-4">
+          <label for="remitente">{{ _('Remitente') }}</label>
+          <input class="form-control" id="remitente" name="remitente" value="{{ cfg.remitente }}" maxlength="11" placeholder="SOLTEC">
+          <small class="fa-help">{{ _('Hasta 11 letras o números, sin espacios.') }}</small>
+        </div>
+      </div>
+      <p class="fa-help">{{ _('En el panel de LabsMobile hay que dar de alta la IP pública del servidor; si no, rechaza los envíos.') }}</p>
+
+      <h2 class="mt-3">{{ _('Contratación') }}</h2>
+      <div class="custom-control custom-switch mb-3">
+        <input type="checkbox" class="custom-control-input" id="exigir" name="exigir" {% if exigir %}checked{% endif %}>
+        <label class="custom-control-label" for="exigir">{{ _('Exigir el contrato firmado para finalizar la contratación') }}</label>
+      </div>
+      <p class="fa-help">{{ _('Quién firma por la empresa se decide en Permisos, con la casilla «Firmar contratos por la empresa».') }}</p>
+      <button class="btn btn-primary" type="submit">{{ _('Guardar') }}</button>
+    </form>
+
+    <form method="post" action="{{ url_for('firma.ajustes_prueba') }}" class="fa-card">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h2>{{ _('Probar el envío') }}</h2>
+      <div class="form-row align-items-end">
+        <div class="form-group col-md-6 mb-0">
+          <label for="telefono">{{ _('Móvil') }}</label>
+          <input class="form-control" id="telefono" name="telefono" inputmode="tel" placeholder="600 000 000" required>
+        </div>
+        <div class="form-group col-md-6 mb-0">
+          <button class="btn btn-outline-secondary" type="submit">{{ _('Enviar SMS de prueba') }}</button>
+        </div>
+      </div>
+      <p class="fa-help mt-2 mb-0">{{ _('Cada SMS de prueba se cobra como uno normal.') }}</p>
+    </form>
+  </main>
+</div>
+{% endblock %}

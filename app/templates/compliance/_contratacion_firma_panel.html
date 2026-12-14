@@ -1,0 +1,65 @@
+{# Contrato para firmar: subida por la oficina, estado de las dos firmas y acciones. #}
+{% set cf = contrato_firma %}
+{% set puede_w = user_can(current_user, 'contratacion', 'w') %}
+<div class="office-panel" id="hire-contrato">
+  <h3 class="hire-block-title" style="margin-top:0;"><i class="fas fa-file-signature"></i> {{ _('Contrato') }}</h3>
+  {% if not cf %}
+    <p class="text-muted" style="font-size:.88rem;">{{ _('Descarga el contrato de la web, súbelo aquí y la persona lo firmará desde el móvil con un código por SMS. Después firma la empresa.') }}</p>
+  {% else %}
+    <ol class="hire-firma-pasos" style="font-size:.88rem;padding-left:1.2rem;margin-bottom:.75rem;">
+      <li>{{ _('Contrato subido') }}: <a href="{{ url_for('firma.original', contrato_id=cf.id) }}" target="_blank" rel="noopener">{{ cf.original_nombre or _('Contrato') }}</a>
+        <small class="text-muted">· {{ cf.created_at|format_dt('%d/%m/%Y %H:%M') }}</small></li>
+      <li>{{ _('Firma del trabajador') }}:
+        {% if cf.trab_firmado_at %}<strong style="color:#16a34a;">{{ _('firmado') }}</strong> <small class="text-muted">· {{ cf.trab_firmado_at|format_dt('%d/%m/%Y %H:%M') }}</small>
+        {% else %}<strong style="color:#b45309;">{{ _('pendiente') }}</strong>{% if cf.otp_envios %} <small class="text-muted">· {{ _('códigos enviados') }}: {{ cf.otp_envios }}</small>{% endif %}{% endif %}</li>
+      <li>{{ _('Firma de la empresa') }}:
+        {% if cf.emp_firmado_at %}<strong style="color:#16a34a;">{{ _('firmado') }}</strong> <small class="text-muted">· {{ cf.emp_firmante_nombre }} · {{ _('certificado') if cf.emp_metodo == 'certificado' else _('a mano') }}</small>
+        {% else %}<strong style="color:#b45309;">{{ _('pendiente') }}</strong>{% endif %}</li>
+    </ol>
+    <div class="office-hire-actions" style="margin-top:0;">
+      {% if cf.estado == 'firmado' %}
+        <a class="office-hire-btn" href="{{ url_for('firma.firmado', contrato_id=cf.id) }}" target="_blank" rel="noopener"><i class="fas fa-download"></i> {{ _('Contrato firmado') }}</a>
+      {% elif cf.estado == 'pendiente_empresa' and firma_puede_empresa %}
+        <a class="office-hire-btn" href="{{ url_for('firma.empresa', contrato_id=cf.id) }}"><i class="fas fa-file-signature"></i> {{ _('Firmar por la empresa') }}</a>
+      {% elif cf.estado == 'pendiente_trabajador' and puede_w %}
+        <form method="post" action="{{ url_for('firma.gestion_avisar', contrato_id=cf.id) }}" style="margin:0;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="office-hire-btn ghost" type="submit"><i class="fas fa-sms"></i> {{ _('Avisarle por SMS') }}</button>
+        </form>
+      {% endif %}
+      {% if puede_w %}
+      <form method="post" action="{{ url_for('firma.gestion_anular', contrato_id=cf.id) }}" style="margin:0;" class="js-firma-anular">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="motivo" value="">
+        <button class="office-hire-btn ghost" type="submit"><i class="fas fa-ban"></i> {{ _('Anular') }}</button>
+      </form>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {% if puede_w and (not cf or cf.estado == 'pendiente_trabajador') %}
+  <form method="post" action="{{ url_for('firma.gestion_subir', user_id=sujeto.id) }}" enctype="multipart/form-data" style="margin-top:.75rem;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="hire-fields">
+      <div class="hire-field hire-field--wide">
+        <label for="contratoPdf">{{ _('Sustituir por otro PDF') if cf else _('PDF del contrato') }}</label>
+        <input id="contratoPdf" type="file" name="contrato" accept="application/pdf,.pdf" required>
+      </div>
+    </div>
+    <label style="font-size:.86rem;display:flex;gap:.4rem;align-items:center;margin:.4rem 0 .6rem;">
+      <input type="checkbox" name="avisar_sms" {% if sujeto.telefono %}checked{% else %}disabled{% endif %}>
+      {{ _('Avisarle por SMS con el enlace para firmar') }}{% if not sujeto.telefono %} <small class="text-muted">({{ _('falta su teléfono') }})</small>{% endif %}
+    </label>
+    <button class="office-hire-btn" type="submit"><i class="fas fa-upload"></i> {{ _('Subir para firmar') }}</button>
+  </form>
+  {% endif %}
+</div>
+<script>
+document.addEventListener('submit', function (ev) {
+  var f = ev.target;
+  if (!f.classList || !f.classList.contains('js-firma-anular')) return;
+  var motivo = window.prompt({{ _('¿Por qué se anula el contrato? (lo verá el historial)')|tojson }});
+  if (!motivo || !motivo.trim()) { ev.preventDefault(); return; }
+  f.querySelector('input[name="motivo"]').value = motivo.trim();
+});
+</script>

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: "DejaVu Sans", Arial, sans-serif; color: #0f172a; font-size: 10pt; }
+  .hoja { position: relative; width: 210mm; height: 296mm; overflow: hidden; padding: 18mm 15mm 0; }
+  h1 { font-size: 16pt; margin: 0 0 2mm; }
+  .sub { color: #475569; font-size: 9pt; margin: 0 0 1.5mm; }
+  .huella { font-family: "DejaVu Sans Mono", monospace; font-size: 7.5pt; word-break: break-all; color: #334155; }
+  .bloque { border: 0.3mm solid #cbd5e1; border-radius: 2mm; padding: 4mm 5mm; }
+  .titulo { font-size: 8pt; letter-spacing: .08em; text-transform: uppercase; color: #64748b; font-weight: bold; margin-bottom: 2mm; }
+  .trab { position: absolute; left: 15mm; top: 62mm; width: 180mm; height: 95mm; }
+  .trab .firma { position: absolute; left: 5mm; top: 12mm; width: 80mm; height: 40mm; border-bottom: 0.3mm solid #94a3b8; }
+  .trab .firma img { max-width: 100%; max-height: 100%; }
+  .trab .datos { position: absolute; left: 92mm; top: 10mm; width: 83mm; font-size: 8.5pt; line-height: 1.45; }
+  .trab .nombre { position: absolute; left: 5mm; top: 54mm; width: 80mm; font-weight: bold; }
+  .ev { color: #475569; font-size: 7.5pt; }
+  .emp { position: absolute; left: 15mm; top: 170mm; width: 180mm; height: 112mm; }
+  .emp .texto { position: absolute; left: 5mm; top: 12mm; width: 85mm; font-size: 8.5pt; line-height: 1.45; }
+  /* Mismo recuadro que SELLO_CERT en firma_contrato_service (x 110–195 mm, y 22–52 mm desde abajo). */
+  .firma-cert-hueco { position: absolute; left: 110mm; top: 245mm; width: 85mm; height: 30mm; }
+  .firma-cert-hueco.vacio { border: 0.3mm dashed #94a3b8; }
+  .firma-cert-hueco img { max-width: 100%; max-height: 100%; }
+  .pie { position: absolute; left: 15mm; bottom: 8mm; width: 180mm; font-size: 7pt; color: #64748b; }
+</style>
+</head>
+<body>
+<div class="hoja">
+  <h1>Página de firmas</h1>
+  <p class="sub">Contrato: <strong>{{ cf.original_nombre or 'Contrato de trabajo' }}</strong> ({{ paginas_original }} página{{ 's' if paginas_original != 1 }}){% if empresa_nombre %} · {{ empresa_nombre }}{% endif %}</p>
+  <p class="sub">Huella SHA-256 del contrato original:</p>
+  <p class="huella">{{ cf.original_sha256 }}</p>
+
+  <div class="bloque trab">
+    <div class="titulo">Firma del trabajador</div>
+    <div class="firma">{% if trab_firma %}<img src="{{ trab_firma }}" alt="">{% endif %}</div>
+    <div class="nombre">{{ cf.trab_nombre }}{% if cf.trab_dni %} · {{ cf.trab_dni }}{% endif %}</div>
+    <div class="datos">
+      Firmado el <strong>{{ trab_fecha }}</strong>.<br>
+      Ha leído el contrato y confirma su firma con un código de un solo uso enviado por SMS al {{ trab_telefono }}.
+      <p class="ev">IP: {{ cf.trab_ip or '—' }}<br>Navegador: {{ (cf.trab_user_agent or '—')[:160] }}</p>
+    </div>
+  </div>
+
+  <div class="bloque emp">
+    <div class="titulo">Firma de la empresa</div>
+    <div class="texto">
+      {% if emp_metodo == 'certificado' %}
+        Firma electrónica con certificado de <strong>{{ emp_firmante }}</strong>.<br>
+        Los datos del certificado y la validez de la firma se pueden comprobar en el panel de firmas del lector de PDF.
+      {% else %}
+        Firmado por <strong>{{ emp_firmante }}</strong> el <strong>{{ emp_fecha }}</strong>, en nombre de {{ empresa_nombre or 'la empresa' }}.
+      {% endif %}
+    </div>
+  </div>
+  {% if emp_metodo == 'certificado' %}
+  <div class="firma-cert-hueco"></div>
+  {% else %}
+  <div class="firma-cert-hueco">{% if emp_firma %}<img src="{{ emp_firma }}" alt="">{% endif %}</div>
+  {% endif %}
+
+  <div class="pie">Página generada por SignaPlan. Estas firmas se refieren al contrato de las {{ paginas_original }} páginas anteriores, identificado por su huella SHA-256.</div>
+</div>
+</body>
+</html>

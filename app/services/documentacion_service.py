@@ -39,6 +39,8 @@ SLOTS_DNI = (
 
 # codigo, nombre, categoria, ambito, audiencia, regla, dia, mes, fase, bloquea, obligatorio, es_certificacion, orden, slots_json
 # audiencia: subcontrata | interno | ambos
+CODIGOS_INACTIVOS_AL_CREAR = frozenset({'contrato_firmado_interno'})
+
 CATALOGO_BASE = (
     # —— Subcontratas (empresa) ——
     ('escritura_constitucion', 'Escritura de Constitución', 'Empresa', 'empresa', 'subcontrata', 'ninguna', 1, None, 0, False, True, False, 10, None),
@@ -195,6 +197,13 @@ CATALOGO_BASE = (
         'reconocimiento_medico_interno',
         'Reconocimiento médico apto',
         'Laboral', 'empleado', 'interno', 'ninguna', 1, None, 2, True, True, False, 421, None,
+    ),
+    # Lo genera la firma de contratos del Planner (también se puede subir a mano).
+    # Nace opcional: se hace obligatorio desde Ajustes de firma.
+    (
+        'contrato_firmado_interno',
+        'Contrato de trabajo firmado',
+        'Laboral', 'empleado', 'interno', 'ninguna', 1, None, 2, False, False, False, 431, None,
     ),
 )
 
@@ -360,7 +369,8 @@ def asegurar_catalogo() -> None:
             es_certificacion=row[11],
             orden=row[12],
             es_sistema=True,
-            activo=True,
+            # El contrato firmado solo se activa con el módulo de firma de contratos.
+            activo=codigo not in CODIGOS_INACTIVOS_AL_CREAR,
             por_defecto=True,
         )
         if tiene_slots and len(row) > 13:
@@ -1293,6 +1303,17 @@ def guardar_fichero(storage) -> tuple[str, str]:
     path = os.path.join(_directorio(), nombre)
     storage.save(path)
     return nombre, original
+
+
+def guardar_bytes_documento(data: bytes, ext: str) -> str:
+    """Guarda un fichero generado por la app (p. ej. un contrato firmado)."""
+    ext = (ext or '').lower()
+    if ext not in EXTENSIONES:
+        raise ValueError('Formato no admitido.')
+    nombre = f'{uuid.uuid4().hex}{ext}'
+    with open(os.path.join(_directorio(), nombre), 'wb') as fh:
+        fh.write(data)
+    return nombre
 
 
 def ruta_aporte(aporte: DocumentoAporte) -> str | None:

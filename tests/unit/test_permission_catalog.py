@@ -28,10 +28,12 @@ def test_write_disabled_modules():
 
 
 def test_admin_has_all_modules_rw_except_portal():
-    from app.services.permission_catalog import PORTAL_JORNADA_MODULES
+    from app.services.permission_catalog import PORTAL_JORNADA_MODULES, SIN_DEFECTO_MODULES
 
+    # Firmar contratos en nombre de la empresa se concede a mano, ni el admin lo trae.
+    assert 'firma_contratos' in SIN_DEFECTO_MODULES
     for module in module_keys():
-        if module in PORTAL_JORNADA_MODULES:
+        if module in PORTAL_JORNADA_MODULES or module in SIN_DEFECTO_MODULES:
             assert default_actions(ROLE_ADMIN, module) == frozenset()
         else:
             assert default_actions(ROLE_ADMIN, module) == frozenset('rw')

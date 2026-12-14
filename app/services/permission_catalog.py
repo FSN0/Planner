@@ -37,6 +37,7 @@ PERMISSION_MODULES = (
     ('documentacion', 'Documentación', 'Cumplimiento'),
     ('certificacion', 'Certificación de horario', 'Cumplimiento'),
     ('contratacion', 'Contratación', 'Cumplimiento'),
+    ('firma_contratos', 'Firmar contratos por la empresa', 'Cumplimiento'),
     ('vehiculos', 'Flota (catálogo)', 'Vehículos'),
     ('vehiculos_libres', 'Coches libres', 'Vehículos'),
     ('auditoria_vehiculos', 'Auditoría vehículos', 'Vehículos'),
@@ -88,7 +89,11 @@ BINARY_TICK_MODULES = frozenset({
     'cuadrante_pasado',
     'soltec_alta_odoo_admin',
     'entrar_como',
+    'firma_contratos',
 })
+
+# Nadie los tiene por defecto (ni el admin): se conceden a mano en Permisos.
+SIN_DEFECTO_MODULES = frozenset({'firma_contratos'})
 
 # Solo lectura en UI (entrar a pantalla; la acción cuelga de otro módulo)
 WRITE_DISABLED_MODULES = frozenset({
@@ -105,7 +110,7 @@ SSO_READ_ONLY_MODULES = frozenset({'soltec_alta_odoo', 'soltec_portal'})
 ADMIN_LOCKED_MODULES = frozenset({'configuracion', 'permisos'})
 
 # Módulos que un rol custom NO hereda de los defaults de laboral.
-NO_INHERIT_MODULES = frozenset({'solicitudes_laboral'})
+NO_INHERIT_MODULES = frozenset({'solicitudes_laboral', 'firma_contratos'})
 
 # Defaults históricos adaptados al modelo nuevo
 # Admin: casi todo, excepto portal propio (fichaje/calendario/ausencias del operario).
@@ -113,7 +118,7 @@ _DEFAULTS = {
     ROLE_ADMIN: {
         m: frozenset('rw')
         for m, _, _ in PERMISSION_MODULES
-        if m not in PORTAL_JORNADA_MODULES
+        if m not in PORTAL_JORNADA_MODULES and m not in SIN_DEFECTO_MODULES
     },
     ROLE_JEFE: {
         'inicio': frozenset('r'),
@@ -265,6 +270,9 @@ def _permission_row_enabled(module: str, tenant=None) -> bool:
     if module == 'contratacion':
         from app.services.tenant_modules import has_contratacion
         return has_contratacion(tenant)
+    if module == 'firma_contratos':
+        from app.services.tenant_modules import has_firma_contratos
+        return has_firma_contratos(tenant)
     return True
 
 
@@ -364,6 +372,7 @@ MODULE_WRITE_HINTS = {
     'documentacion': 'Validar, rechazar y definir qué documentos se piden',
     'certificacion': 'Editar horas/precios y enviar, aceptar o rechazar la certificación',
     'contratacion': 'Crear altas y validar la documentación de contratación',
+    'firma_contratos': 'Firmar los contratos en nombre de la empresa (dedo o certificado)',
 }
 
 MODULE_READ_HINTS = {
@@ -392,6 +401,7 @@ MODULE_READ_HINTS = {
     'documentacion': 'Ver el estado de la documentación',
     'certificacion': 'Entrar al panel; el alcance filtra obras y empresas',
     'contratacion': 'Seguir las altas que aún no están activas',
+    'firma_contratos': 'Firmar los contratos en nombre de la empresa (tick)',
 }
 
 

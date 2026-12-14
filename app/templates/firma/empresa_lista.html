@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Firmar contratos') }}{% endblock %}
+{% block body_class %}layout-admin{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261209d">
+<style>
+  .eval-page > *{flex-shrink:0}
+  .fl-card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;margin-bottom:1rem}
+  .fl-card h2{font-size:.95rem;margin:0;padding:.75rem 1rem;border-bottom:1px solid #e2e8f0}
+  .fl-row{display:flex;align-items:center;gap:.75rem;padding:.65rem 1rem;border-bottom:1px solid #f1f5f9;flex-wrap:wrap}
+  .fl-row:last-child{border-bottom:0}
+  .fl-row .grow{flex:1;min-width:180px}
+  .fl-vacio{padding:1rem;color:#64748b}
+</style>
+{% endblock %}
+{% block wrapper %}
+<div class="admin-shell">
+  {% include "_admin_sidebar.html" %}
+  <main class="admin-main admin-main--compact eval-page">
+    <div class="page-toolbar">
+      <div class="page-toolbar-left"><h1 class="page-toolbar-title">{{ _('Firmar contratos') }}</h1></div>
+    </div>
+    <div class="fl-card">
+      <h2>{{ _('Pendientes de la firma de la empresa') }} ({{ pendientes|length }})</h2>
+      {% for cf in pendientes %}
+      <div class="fl-row">
+        <div class="grow"><strong>{{ cf.user.name }} {{ cf.user.lastname or '' }}</strong><br>
+          <small class="text-muted">{{ _('Firmó el trabajador el') }} {{ cf.trab_firmado_at|format_dt('%d/%m/%Y %H:%M') }}</small></div>
+        <a class="btn-admin" href="{{ url_for('firma.empresa', contrato_id=cf.id) }}"><i class="fas fa-file-signature"></i> {{ _('Firmar') }}</a>
+      </div>
+      {% else %}
+      <p class="fl-vacio">{{ _('No hay contratos esperando la firma de la empresa.') }}</p>
+      {% endfor %}
+    </div>
+    <div class="fl-card">
+      <h2>{{ _('Firmados últimamente') }}</h2>
+      {% for cf in firmados %}
+      <div class="fl-row">
+        <div class="grow">{{ cf.user.name }} {{ cf.user.lastname or '' }}
+          <small class="text-muted">· {{ cf.emp_firmado_at|format_dt('%d/%m/%Y') }} · {{ _('certificado') if cf.emp_metodo == 'certificado' else _('firma a mano') }} · {{ cf.emp_firmante_nombre }}</small></div>
+        <a class="btn-admin btn-admin-ghost" href="{{ url_for('firma.firmado', contrato_id=cf.id) }}" target="_blank" rel="noopener"><i class="fas fa-download"></i> PDF</a>
+      </div>
+      {% else %}
+      <p class="fl-vacio">{{ _('Todavía no hay contratos firmados.') }}</p>
+      {% endfor %}
+    </div>
+  </main>
+</div>
+{% endblock %}

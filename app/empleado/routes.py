@@ -485,6 +485,8 @@ def contratacion():
             elif accion == 'subir':
                 from app.services.documentacion_service import subir_desde_request
                 tipo = DocumentoTipo.query.get_or_404(int(request.form['tipo_id']))
+                if tipo.codigo == 'contrato_firmado_interno':
+                    raise ValueError(translate('El contrato no se sube: lo firmas aquí cuando la oficina te lo envíe.'))
                 if int(tipo.fase_contratacion or 0) == 2 and current_user.hiring_state != 'fase2':
                     raise ValueError(translate('Ese documento se pide en la fase 2, cuando la oficina valide la fase 1.'))
                 subir_desde_request(
@@ -512,11 +514,22 @@ def contratacion():
         db.session.commit()
     except Exception:
         db.session.rollback()
+    firma_pendiente = firma_en_empresa = None
+    from app.services.tenant_modules import has_firma_contratos
+    if has_firma_contratos():
+        from app.services.firma_contrato_service import activo as contrato_activo
+        cf = contrato_activo(current_user.id)
+        if cf is not None and cf.estado == 'pendiente_trabajador':
+            firma_pendiente = cf
+        elif cf is not None and cf.estado == 'pendiente_empresa':
+            firma_en_empresa = cf
     return render_template(
         'empleado/contratacion.html',
         filas=filas_contratacion_activas(current_user),
         email_real=email_es_real(current_user.email),
         brand_logo_src=logo_data_uri(),
+        firma_pendiente=firma_pendiente,
+        firma_en_empresa=firma_en_empresa,
     )
 
 

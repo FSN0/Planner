@@ -71,6 +71,18 @@
         </form>
         {% endif %}
         {% endif %}
+        <a class="office-hire-btn ghost" href="{{ url_for('compliance.contratacion_exportar', user_id=sujeto.id) }}" title="{{ _('ZIP con una carpeta y todos los documentos que tenga ahora, con nombres ordenados') }}">
+          <i class="fas fa-file-archive"></i> {{ _('Exportar documentación') }}
+        </a>
+        {% if odoo_vinculo %}
+        <span class="office-hire-btn ghost" style="cursor:default;" title="{{ _('Ficha enlazada con el empleado de Odoo') }}">
+          <i class="fas fa-check-circle" style="color:#16a34a;"></i> {{ _('En Odoo') }} #{{ odoo_vinculo }}
+        </span>
+        {% elif odoo_puede_crear and user_can(current_user, 'contratacion', 'w') %}
+        <button type="button" class="office-hire-btn" id="btnOdooAlta" data-toggle="modal" data-target="#odooAltaModal">
+          <i class="fas fa-user-plus"></i> {{ _('Crear contacto en Odoo') }}
+        </button>
+        {% endif %}
         <span id="hire-finalizar-slot">
         {% if puede_finalizar and user_can(current_user, 'contratacion', 'w') %}
         <form method="post" class="ml-auto js-hire-finalizar" style="margin:0;" data-hoy="{{ hoy_iso }}">
@@ -146,6 +158,10 @@
       {% endif %}
     </div>
 
+    {% if firma_on %}
+    {% include "compliance/_contratacion_firma_panel.html" %}
+    {% endif %}
+
     <div id="hire-docs-grid"
          data-csrf="{{ csrf_token() }}"
          data-msg-ok="{{ _('Validado') }}"
@@ -195,6 +211,9 @@
       </div>
     </div>
   </main>
+  {% if odoo_puede_crear and not odoo_vinculo and user_can(current_user, 'contratacion', 'w') %}
+  {% include "compliance/_contratacion_odoo_modal.html" %}
+  {% endif %}
 </div>
 <script>
 (function () {

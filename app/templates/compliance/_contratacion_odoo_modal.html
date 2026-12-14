@@ -1,0 +1,52 @@
+{# Alta en Odoo desde la ficha de contratación: SOLO MAQUETA.
+   No llama a Odoo (ni lee ni escribe). Falta cerrar con RR. HH. qué datos exige
+   Odoo para dar de alta bien a un empleado; hasta entonces el botón está desactivado. #}
+<div class="modal fade" id="odooAltaModal" tabindex="-1" role="dialog" aria-labelledby="odooAltaTitulo">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title mb-0" id="odooAltaTitulo"><i class="fas fa-user-plus mr-1"></i> {{ _('Crear contacto en Odoo') }}</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="{{ _('Cerrar') }}"><span>&times;</span></button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-info">
+          <i class="fas fa-tools mr-1"></i>
+          {{ _('Todavía no está activo. Estamos definiendo qué datos necesita Odoo para dar de alta al empleado; de momento no se envía nada.') }}
+        </div>
+        <div class="form-group">
+          <label>{{ _('Nombre en Odoo') }}</label>
+          <input type="text" class="form-control" value="{{ ((sujeto.lastname or '') ~ ' ' ~ (sujeto.name or ''))|trim|upper }}" disabled>
+        </div>
+        <div class="form-group">
+          <label>{{ _('Empresa') }}</label>
+          <select class="form-control" disabled><option>{{ _('Se elegirá de las empresas de Odoo') }}</option></select>
+        </div>
+        <div class="form-row">
+          <div class="form-group col-md-6">
+            <label>{{ _('Departamento') }}</label>
+            <select class="form-control" disabled><option>—</option></select>
+          </div>
+          <div class="form-group col-md-6">
+            <label>{{ _('Puesto') }}</label>
+            <select class="form-control" disabled><option>—</option></select>
+          </div>
+        </div>
+        {% set _dni = (sujeto.dni or '') %}
+        <table class="table table-sm mb-0" style="font-size:.85rem;">
+          <tbody>
+            <tr><th style="width:40%;">{{ _('DNI/NIE') }}</th><td>{{ _dni if _dni and not _dni.startswith('PEND-') else _('Falta') }}</td></tr>
+            <tr><th>{{ _('Correo personal') }}</th><td>{{ sujeto.email if email_real else '—' }}</td></tr>
+            <tr><th>{{ _('Teléfono personal') }}</th><td>{{ sujeto.telefono or '—' }}</td></tr>
+            <tr><th>{{ _('Fecha de inicio') }}</th><td>{{ sujeto.fecha_inicio.strftime('%d/%m/%Y') if sujeto.fecha_inicio else '—' }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">{{ _('Cerrar') }}</button>
+        <button type="button" class="btn btn-primary" disabled title="{{ _('Todavía no está activo') }}">
+          <i class="fas fa-user-plus mr-1"></i> {{ _('Crear en Odoo') }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

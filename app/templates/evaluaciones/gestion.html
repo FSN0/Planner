@@ -5,6 +5,8 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261209d">
 <style>
+  /* .admin-main es flex en columna: sin esto las tarjetas (overflow:hidden) se encogen y no hay scroll */
+  .eval-page > *{flex-shrink:0}
   .evg-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem;margin-bottom:1.25rem}
   @media (max-width:992px){.evg-grid{grid-template-columns:1fr}}
   .evg-card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:1rem 1.1rem}
@@ -40,7 +42,7 @@
 {% block wrapper %}
 <div class="admin-shell">
   {% include "_admin_sidebar.html" %}
-  <main class="admin-main admin-main--compact">
+  <main class="admin-main admin-main--compact eval-page">
 
     <div class="page-toolbar">
       <div class="page-toolbar-left">

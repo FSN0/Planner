@@ -84,6 +84,18 @@
           <p class="doc-hint">{{ _('PDF o una foto, hasta 20 MB.') }}</p>
         {% endif %}
 
+        {% if fila.tipo.codigo == 'contrato_firmado_interno' %}
+          {# El contrato no se sube: se firma en el Planner. #}
+          {% if codigo == 'ok' %}
+            <p class="doc-done">{{ _('Firmado por ti y por la empresa.') }}</p>
+          {% elif firma_pendiente %}
+            <a class="doc-send" href="{{ url_for('firma.trabajador', contrato_id=firma_pendiente.id) }}">{{ _('Leer y firmar el contrato') }}</a>
+          {% elif firma_en_empresa %}
+            <p class="doc-done doc-done--wait">{{ _('Ya lo has firmado. Falta la firma de la empresa.') }}</p>
+          {% else %}
+            <p class="doc-hint">{{ _('La oficina te lo enviará aquí para que lo firmes desde el móvil.') }}</p>
+          {% endif %}
+        {% else %}
         {% if codigo == 'ok' %}
           <p class="doc-done">{{ _('La oficina ya lo ha validado.') }}</p>
           <details class="doc-replace">
@@ -124,6 +136,7 @@
 
         {% if codigo in ('ok', 'pendiente_validar') %}
           </details>
+        {% endif %}
         {% endif %}
       {% endif %}
     </article>

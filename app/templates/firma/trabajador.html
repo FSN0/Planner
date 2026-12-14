@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="{{ current_locale|default('es') }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{{ _('Firmar contrato') }} — {{ g.current_tenant.nombre if g.current_tenant else 'SignaPlan' }}</title>
+  <link rel="icon" href="{{ url_for('static', filename='img/brand/favicon-48.png') }}?v=20260807f" type="image/png">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/acceso.css') }}?v=20261005aa">
+  <style>
+    .fc-paso { background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:16px; margin-bottom:14px; }
+    .fc-paso h3 { margin:0 0 8px; font-size:1rem; }
+    .fc-num { display:inline-flex; width:24px; height:24px; border-radius:50%; background:#0f172a; color:#fff; font-size:.8rem; align-items:center; justify-content:center; margin-right:6px; }
+    .fc-pdf { max-height:62vh; overflow:auto; background:#f1f5f9; border-radius:10px; padding:8px; -webkit-overflow-scrolling:touch; }
+    .fc-pdf canvas { display:block; width:100%; height:auto; margin:0 auto 8px; box-shadow:0 1px 4px rgba(15,23,42,.15); background:#fff; }
+    .fc-pad { width:100%; height:190px; border:2px dashed #94a3b8; border-radius:12px; background:#fff; display:block; }
+    .fc-fila { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px; }
+    .fc-btn { border:0; border-radius:10px; padding:12px 16px; font-weight:700; font-size:1rem; background:#0f172a; color:#fff; cursor:pointer; }
+    .fc-btn[disabled] { opacity:.45; cursor:not-allowed; }
+    .fc-btn.ghost { background:#fff; color:#0f172a; border:1px solid #cbd5e1; }
+    .fc-codigo { font-size:1.6rem; letter-spacing:.4em; text-align:center; width:100%; max-width:240px; padding:10px; border:1px solid #cbd5e1; border-radius:10px; }
+    .fc-msg { margin-top:10px; font-size:.92rem; }
+    .fc-msg.bad { color:#b91c1c; } .fc-msg.ok { color:#166534; }
+    .fc-check { display:flex; gap:10px; align-items:flex-start; font-size:.95rem; }
+    .fc-check input { width:22px; height:22px; flex:0 0 auto; margin-top:2px; }
+    .fc-estado { text-align:center; padding:26px 16px; }
+    .fc-estado i { font-size:2.4rem; margin-bottom:10px; }
+  </style>
+</head>
+<body class="hire-page">
+  <header class="hire-top">
+    {% if brand_logo_src %}<img src="{{ brand_logo_src }}" alt="">{% else %}<img src="{{ url_for('static', filename='img/brand/logo-horizontal.svg') }}" alt="SignaPlan">{% endif %}
+    <a href="{{ url_for('empleado.contratacion') if current_user.hiring_state else url_for('main.dashboard') }}">{{ _('Volver') }}</a>
+  </header>
+  <main class="hire-body">
+    <section class="hire">
+      <header class="hire-hero">
+        <p class="hire-kicker">{{ g.current_tenant.nombre if g.current_tenant else '' }}</p>
+        <h2>{{ _('Tu contrato') }}</h2>
+      </header>
+
+      {% if cf.estado == 'pendiente_trabajador' %}
+      <div class="fc-paso">
+        <h3><span class="fc-num">1</span>{{ _('Léelo') }}</h3>
+        <div class="fc-pdf" id="fcPdf"><p class="text-muted" id="fcPdfCargando"><i class="fas fa-spinner fa-spin"></i> {{ _('Cargando el contrato…') }}</p></div>
+        <div class="fc-fila"><a href="{{ url_for('firma.original', contrato_id=cf.id) }}" target="_blank" rel="noopener">{{ _('Abrir el PDF aparte') }}</a></div>
+      </div>
+
+      <div class="fc-paso">
+        <h3><span class="fc-num">2</span>{{ _('Firma con el dedo') }}</h3>
+        <canvas class="fc-pad" id="fcPad" aria-label="{{ _('Recuadro de firma') }}"></canvas>
+        <div class="fc-fila"><button type="button" class="fc-btn ghost" id="fcBorrar">{{ _('Borrar') }}</button></div>
+      </div>
+
+      <div class="fc-paso">
+        <h3><span class="fc-num">3</span>{{ _('Confirma con el código') }}</h3>
+        <label class="fc-check"><input type="checkbox" id="fcAcepto"> <span>{{ _('He leído el contrato y estoy de acuerdo con firmarlo.') }}</span></label>
+        {% if telefono %}
+        <p class="fc-msg">{{ _('Te enviaremos un código por SMS al') }} <strong>{{ telefono }}</strong>.</p>
+        {% else %}
+        <p class="fc-msg bad">{{ _('No tenemos un móvil válido. Escríbelo en «Tus datos», guarda y vuelve aquí.') }}</p>
+        {% endif %}
+        <div class="fc-fila">
+          <button type="button" class="fc-btn" id="fcPedir" {% if not telefono %}disabled{% endif %}>{{ _('Enviarme el código') }}</button>
+        </div>
+        <div id="fcCodigoBloque" hidden>
+          <div class="fc-fila">
+            <input class="fc-codigo" id="fcCodigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······">
+          </div>
+          <div class="fc-fila"><button type="button" class="fc-btn" id="fcFirmar" disabled>{{ _('Firmar el contrato') }}</button></div>
+        </div>
+        <p class="fc-msg" id="fcMsg" role="status"></p>
+      </div>
+
+      {% elif cf.estado == 'pendiente_empresa' %}
+      <div class="fc-paso fc-estado">
+        <i class="fas fa-check-circle" style="color:#16a34a;"></i>
+        <h3>{{ _('Ya has firmado') }}</h3>
+        <p>{{ _('Ahora falta la firma de la empresa. Cuando esté, tendrás aquí el contrato firmado.') }}</p>
+      </div>
+      {% elif cf.estado == 'firmado' %}
+      <div class="fc-paso fc-estado">
+        <i class="fas fa-file-signature" style="color:#16a34a;"></i>
+        <h3>{{ _('Contrato firmado por las dos partes') }}</h3>
+        <p><a class="fc-btn" href="{{ url_for('firma.firmado', contrato_id=cf.id) }}" target="_blank" rel="noopener">{{ _('Descargar el contrato firmado') }}</a></p>
+      </div>
+      {% else %}
+      <div class="fc-paso fc-estado">
+        <i class="fas fa-ban" style="color:#94a3b8;"></i>
+        <h3>{{ _('Este contrato ya no está vigente') }}</h3>
+        <p>{{ _('La oficina te enviará uno nuevo si hace falta.') }}</p>
+      </div>
+      {% endif %}
+    </section>
+  </main>
+
+  {% if cf.estado == 'pendiente_trabajador' %}
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="{{ url_for('static', filename='js/firma_pad.js') }}?v=20261214a"></script>
+  <script>
+  (function () {
+    var URL_PDF = {{ url_for('firma.original', contrato_id=cf.id)|tojson }};
+    var URL_CODIGO = {{ url_for('firma.trabajador_codigo', contrato_id=cf.id)|tojson }};
+    var URL_FIRMAR = {{ url_for('firma.trabajador_firmar', contrato_id=cf.id)|tojson }};
+    var CSRF = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+    var T = {
+      sinFirma: {{ _('Primero firma con el dedo en el recuadro.')|tojson }},
+      sinAcepto: {{ _('Marca que has leído el contrato.')|tojson }},
+      enviando: {{ _('Enviando…')|tojson }},
+      reenviar: {{ _('Reenviar el código')|tojson }},
+      error: {{ _('No se ha podido. Inténtalo de nuevo.')|tojson }},
+      pdfError: {{ _('No se ha podido mostrar el contrato aquí. Ábrelo aparte con el enlace de abajo.')|tojson }}
+    };
+    var $ = function (id) { return document.getElementById(id); };
+    function msg(texto, tipo) { var m = $('fcMsg'); m.textContent = texto || ''; m.className = 'fc-msg' + (tipo ? ' ' + tipo : ''); }
+    function post(url, body) {
+      return fetch(url, { method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRFToken': CSRF },
+        body: JSON.stringify(body || {}) })
+        .then(function (r) { return r.json().catch(function () { return { ok: false, error: T.error }; }); })
+        .then(function (j) { if (!j.ok) throw new Error(j.error || T.error); return j; });
+    }
+
+    // 1. Contrato con pdf.js (Android no muestra PDFs incrustados).
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      pdfjsLib.getDocument({ url: URL_PDF, withCredentials: true }).promise.then(function (pdf) {
+        var cont = $('fcPdf'); $('fcPdfCargando').remove();
+        var ancho = Math.min(cont.clientWidth - 16, 900) || 340;
+        var cadena = Promise.resolve();
+        for (var n = 1; n <= pdf.numPages; n++) {
+          (function (n) {
+            cadena = cadena.then(function () { return pdf.getPage(n); }).then(function (page) {
+              var base = page.getViewport({ scale: 1 });
+              var ratio = window.devicePixelRatio || 1;
+              var vp = page.getViewport({ scale: (ancho / base.width) * ratio });
+              var c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+              cont.appendChild(c);
+              return page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+            });
+          })(n);
+        }
+      }).catch(function () { $('fcPdfCargando').textContent = T.pdfError; });
+    } else { $('fcPdfCargando').textContent = T.pdfError; }
+
+    // 2. Firma
+    var pad = FirmaPad($('fcPad'), { alCambiar: estado });
+    $('fcBorrar').addEventListener('click', function () { pad.borrar(); });
+
+    // 3. Código
+    function estado() {
+      var cod = ($('fcCodigo').value || '').replace(/\D/g, '');
+      $('fcFirmar').disabled = enviando || cod.length !== 6;
+    }
+    var enviando = false;
+    $('fcCodigo').addEventListener('input', estado);
+    $('fcPedir').addEventListener('click', function () {
+      if (pad.vacio()) return msg(T.sinFirma, 'bad');
+      if (!$('fcAcepto').checked) return msg(T.sinAcepto, 'bad');
+      var b = $('fcPedir'); b.disabled = true; msg(T.enviando);
+      post(URL_CODIGO).then(function (j) {
+        msg(j.message, 'ok'); $('fcCodigoBloque').hidden = false; $('fcCodigo').focus();
+        b.textContent = T.reenviar; setTimeout(function () { b.disabled = false; }, 60000);
+      }).catch(function (e) { msg(e.message, 'bad'); b.disabled = false; });
+    });
+    $('fcFirmar').addEventListener('click', function () {
+      if (pad.vacio()) return msg(T.sinFirma, 'bad');
+      if (!$('fcAcepto').checked) return msg(T.sinAcepto, 'bad');
+      enviando = true; estado(); msg(T.enviando);
+      post(URL_FIRMAR, { codigo: $('fcCodigo').value, firma: pad.png(), acepta: true })
+        .then(function (j) { msg(j.message, 'ok'); setTimeout(function () { window.location.reload(); }, 900); })
+        .catch(function (e) { enviando = false; estado(); msg(e.message, 'bad'); });
+    });
+  })();
+  </script>
+  {% endif %}
+</body>
+</html>

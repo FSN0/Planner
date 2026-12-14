@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Firmar contrato') }} · {{ cf.user.name }}{% endblock %}
+{% block body_class %}layout-admin{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_layout.css') }}?v=20261209d">
+<style>
+  .eval-page > *{flex-shrink:0}
+  .fe-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(300px,1fr);gap:1rem;align-items:start}
+  @media (max-width:980px){.fe-grid{grid-template-columns:1fr}}
+  .fe-card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:1rem}
+  .fe-card h2{font-size:.95rem;margin:0 0 .6rem}
+  .fe-visor{width:100%;height:72vh;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc}
+  .fe-pad{width:100%;height:170px;border:2px dashed #94a3b8;border-radius:10px;background:#fff;display:block}
+  .fe-op{border:1px solid #e2e8f0;border-radius:10px;padding:.85rem;margin-bottom:.85rem}
+  .fe-op h3{font-size:.9rem;margin:0 0 .5rem}
+  .fe-msg{margin-top:.6rem;font-size:.88rem}
+  .fe-msg.bad{color:#b91c1c}.fe-msg.ok{color:#166534}
+  .fe-dl dt{font-weight:600;font-size:.8rem;color:#64748b}.fe-dl dd{margin:0 0 .45rem;font-size:.88rem}
+</style>
+{% endblock %}
+{% block wrapper %}
+<div class="admin-shell">
+  {% include "_admin_sidebar.html" %}
+  <main class="admin-main admin-main--compact eval-page">
+    <div class="page-toolbar">
+      <div class="page-toolbar-left">
+        <h1 class="page-toolbar-title">{{ _('Contrato de') }} {{ cf.user.name }} {{ cf.user.lastname or '' }}</h1>
+      </div>
+      <div class="page-toolbar-actions">
+        <a href="{{ url_for('firma.empresa_lista') }}" class="btn-admin btn-admin-ghost"><i class="fas fa-arrow-left"></i> {{ _('Volver') }}</a>
+      </div>
+    </div>
+
+    <div class="fe-grid">
+      <div class="fe-card">
+        <h2>{{ _('Contrato') }}</h2>
+        {% if cf.estado == 'firmado' %}
+        <iframe class="fe-visor" src="{{ url_for('firma.firmado', contrato_id=cf.id) }}" title="{{ _('Contrato firmado') }}"></iframe>
+        {% else %}
+        <iframe class="fe-visor" src="{{ url_for('firma.original', contrato_id=cf.id) }}" title="{{ _('Contrato') }}"></iframe>
+        {% endif %}
+      </div>
+
+      <div>
+        <div class="fe-card" style="margin-bottom:1rem;">
+          <h2>{{ _('Firma del trabajador') }}</h2>
+          {% if cf.trab_firmado_at %}
+          <dl class="fe-dl">
+            <dt>{{ _('Firmado el') }}</dt><dd>{{ cf.trab_firmado_at|format_dt('%d/%m/%Y %H:%M:%S') }}</dd>
+            <dt>{{ _('Persona') }}</dt><dd>{{ cf.trab_nombre }}{% if cf.trab_dni %} · {{ cf.trab_dni }}{% endif %}</dd>
+            <dt>{{ _('Código SMS') }}</dt><dd>{{ _('Confirmado') }}</dd>
+          </dl>
+          {% else %}
+          <p class="text-muted mb-0">{{ _('Todavía no ha firmado.') }}</p>
+          {% endif %}
+        </div>
+
+        <div class="fe-card">
+          <h2>{{ _('Firma de la empresa') }}</h2>
+          {% if cf.estado == 'pendiente_empresa' %}
+            <div class="fe-op">
+              <h3><i class="fas fa-id-card mr-1"></i> {{ _('Con certificado digital') }}</h3>
+              <p class="text-muted mb-2" style="font-size:.85rem;">{{ _('Se abre AutoFirma, eliges tu certificado y el contrato queda firmado con él. Necesitas AutoFirma instalado en este ordenador.') }}
+                <a href="https://firmaelectronica.gob.es/ciudadanos/descargas" target="_blank" rel="noopener">{{ _('Descargar AutoFirma') }}</a></p>
+              <button type="button" class="btn btn-primary" id="feCert"><i class="fas fa-file-signature mr-1"></i> {{ _('Firmar con certificado') }}</button>
+            </div>
+            <div class="fe-op">
+              <h3><i class="fas fa-signature mr-1"></i> {{ _('A mano') }}</h3>
+              <canvas class="fe-pad" id="fePad" aria-label="{{ _('Recuadro de firma') }}"></canvas>
+              <div class="d-flex mt-2" style="gap:.5rem;">
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="feBorrar">{{ _('Borrar') }}</button>
+                <button type="button" class="btn btn-primary btn-sm ml-auto" id="feGarabato" disabled>{{ _('Firmar a mano') }}</button>
+              </div>
+            </div>
+            <p class="fe-msg" id="feMsg" role="status"></p>
+          {% elif cf.estado == 'firmado' %}
+            <dl class="fe-dl">
+              <dt>{{ _('Firmado el') }}</dt><dd>{{ cf.emp_firmado_at|format_dt('%d/%m/%Y %H:%M:%S') }}</dd>
+              <dt>{{ _('Por') }}</dt><dd>{{ cf.emp_firmante_nombre }}</dd>
+              <dt>{{ _('Forma') }}</dt><dd>{{ _('Certificado digital') if cf.emp_metodo == 'certificado' else _('A mano') }}</dd>
+              {% if cf.emp_cert_subject %}<dt>{{ _('Certificado') }}</dt><dd style="word-break:break-word;">{{ cf.emp_cert_subject }}</dd>{% endif %}
+            </dl>
+            <a class="btn btn-primary" href="{{ url_for('firma.firmado', contrato_id=cf.id) }}" target="_blank" rel="noopener"><i class="fas fa-download mr-1"></i> {{ _('Descargar el contrato firmado') }}</a>
+          {% elif cf.estado == 'pendiente_trabajador' %}
+            <p class="text-muted mb-0">{{ _('Primero tiene que firmar el trabajador.') }}</p>
+          {% else %}
+            <p class="text-muted mb-0">{{ _('Este contrato está anulado.') }}</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if cf.estado == 'pendiente_empresa' %}
+<script src="{{ url_for('static', filename='js/firma_pad.js') }}?v=20261214a"></script>
+<script src="{{ url_for('static', filename='vendor/autofirma/autoscript.js') }}?v=1.10.1"></script>
+<script>
+(function () {
+  var URL_GARABATO = {{ url_for('firma.empresa_garabato', contrato_id=cf.id)|tojson }};
+  var URL_PREPARAR = {{ url_for('firma.empresa_preparar', contrato_id=cf.id)|tojson }};
+  var URL_CERT = {{ url_for('firma.empresa_certificado', contrato_id=cf.id)|tojson }};
+  var URL_STORAGE = {{ url_for('firma.afirma_storage', _external=True)|tojson }};
+  var URL_RETRIEVE = {{ url_for('firma.afirma_retrieve', _external=True)|tojson }};
+  var T = {
+    preparando: {{ _('Preparando el documento…')|tojson }},
+    esperando: {{ _('Abriendo AutoFirma. Elige tu certificado en la ventana de AutoFirma.')|tojson }},
+    guardando: {{ _('Guardando la firma…')|tojson }},
+    cancelado: {{ _('Firma cancelada.')|tojson }},
+    sinAutofirma: {{ _('No se ha podido conectar con AutoFirma. ¿Está instalado y abierto?')|tojson }},
+    error: {{ _('No se ha podido firmar.')|tojson }}
+  };
+  var $ = function (id) { return document.getElementById(id); };
+  function msg(t, tipo) { var m = $('feMsg'); m.textContent = t || ''; m.className = 'fe-msg' + (tipo ? ' ' + tipo : ''); }
+  function post(url, body) {
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(body || {}) })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, error: T.error }; }); })
+      .then(function (j) { if (!j.ok) throw new Error(j.error || T.error); return j; });
+  }
+  function hecho(j) {
+    msg(j.message, 'ok');
+    setTimeout(function () { window.location.reload(); }, 900);
+  }
+  function bloquear(si) { $('feCert').disabled = si; $('feGarabato').disabled = si || pad.vacio(); }
+
+  // A mano
+  var pad = FirmaPad($('fePad'), { alCambiar: function () { $('feGarabato').disabled = pad.vacio(); } });
+  $('feBorrar').addEventListener('click', function () { pad.borrar(); });
+  $('feGarabato').addEventListener('click', function () {
+    bloquear(true); msg(T.guardando);
+    post(URL_GARABATO, { firma: pad.png() }).then(hecho).catch(function (e) { bloquear(false); msg(e.message, 'bad'); });
+  });
+
+  // Certificado con AutoFirma
+  var cargado = false;
+  function cargarAutofirma() {
+    if (cargado || !window.AutoScript) return;
+    AutoScript.setServlets(URL_STORAGE, URL_RETRIEVE);
+    AutoScript.cargarAppAfirma();
+    cargado = true;
+  }
+  $('feCert').addEventListener('click', function () {
+    if (!window.AutoScript) { msg(T.sinAutofirma, 'bad'); return; }
+    bloquear(true); msg(T.preparando);
+    post(URL_PREPARAR).then(function (d) {
+      cargarAutofirma();
+      msg(T.esperando);
+      AutoScript.sign(d.pdf_b64, d.algoritmo, d.formato, d.params,
+        function (firmadoB64) {
+          msg(T.guardando);
+          post(URL_CERT, { firmado: firmadoB64 }).then(hecho).catch(function (e) { bloquear(false); msg(e.message, 'bad'); });
+        },
+        function (tipo, mensaje) {
+          bloquear(false);
+          var cancel = /Cancel/i.test(tipo || '') || /cancel/i.test(mensaje || '');
+          msg(cancel ? T.cancelado : ((mensaje || T.sinAutofirma)), cancel ? '' : 'bad');
+        });
+    }).catch(function (e) { bloquear(false); msg(e.message, 'bad'); });
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

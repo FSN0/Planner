@@ -2145,10 +2145,12 @@ def contratacion_lista():
             db.session.commit()
         except Exception:
             db.session.rollback()
+    from app.services.tenant_modules import has_firma_contratos
     return render_template(
         'compliance/contratacion_lista.html',
         personas=filas,
         historial=historial,
+        tenant_has_firma_contratos=has_firma_contratos(),
     )
 
 
@@ -2316,7 +2318,42 @@ def contratacion_ficha(user_id):
         enlace=enlace,
         email_real=email_es_real(user.email),
         hoy_iso=today_local().isoformat(),
+        odoo_puede_crear=_odoo_puede_crear(user),
+        odoo_vinculo=_odoo_vinculo(user),
+        **_firma_ctx(user),
     )
+
+
+def _firma_ctx(user):
+    from app.services.tenant_modules import has_firma_contratos
+    if not has_firma_contratos():
+        return {'firma_on': False, 'contrato_firma': None}
+    from app.services import firma_contrato_service as fsvc
+    return {
+        'firma_on': True,
+        'contrato_firma': fsvc.activo(user.id),
+        'firma_puede_empresa': fsvc.puede_firmar_empresa(current_user),
+    }
+
+
+def _odoo_puede_crear(user):
+    """Botón «Crear contacto en Odoo» (de momento solo maqueta, no llama a Odoo):
+    alta cerrada, personal propio, sin vínculo con Odoo y con el módulo Odoo activo."""
+    from flask import g
+    tenant = getattr(g, 'current_tenant', None)
+    mods = (getattr(tenant, 'modulos_activos', None) or {}) if tenant else {}
+    if not mods.get('odoo'):
+        return False
+    if user.is_deleted or user.hiring_state or not user.fecha_inicio:
+        return False
+    if _odoo_vinculo(user):
+        return False
+    company = user.company_rel
+    return company is None or bool(company.is_internal)
+
+
+def _odoo_vinculo(user):
+    return str((user.external_ids or {}).get('odoo') or '').strip() or None
 
 
 def _contratacion_ajax_estado(user, *, accion, form):
@@ -2432,3 +2469,27 @@ def _shift(anio, mes, delta):
         mes = 1
         anio += 1
     return {'anio': anio, 'mes': mes}
+
+
+# ---------------------------------------------------------------------------
+# Contratación: exportar documentación (ZIP) y alta en Odoo
+# ---------------------------------------------------------------------------
+@compliance_bp.route('/contratacion/<int:user_id>/exportar')
+@login_required
+@permission_required('contratacion', 'r')
+def contratacion_exportar(user_id):
+    _exigir(has_contratacion)
+    import os
+    from app.services.documentacion_export_service import construir_zip, nombre_zip
+    user = User.query.get_or_404(user_id)
+    if user.is_deleted:
+        abort(404)
+    ruta, _n = construir_zip(user)
+    try:
+        resp = send_file(ruta, mimetype='application/zip', as_attachment=True,
+                         download_name=nombre_zip(user), max_age=0)
+    except Exception:
+        os.remove(ruta)
+        raise
+    resp.call_on_close(lambda: os.path.exists(ruta) and os.remove(ruta))
+    return resp

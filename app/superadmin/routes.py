@@ -25,6 +25,7 @@ MODULOS_DISPONIBLES = {
     'documentacion': 'Documentación de empresas y personas',
     'certificacion': 'Certificación de horario',
     'contratacion': 'Contratación (alta con enlace)',
+    'firma_contratos': 'Firma de contratos (SMS + AutoFirma)',
     'portal_subcontrata': 'Portal del admin de subcontrata',
     'evaluaciones': 'Evaluaciones (valoraciones y evaluación periódica de operarios)',
 }

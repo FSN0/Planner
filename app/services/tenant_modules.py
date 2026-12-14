@@ -98,6 +98,11 @@ def has_certificacion(tenant=None):
     return module_enabled('certificacion', tenant, default=True)
 
 
+def has_firma_contratos(tenant=None):
+    """Firma de contratos (SMS + AutoFirma). Apagado si la clave no está."""
+    return has_contratacion(tenant) and module_enabled('firma_contratos', tenant, default=False)
+
+
 def has_contratacion(tenant=None):
     """Altas que entran solo a perfil y documentos. Encendido si la clave no está."""
     return module_enabled('contratacion', tenant, default=True)

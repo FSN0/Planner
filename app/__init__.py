@@ -324,6 +324,7 @@ def create_app():
     from app.auth.routes import auth_bp
     from app.jefe_obra.routes import jefe_bp
     from app.evaluaciones.routes import evaluaciones_bp
+    from app.firma.routes import firma_bp
     from app.admin.routes import admin_bp
     from app.routes import main_bp
     from app.notas.routes import notas_bp
@@ -356,6 +357,7 @@ def create_app():
     app.register_blueprint(compliance_bp)
     app.register_blueprint(subcontrata_bp)
     app.register_blueprint(evaluaciones_bp)
+    app.register_blueprint(firma_bp)
 
     @app.before_request
     def _limitar_contratacion_abierta():
@@ -373,6 +375,14 @@ def create_app():
             'auth.login',
             'auth.credenciales',
             'static',
+            # Firma del contrato desde el móvil (fase 2)
+            'firma.trabajador',
+            'firma.original',
+            'firma.firmado',
+            'firma.trabajador_codigo',
+            'firma.trabajador_firmar',
+            'firma.afirma_storage',
+            'firma.afirma_retrieve',
         ):
             return None
         if (request.path or '').startswith('/static'):

@@ -15,6 +15,9 @@
       <p>{{ _('Altas abiertas. Fase 1 = documentación. Fase 2 = art. 19 y reconocimiento, solo cuando la fase 1 esté validada.') }}</p>
       <div class="office-hire-actions">
         {% if user_can(current_user, 'contratacion', 'w') %}
+{% if tenant_has_firma_contratos and user_can(current_user, 'configuracion', 'w') %}
+        <a class="office-hire-btn ghost" href="{{ url_for('firma.ajustes') }}"><i class="fas fa-cog"></i> {{ _('Ajustes de firma') }}</a>
+        {% endif %}
         <a class="office-hire-btn" href="{{ url_for('compliance.contratacion_nueva') }}"><i class="fas fa-plus"></i> {{ _('Nueva contratación') }}</a>
         {% endif %}
         <a class="office-hire-btn ghost" href="#historial"><i class="fas fa-history"></i> {{ _('Historial') }}</a>

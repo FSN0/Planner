@@ -61,6 +61,15 @@
         </div>
       </header>
 
+      {% if firma_pendiente %}
+      <a class="hire-panel" href="{{ url_for('firma.trabajador', contrato_id=firma_pendiente.id) }}"
+         style="display:flex;gap:12px;align-items:center;text-decoration:none;border:2px solid #f59e0b;">
+        <i class="fas fa-file-signature" style="font-size:1.8rem;color:#f59e0b;"></i>
+        <span><strong>{{ _('Tienes tu contrato para firmar') }}</strong><br>
+        <span style="font-size:.9rem;">{{ _('Léelo y fírmalo con el dedo. Te llegará un código por SMS.') }}</span></span>
+      </a>
+      {% endif %}
+
       <form method="post" class="hire-panel">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="accion" value="perfil">

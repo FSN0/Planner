@@ -1439,6 +1439,69 @@ class EvaluacionTarea(db.Model):
     rating = db.relationship('Rating', foreign_keys=[rating_id])
     
     
+class ContratoFirma(db.Model):
+    """Contrato que la oficina sube para que firmen el trabajador y la empresa.
+
+    Orden: trabajador (garabato + código SMS) → empresa (garabato o certificado
+    con AutoFirma). La firma con certificado es lo último que se hace al PDF.
+    """
+    __tablename__ = 'contrato_firmas'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    # pendiente_trabajador | pendiente_empresa | firmado | anulado
+    estado = db.Column(db.String(24), nullable=False, default='pendiente_trabajador', index=True)
+    original_path = db.Column(db.String(300), nullable=False)
+    original_nombre = db.Column(db.String(255), nullable=True)
+    original_sha256 = db.Column(db.String(64), nullable=False)
+    subido_por_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
+    created_at = db.Column(db.DateTime, default=_utc_now)
+
+    # Código SMS (solo el hash; nunca el código en claro)
+    otp_hash = db.Column(db.String(128), nullable=True)
+    otp_expira = db.Column(db.DateTime, nullable=True)
+    otp_intentos = db.Column(db.Integer, nullable=False, default=0, server_default='0')
+    otp_envios = db.Column(db.Integer, nullable=False, default=0, server_default='0')
+    otp_enviado_at = db.Column(db.DateTime, nullable=True)
+    otp_telefono = db.Column(db.String(32), nullable=True)
+    otp_sms_id = db.Column(db.String(80), nullable=True)
+
+    # Firma del trabajador
+    trab_firma_path = db.Column(db.String(300), nullable=True)
+    trab_firmado_at = db.Column(db.DateTime, nullable=True)
+    trab_ip = db.Column(db.String(64), nullable=True)
+    trab_user_agent = db.Column(db.String(400), nullable=True)
+    trab_nombre = db.Column(db.String(200), nullable=True)
+    trab_dni = db.Column(db.String(40), nullable=True)
+
+    # Firma de la empresa: garabato | certificado
+    emp_metodo = db.Column(db.String(16), nullable=True)
+    emp_firmante_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
+    emp_firmante_nombre = db.Column(db.String(200), nullable=True)
+    emp_firma_path = db.Column(db.String(300), nullable=True)
+    emp_firmado_at = db.Column(db.DateTime, nullable=True)
+    emp_ip = db.Column(db.String(64), nullable=True)
+    emp_user_agent = db.Column(db.String(400), nullable=True)
+    emp_cert_subject = db.Column(db.String(400), nullable=True)
+    emp_cert_issuer = db.Column(db.String(400), nullable=True)
+    emp_cert_serial = db.Column(db.String(80), nullable=True)
+    # PDF preparado para AutoFirma (se comprueba que lo devuelto lo contiene)
+    presign_path = db.Column(db.String(300), nullable=True)
+    presign_sha256 = db.Column(db.String(64), nullable=True)
+
+    final_path = db.Column(db.String(300), nullable=True)
+    final_sha256 = db.Column(db.String(64), nullable=True)
+    aporte_id = db.Column(db.Integer, db.ForeignKey('documento_aportes.id', ondelete='SET NULL'), nullable=True)
+
+    anulado_por_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
+    anulado_at = db.Column(db.DateTime, nullable=True)
+    anulado_motivo = db.Column(db.Text, nullable=True)
+
+    user = db.relationship('User', foreign_keys=[user_id])
+    subido_por = db.relationship('User', foreign_keys=[subido_por_id])
+    emp_firmante = db.relationship('User', foreign_keys=[emp_firmante_id])
+
+
 class Festivo(db.Model):
     __tablename__ = 'festivos'
     id = db.Column(db.Integer, primary_key=True)
