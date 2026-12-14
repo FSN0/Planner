@@ -2,7 +2,9 @@
 
 Claves en ConfiguracionGlobal:
 - sms_modo: 'labsmobile' (envía de verdad) | 'simulado' (no envía; para pruebas)
-- sms_labsmobile_url: endpoint REST de envío (POST JSON)
+- sms_labsmobile_url: endpoint de envío (POST JSON). Por defecto la API JSON
+  clásica (https://api.labsmobile.com/json/send, usuario + token); también
+  admite la REST (…/api/rest/sms).
 - sms_labsmobile_usuario: usuario de la cuenta (si está vacío se usa X-Api-Key)
 - sms_labsmobile_token: contraseña de API o API key (cifrada)
 - sms_remitente: remitente alfanumérico (máx. 11 caracteres)
@@ -24,7 +26,7 @@ from app.services.config_service import get_tenant_config, set_tenant_config
 
 logger = logging.getLogger(__name__)
 
-URL_POR_DEFECTO = 'https://dashboard.labsmobile.com/api/rest/sms'
+URL_POR_DEFECTO = 'https://api.labsmobile.com/json/send'
 MODOS = ('labsmobile', 'simulado')
 TIMEOUT = 20
 
@@ -122,9 +124,15 @@ def enviar(telefono: str, mensaje: str, *, cfg: SmsConfig | None = None) -> SmsE
         logger.warning('[SMS simulado] a %s: %s', enmascarar(destino), texto)
         return SmsEnviado(id=None, simulado=True, destino=destino)
 
-    body = {'to': [destino], 'message': texto}
-    if cfg.remitente:
-        body['from'] = cfg.remitente
+    if _es_api_rest(cfg.url):
+        body = {'to': [destino], 'message': texto}
+        if cfg.remitente:
+            body['from'] = cfg.remitente
+    else:
+        # API JSON clásica (api.labsmobile.com/json/send): usuario + token.
+        body = {'message': texto, 'recipient': [{'msisdn': destino}]}
+        if cfg.remitente:
+            body['tpoa'] = cfg.remitente
     headers = {'Content-Type': 'application/json', 'Accept': 'application/json'}
     if cfg.usuario:
         cred = base64.b64encode(f'{cfg.usuario}:{cfg.token}'.encode()).decode()
@@ -143,6 +151,10 @@ def enviar(telefono: str, mensaje: str, *, cfg: SmsConfig | None = None) -> SmsE
         logger.warning('SMS: sin conexión con el proveedor: %s', exc)
         raise SmsError('No se ha podido conectar con el proveedor de SMS. Inténtalo en un momento.') from exc
     return _interpretar(status, raw, destino)
+
+
+def _es_api_rest(url: str) -> bool:
+    return '/api/rest/' in (url or '')
 
 
 def _interpretar(status: int, raw: str, destino: str) -> SmsEnviado:

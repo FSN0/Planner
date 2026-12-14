@@ -423,3 +423,33 @@ def test_sms_peticion_labsmobile(app, monkeypatch):
     sin_conf = s.SmsConfig(modo='', url='x', usuario='', token='', remitente='')
     with pytest.raises(s.SmsError, match='no está configurado'):
         s.enviar('600111222', 'x', cfg=sin_conf)
+
+
+def test_sms_peticion_labsmobile_json_clasica(app, monkeypatch):
+    """La que funciona con la cuenta de Soltec: api.labsmobile.com/json/send."""
+    from app.services import sms_service as s
+    vistos = {}
+
+    class Resp:
+        status = 200
+        def read(self):
+            return b'{"subid":"65f33a88ceb3d","code":"0","message":"Message has been successfully sent."}'
+        def __enter__(self):
+            return self
+        def __exit__(self, *a):
+            return False
+
+    def fake_urlopen(req, timeout):
+        vistos['url'] = req.full_url
+        vistos['body'] = req.data
+        vistos['headers'] = dict(req.header_items())
+        return Resp()
+    monkeypatch.setattr(s.request, 'urlopen', fake_urlopen)
+    cfg = s.SmsConfig(modo='labsmobile', url=s.URL_POR_DEFECTO, usuario='u@x.es', token='t', remitente='SOLTEC')
+    env = s.enviar('600111222', 'Código 123456', cfg=cfg)
+    import json
+    assert vistos['url'] == 'https://api.labsmobile.com/json/send'
+    assert json.loads(vistos['body']) == {'message': 'Codigo 123456', 'recipient': [{'msisdn': '34600111222'}], 'tpoa': 'SOLTEC'}
+    assert env.id == '65f33a88ceb3d'
+    with pytest.raises(s.SmsError):
+        s._interpretar(200, '{"code":"35","message":"The account has no enough credit"}', '34600111222')
