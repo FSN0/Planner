@@ -249,8 +249,11 @@ def _exigir_trabajador(cf: ContratoFirma, user: User) -> None:
         raise FirmaError('Este contrato ya no está pendiente de tu firma.')
 
 
-def enviar_codigo(cf: ContratoFirma, user: User) -> str:
-    """Manda el código por SMS. Devuelve el teléfono enmascarado."""
+def enviar_codigo(cf: ContratoFirma, user: User) -> tuple[str, int]:
+    """Manda el código por SMS. Devuelve (teléfono enmascarado, nº de código).
+
+    Solo vale el último código enviado.
+    """
     _exigir_trabajador(cf, user)
     ahora = utc_now()
     if cf.otp_enviado_at and ahora - cf.otp_enviado_at < OTP_ESPERA_REENVIO:
@@ -265,9 +268,11 @@ def enviar_codigo(cf: ContratoFirma, user: User) -> str:
     except sms_service.SmsError as exc:
         raise FirmaError(str(exc)) from exc
     codigo = f'{secrets.randbelow(10 ** 6):06d}'
+    numero = (cf.otp_envios or 0) + 1
+    # Los SMS pueden llegar desordenados: se numeran para que se sepa cuál es el último.
     try:
         enviado = sms_service.enviar(
-            destino, f'Tu codigo para firmar el contrato es {codigo}. Caduca en 10 minutos. No lo compartas.',
+            destino, f'Codigo #{numero} para firmar tu contrato: {codigo}. Caduca en 10 min. No lo compartas.',
         )
     except sms_service.SmsError as exc:
         raise FirmaError(str(exc)) from exc
@@ -279,7 +284,7 @@ def enviar_codigo(cf: ContratoFirma, user: User) -> str:
     cf.otp_telefono = destino
     cf.otp_sms_id = enviado.id
     db.session.add(cf)
-    return sms_service.enmascarar(destino)
+    return sms_service.enmascarar(destino), numero
 
 
 def _decodificar_png(data_url: str) -> bytes:
@@ -336,7 +341,9 @@ def firmar_trabajador(cf: ContratoFirma, user: User, *, codigo: str, firma_png: 
         if quedan <= 0:
             cf.otp_hash = None
             raise FirmaError('Código incorrecto. Has agotado los intentos: pide un código nuevo.')
-        raise FirmaError(f'Código incorrecto. Te quedan {quedan} intentos.')
+        raise FirmaError(
+            f'Código incorrecto. Usa el del SMS «#{cf.otp_envios}», que es el último. Te quedan {quedan} intentos.'
+        )
     # Comprobación de que el original sigue siendo el que se subió.
     if sha256(leer(cf.original_path)) != cf.original_sha256:
         raise FirmaError('El contrato ha cambiado desde que se subió. Avisa a la oficina.')

@@ -118,12 +118,19 @@ def firmado(contrato_id):
 def trabajador_codigo(contrato_id):
     cf = _contrato(contrato_id)
     try:
-        destino = svc.enviar_codigo(cf, current_user)
+        destino, numero = svc.enviar_codigo(cf, current_user)
         db.session.commit()
     except svc.FirmaError as exc:
         db.session.commit()
         return _err(exc)
-    return _ok(message=translate('Te hemos enviado un código por SMS al {tel}.', tel=destino))
+    if numero > 1:
+        texto = translate(
+            'Te hemos enviado el código #{n} al {tel}. Los SMS a veces tardan o llegan desordenados: '
+            'usa solo el que pone «#{n}».', n=numero, tel=destino)
+    else:
+        texto = translate('Te hemos enviado el código #{n} por SMS al {tel}. A veces tarda un par de minutos.',
+                          n=numero, tel=destino)
+    return _ok(message=texto, numero=numero)
 
 
 @firma_bp.route('/contrato/<int:contrato_id>/firmar', methods=['POST'])

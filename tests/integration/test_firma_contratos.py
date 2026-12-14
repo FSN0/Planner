@@ -453,3 +453,29 @@ def test_sms_peticion_labsmobile_json_clasica(app, monkeypatch):
     assert env.id == '65f33a88ceb3d'
     with pytest.raises(s.SmsError):
         s._interpretar(200, '{"code":"35","message":"The account has no enough credit"}', '34600111222')
+
+
+def test_reenvio_solo_vale_el_ultimo_y_van_numerados(tenant_client, session, entorno):
+    """Caso real: los SMS llegaron desordenados. Solo vale el último y se numeran."""
+    t, trab = entorno['tenant'], entorno['trab']
+    _login(tenant_client, 'admin@test.com', 'admin123')
+    _subir(tenant_client, trab.id)
+    cf = _cf(session, t, trab.id)
+    _login(tenant_client, 'nuevo@gmail.com', 'trab123')
+    url = f'/firma/contrato/{cf.id}'
+    r1 = tenant_client.post(url + '/codigo', json={}).get_json()
+    assert r1['numero'] == 1 and '#1' in r1['message']
+    assert entorno['sms'][-1][1].startswith('Codigo #1 ')
+    primero = _codigo(entorno['sms'])
+    cf = _cf(session, t, trab.id)
+    cf.otp_enviado_at = cf.otp_enviado_at - dt.timedelta(seconds=61)
+    session.commit()
+    r2 = tenant_client.post(url + '/codigo', json={}).get_json()
+    assert r2['numero'] == 2 and 'desordenados' in r2['message']
+    assert entorno['sms'][-1][1].startswith('Codigo #2 ')
+    segundo = _codigo(entorno['sms'])
+    if primero != segundo:
+        r = tenant_client.post(url + '/firmar', json={'codigo': primero, 'firma': _firma_png(), 'acepta': True}).get_json()
+        assert not r['ok'] and '«#2»' in r['error']
+    r = tenant_client.post(url + '/firmar', json={'codigo': segundo, 'firma': _firma_png(), 'acepta': True}).get_json()
+    assert r['ok'], r
