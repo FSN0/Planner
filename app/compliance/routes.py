@@ -2199,6 +2199,8 @@ def contratacion_nueva():
 def contratacion_ficha(user_id):
     _exigir(has_contratacion)
     user = User.query.get_or_404(user_id)
+    if user.is_deleted:
+        abort(404)
     if request.method == 'POST':
         from app.services.permission_service import user_can
         if not user_can(current_user, 'contratacion', 'w'):
@@ -2493,3 +2495,26 @@ def contratacion_exportar(user_id):
         raise
     resp.call_on_close(lambda: os.path.exists(ruta) and os.remove(ruta))
     return resp
+
+
+@compliance_bp.route('/contratacion/<int:user_id>/eliminar', methods=['POST'])
+@login_required
+@permission_required('contratacion', 'w')
+def contratacion_eliminar(user_id):
+    """Borra una contratación en curso con todos sus documentos y ficheros."""
+    _exigir(has_contratacion)
+    from app.services.contratacion_service import borrar_ficheros, eliminar
+    user = User.query.get_or_404(user_id)
+    nombre = f'{user.name or ""} {user.lastname or ""}'.strip()
+    try:
+        ficheros = eliminar(user, actor_id=current_user.id)
+        db.session.commit()
+    except ValueError as exc:
+        db.session.rollback()
+        flash(str(exc), 'danger')
+        if user.is_deleted:
+            return redirect(url_for('compliance.contratacion_lista'))
+        return redirect(url_for('compliance.contratacion_ficha', user_id=user.id))
+    borrar_ficheros(ficheros)
+    flash(translate('Contratación de {nombre} eliminada, con todos sus documentos.', nombre=nombre), 'success')
+    return redirect(url_for('compliance.contratacion_lista'))

@@ -83,6 +83,16 @@
           <i class="fas fa-user-plus"></i> {{ _('Crear contacto en Odoo') }}
         </button>
         {% endif %}
+        {% if sujeto.hiring_state and user_can(current_user, 'contratacion', 'w') and sujeto.id != current_user.id %}
+        <form method="post" action="{{ url_for('compliance.contratacion_eliminar', user_id=sujeto.id) }}" style="margin:0;"
+              data-confirm="{{ _('¿Eliminar la contratación de {n}?\n\nSe borran la ficha, todos sus documentos y ficheros y el contrato si lo hay. No se puede deshacer.', n=(sujeto.name ~ ' ' ~ (sujeto.lastname or ''))|trim) }}"
+              onsubmit="return confirm(this.getAttribute('data-confirm'));">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="office-hire-btn ghost office-hire-btn--danger" type="submit" title="{{ _('Borra la ficha y toda su documentación') }}">
+            <i class="fas fa-trash-alt"></i> {{ _('Eliminar contratación') }}
+          </button>
+        </form>
+        {% endif %}
         <span id="hire-finalizar-slot">
         {% if puede_finalizar and user_can(current_user, 'contratacion', 'w') %}
         <form method="post" class="ml-auto js-hire-finalizar" style="margin:0;" data-hoy="{{ hoy_iso }}">
