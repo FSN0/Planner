@@ -73,6 +73,87 @@ def get_odoo_api_url(base_url=''):
     return api_url
 
 
+
+# Tenants que son solo una empresa de un Odoo multiempresa (p. ej. Aplomo dentro
+# del Odoo de Soltec): config `odoo_company_ids` = "24" o "24,25". Toda búsqueda
+# de estos modelos se limita a esas empresas. La API REST de Odoo ignora
+# `allowed_company_ids` en el contexto, por eso se añade al dominio.
+CAMPO_EMPRESA_POR_MODELO = {
+    'hr.employee': 'company_id',
+    'bim.project': 'company_id',
+    'hr.attendance': 'employee_id.company_id',
+    'partner.attendance': 'company_id',
+    'partner.attendance.contract': 'company_id',
+    'hr.leave': 'employee_company_id',
+    'fleet.vehicle': 'company_id',
+    'fleet.vehicle.odometer': 'vehicle_id.company_id',
+    'tms.shipment': 'company_id',
+    'res.partner': 'company_id',
+}
+_METODOS_CON_DOMINIO = ('search_read', 'search', 'search_count')
+
+
+def get_odoo_company_ids() -> list[int]:
+    raw = get_tenant_config('odoo_company_ids', default='') or ''
+    if isinstance(raw, (list, tuple)):
+        partes = raw
+    else:
+        partes = re.split(r'[\s,;]+', str(raw))
+    ids = []
+    for p in partes:
+        try:
+            n = int(str(p).strip())
+        except (TypeError, ValueError):
+            continue
+        if n > 0 and n not in ids:
+            ids.append(n)
+    return ids
+
+
+class _SoloEmpresas:
+    """Envuelve el cliente de Odoo y añade el filtro de empresa a las búsquedas."""
+
+    def __init__(self, inner, company_ids, tenant_id=None):
+        self._inner = inner
+        self.company_ids = list(company_ids)
+        self._tenant_id = tenant_id
+        self._campos = {}
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+    def _campo(self, model, cred):
+        campo = CAMPO_EMPRESA_POR_MODELO.get(model)
+        if not campo:
+            return None
+        if model not in self._campos:
+            raiz = campo.split('.')[0]
+            try:
+                fg = self._inner.execute_kw(*cred, model, 'fields_get', [], {'attributes': ['type']}) or {}
+            except Exception:
+                fg = None
+            # Si no se puede saber, se filtra igual: mejor no traer nada que traer de otra empresa.
+            self._campos[model] = campo if (fg is None or raiz in fg) else None
+            if fg is not None and raiz not in fg:
+                logger.warning('[Odoo Adapter - Tenant %s] %s no tiene %s: sin filtro de empresa',
+                               self._tenant_id, model, raiz)
+        return self._campos[model]
+
+    def execute_kw(self, db_name, uid, pwd, model, method, args=None, kwargs=None):
+        args = list(args or [])
+        kwargs = dict(kwargs or {})
+        campo = self._campo(model, (db_name, uid, pwd)) if method in _METODOS_CON_DOMINIO else None
+        if campo:
+            hoja = [campo, 'in', self.company_ids]
+            if args:
+                args[0] = list(args[0] or []) + [hoja]
+            elif 'domain' in kwargs:
+                kwargs['domain'] = list(kwargs['domain'] or []) + [hoja]
+            else:
+                args = [[hoja]]
+        return self._inner.execute_kw(db_name, uid, pwd, model, method, args, kwargs)
+
+
 class Adapter(BaseSyncAdapter):
     def __init__(self, tenant_id: int):
         super().__init__(tenant_id)
@@ -89,6 +170,7 @@ class Adapter(BaseSyncAdapter):
         api_token = get_odoo_api_token()
         if api_token and get_odoo_connection_mode() != 'xmlrpc':
             self._init_rest_api(api_token)
+            self._aplicar_filtro_empresas()
             return
 
         if not self.url or not self.url.startswith('http'):
@@ -109,6 +191,14 @@ class Adapter(BaseSyncAdapter):
             if "Credenciales de Odoo" in str(e):
                 raise e
             raise ValueError(f"No se pudo establecer conexión XML-RPC: {str(e)}")
+        self._aplicar_filtro_empresas()
+
+    def _aplicar_filtro_empresas(self):
+        self.odoo_company_ids = get_odoo_company_ids()
+        if self.odoo_company_ids:
+            self.models = _SoloEmpresas(self.models, self.odoo_company_ids, self.tenant_id)
+            logger.info('[Odoo Adapter - Tenant %s] Solo empresas de Odoo %s',
+                        self.tenant_id, self.odoo_company_ids)
 
     def _init_rest_api(self, api_token):
         api_url = get_odoo_api_url(self.url)
