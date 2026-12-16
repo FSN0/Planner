@@ -225,8 +225,11 @@ def odoo_panel():
     if not _require_odoo_module():
         return redirect(url_for('admin.panel'))
     ctx = get_sync_panel_context()
-    from app.sync.adapters.odoo_soltec import get_odoo_api_url, get_odoo_company_ids, get_odoo_connection_mode
+    from app.sync.adapters.odoo_soltec import (
+        get_odoo_api_url, get_odoo_company_exclude_ids, get_odoo_company_ids, get_odoo_connection_mode,
+    )
     ctx['odoo_company_ids'] = get_odoo_company_ids()
+    ctx['odoo_company_exclude_ids'] = get_odoo_company_exclude_ids()
     has_password = bool(get_tenant_config('odoo_password', default=''))
     has_tenant_token = bool(get_tenant_config('odoo_api_token', default=''))
     has_env_token = bool((os.environ.get('ODOO_API_TOKEN') or '').strip())

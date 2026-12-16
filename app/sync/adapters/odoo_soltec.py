@@ -93,8 +93,8 @@ CAMPO_EMPRESA_POR_MODELO = {
 _METODOS_CON_DOMINIO = ('search_read', 'search', 'search_count')
 
 
-def get_odoo_company_ids() -> list[int]:
-    raw = get_tenant_config('odoo_company_ids', default='') or ''
+def _ids_de_config(clave: str) -> list[int]:
+    raw = get_tenant_config(clave, default='') or ''
     if isinstance(raw, (list, tuple)):
         partes = raw
     else:
@@ -110,12 +110,23 @@ def get_odoo_company_ids() -> list[int]:
     return ids
 
 
+def get_odoo_company_ids() -> list[int]:
+    """Empresas de Odoo que trae este tenant (vacío = todas)."""
+    return _ids_de_config('odoo_company_ids')
+
+
+def get_odoo_company_exclude_ids() -> list[int]:
+    """Empresas de Odoo que este tenant NO trae (p. ej. Soltec excluye Aplomo)."""
+    return _ids_de_config('odoo_company_exclude_ids')
+
+
 class _SoloEmpresas:
     """Envuelve el cliente de Odoo y añade el filtro de empresa a las búsquedas."""
 
-    def __init__(self, inner, company_ids, tenant_id=None):
+    def __init__(self, inner, company_ids, tenant_id=None, *, excluir=()):
         self._inner = inner
-        self.company_ids = list(company_ids)
+        self.company_ids = list(company_ids or [])
+        self.excluir = [i for i in (excluir or []) if i not in self.company_ids]
         self._tenant_id = tenant_id
         self._campos = {}
 
@@ -144,13 +155,18 @@ class _SoloEmpresas:
         kwargs = dict(kwargs or {})
         campo = self._campo(model, (db_name, uid, pwd)) if method in _METODOS_CON_DOMINIO else None
         if campo:
-            hoja = [campo, 'in', self.company_ids]
+            hojas = []
+            if self.company_ids:
+                hojas.append([campo, 'in', self.company_ids])
+            if self.excluir:
+                # En Odoo, «not in» deja pasar también lo que no tiene empresa.
+                hojas.append([campo, 'not in', self.excluir])
             if args:
-                args[0] = list(args[0] or []) + [hoja]
+                args[0] = list(args[0] or []) + hojas
             elif 'domain' in kwargs:
-                kwargs['domain'] = list(kwargs['domain'] or []) + [hoja]
+                kwargs['domain'] = list(kwargs['domain'] or []) + hojas
             else:
-                args = [[hoja]]
+                args = [hojas]
         return self._inner.execute_kw(db_name, uid, pwd, model, method, args, kwargs)
 
 
@@ -195,10 +211,13 @@ class Adapter(BaseSyncAdapter):
 
     def _aplicar_filtro_empresas(self):
         self.odoo_company_ids = get_odoo_company_ids()
-        if self.odoo_company_ids:
-            self.models = _SoloEmpresas(self.models, self.odoo_company_ids, self.tenant_id)
-            logger.info('[Odoo Adapter - Tenant %s] Solo empresas de Odoo %s',
-                        self.tenant_id, self.odoo_company_ids)
+        self.odoo_company_exclude_ids = get_odoo_company_exclude_ids()
+        if self.odoo_company_ids or self.odoo_company_exclude_ids:
+            self.models = _SoloEmpresas(self.models, self.odoo_company_ids, self.tenant_id,
+                                        excluir=self.odoo_company_exclude_ids)
+            logger.info('[Odoo Adapter - Tenant %s] Empresas de Odoo: solo %s, sin %s',
+                        self.tenant_id, self.odoo_company_ids or 'todas',
+                        self.odoo_company_exclude_ids or 'ninguna')
 
     def _init_rest_api(self, api_token):
         api_url = get_odoo_api_url(self.url)

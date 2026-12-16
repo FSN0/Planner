@@ -186,6 +186,12 @@
             {{ _('Este espacio solo sincroniza la empresa de Odoo con id {ids}. Lo demás del Odoo no se trae.', ids=odoo_company_ids|join(', ')) }}
           </div>
           {% endif %}
+          {% if odoo_company_exclude_ids %}
+          <div class="alert alert-info py-2" style="font-size:.85rem;">
+            <i class="fas fa-building mr-1"></i>
+            {{ _('No se sincroniza la empresa de Odoo con id {ids}: tiene su propio espacio.', ids=odoo_company_exclude_ids|join(', ')) }}
+          </div>
+          {% endif %}
           <div class="row" data-odoo-mode="api">
             <div class="col-md-6 col-lg-4 form-group">
               <label class="form-label-sm">{{ _('Token API') }}</label>

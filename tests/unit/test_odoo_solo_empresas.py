@@ -67,3 +67,19 @@ def test_config_de_ids(app, monkeypatch):
     for raw, esperado in (('24', [24]), ('24, 25;x 24', [24, 25]), ('', []), (None, [])):
         monkeypatch.setattr(odoo_soltec, 'get_tenant_config', lambda *a, _r=raw, **k: _r)
         assert odoo_soltec.get_odoo_company_ids() == esperado
+
+
+def test_excluir_una_empresa():
+    f = _Falso()
+    m = _SoloEmpresas(f, [], excluir=[24])
+    m.execute_kw('db', 1, 'x', 'hr.employee', 'search_read', [[('active', '=', True)]], {})
+    assert _dominio(f, 'hr.employee') == [('active', '=', True), ['company_id', 'not in', [24]]]
+    m.execute_kw('db', 1, 'x', 'hr.attendance', 'search_read', [[]], {})
+    assert _dominio(f, 'hr.attendance') == [['employee_id.company_id', 'not in', [24]]]
+
+
+def test_incluir_y_excluir_a_la_vez():
+    f = _Falso()
+    m = _SoloEmpresas(f, [1, 23], excluir=[24, 23])
+    m.execute_kw('db', 1, 'x', 'bim.project', 'search', [[]], {})
+    assert _dominio(f, 'bim.project') == [['company_id', 'in', [1, 23]], ['company_id', 'not in', [24]]]
