@@ -2720,6 +2720,12 @@ class UniversalCalendarManager {
         if (hiddenSelect) hiddenSelect.value = '';
         this._pendingPrefill = null;
         this._pendingObraVehicleWorkerId = null;
+        // El borrador «NUEVA ASIGNACIÓN» se añade a mano al calendario: si no se
+        // quita aquí, se queda pintado tras guardar y parece que no se guardó.
+        if (this.calendar) {
+            const ghost = this.calendar.getEventById(this.ghostEventId);
+            if (ghost) ghost.remove();
+        }
         this.activeEvent = null;
         this.forceEditPast = false;
         this._toggleVehicleRow(false);
