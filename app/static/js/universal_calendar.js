@@ -1422,37 +1422,51 @@ class UniversalCalendarManager {
         const gRow = document.getElementById(`${this.panelId}-generic-options`);
         if (!gRow) return;
         const list = document.getElementById(`${this.panelId}-workers-list`);
-        const rows = list ? list.querySelectorAll('.univ-worker-row') : [];
-        let show = false;
-        if (rows.length === 1) {
-            const wSel = rows[0].querySelector('.univ-worker-select');
+        const rows = list ? Array.from(list.querySelectorAll('.univ-worker-row')) : [];
+        // «Cualquiera» se puede elegir en varias filas: cada fila es una persona más.
+        let genericos = 0;
+        rows.forEach((row) => {
+            const wSel = row.querySelector('.univ-worker-select');
             let val = '';
             if (wSel) {
                 val = (typeof $ !== 'undefined' && $(wSel).val)
                     ? ($(wSel).val() || '')
                     : (wSel.value || '');
             }
-            show = String(val) === 'GENERICO';
-            const hidden = document.getElementById(`${this.panelId}-select`);
-            if (hidden) hidden.value = val || '';
+            const esGenerico = String(val) === 'GENERICO';
+            if (esGenerico) genericos += 1;
             // En petición genérica no tiene sentido asignar vehículo a "cualquiera"
-            const vehicleBlock = rows[0].querySelector('.univ-worker-row-vehicle');
-            if (vehicleBlock) vehicleBlock.style.display = show ? 'none' : '';
-            if (show) {
-                const toggle = rows[0].querySelector('.univ-vehicle-toggle');
-                const vehicleWrap = rows[0].querySelector('.univ-vehicle-wrap');
-                const vSel = rows[0].querySelector('.univ-vehicle-select');
+            const vehicleBlock = row.querySelector('.univ-worker-row-vehicle');
+            if (vehicleBlock) vehicleBlock.style.display = esGenerico ? 'none' : '';
+            if (esGenerico) {
+                const toggle = row.querySelector('.univ-vehicle-toggle');
+                const vehicleWrap = row.querySelector('.univ-vehicle-wrap');
+                const vSel = row.querySelector('.univ-vehicle-select');
                 if (toggle) toggle.checked = false;
                 if (vehicleWrap) vehicleWrap.style.display = 'none';
-                if (vSel && typeof $ !== 'undefined' && $(vSel).data('select2')) {
+                if (vSel && typeof $ !== 'undefined' && $(vSel).data('select2') && $(vSel).val()) {
                     $(vSel).val(null).trigger('change');
                 }
             }
+            if (rows.length === 1) {
+                const hidden = document.getElementById(`${this.panelId}-select`);
+                if (hidden) hidden.value = val || '';
+            }
+        });
+        const show = genericos > 0;
+        const qty = document.getElementById(`${this.panelId}-quantity`);
+        if (qty) {
+            const antes = parseInt(gRow.dataset.genericos || '0', 10) || 0;
+            // Cada vez que cambia el nº de filas «Cualquiera», el total se ajusta a ellas
+            // (si solo hay una, se respeta lo que hayan escrito: 1 fila + «3 personas»).
+            if (genericos !== antes && (genericos > 1 || antes > 1)) {
+                qty.value = Math.max(genericos, 1);
+            }
+            if (show && (!qty.value || parseInt(qty.value, 10) < 1)) qty.value = 1;
         }
+        gRow.dataset.genericos = String(genericos);
         if (show) {
             $(gRow).stop(true, true).slideDown(150);
-            const qty = document.getElementById(`${this.panelId}-quantity`);
-            if (qty && (!qty.value || parseInt(qty.value, 10) < 1)) qty.value = 1;
             this._ensureEtiquetasSelect();
         } else {
             $(gRow).stop(true, true).slideUp(150);
@@ -1517,7 +1531,7 @@ class UniversalCalendarManager {
         const addBtn = document.getElementById(`${this.panelId}-add-worker`);
         if (addBtn) {
             addBtn.addEventListener('click', () => {
-                this._addWorkerRow(list, { allowGenerico: false });
+                this._addWorkerRow(list, { allowGenerico: this._allowGenericoRequest() });
                 this._syncGenericoOptionsVisibility();
             });
         }
@@ -2023,9 +2037,57 @@ class UniversalCalendarManager {
                         calendarSwal(t('Atención'), t('Debes seleccionar al menos un trabajador.'), 'warning');
                         return;
                     }
-                    // Un solo GENERICO → flujo legacy de solicitud genérica
-                    if (multiWorkers.length === 1 && String(multiWorkers[0].worker_id) === 'GENERICO') {
+                    const filasGenericas = multiWorkers.filter((w) => String(w.worker_id) === 'GENERICO');
+                    const filasConcretas = multiWorkers.filter((w) => String(w.worker_id) !== 'GENERICO');
+                    if (filasGenericas.length && !filasConcretas.length) {
+                        // Solo «Cualquiera» (una o varias filas) → una solicitud genérica;
+                        // el nº de personas sale del campo, que ya cuenta las filas.
                         selVal = 'GENERICO';
+                    } else if (filasGenericas.length && filasConcretas.length) {
+                        // Mezcla: primero la solicitud genérica, luego las personas concretas
+                        // por el flujo normal (quitando antes las filas «Cualquiera»).
+                        const qEl = document.getElementById(`${this.panelId}-quantity`);
+                        let qGen = qEl ? parseInt(qEl.value, 10) || filasGenericas.length : filasGenericas.length;
+                        qGen = Math.min(Math.max(qGen, 1), 50);
+                        const pEl = document.getElementById(`${this.panelId}-perfil`);
+                        const pVal = pEl ? (pEl.value || '').trim() : '';
+                        const eEl = document.getElementById(`${this.panelId}-etiquetas`);
+                        let eIds = [];
+                        if (eEl && typeof $ !== 'undefined') {
+                            const raw = $(eEl).val() || [];
+                            eIds = (Array.isArray(raw) ? raw : [raw]).map((v) => parseInt(v, 10)).filter((n) => !Number.isNaN(n));
+                        }
+                        const genPayload = {
+                            start_date: startVal, end_date: endVal, original_start: null, original_end: null,
+                            overwrite_mode: 'check', include_weekends: includeWeekends, cantidad: qGen,
+                            worker_id: 'GENERICO', target_obra_id: this.entityId,
+                            old_obra_id: (this.kanbanSourceObraId !== undefined && this.kanbanSourceObraId !== null)
+                                ? this.kanbanSourceObraId : this.entityId,
+                            detalles: pVal || t('Personal Genérico'),
+                        };
+                        if (eIds.length) genPayload.etiqueta_ids = eIds;
+                        if (notasVal) genPayload.notas = notasVal;
+                        this.executeSave(genPayload, (genRes) => {
+                            if (!genRes || !genRes.success) return;
+                            const lista = document.getElementById(`${this.panelId}-workers-list`);
+                            if (lista) {
+                                lista.querySelectorAll('.univ-worker-row').forEach((row) => {
+                                    const ws = row.querySelector('.univ-worker-select');
+                                    const v = ws ? ((typeof $ !== 'undefined' && $(ws).val) ? $(ws).val() : ws.value) : '';
+                                    if (String(v) === 'GENERICO') {
+                                        this._destroySelect2In(row);
+                                        row.remove();
+                                    }
+                                });
+                            }
+                            this._syncGenericoOptionsVisibility();
+                            if (typeof Swal !== 'undefined') {
+                                calendarSwal({toast: true, position: 'top-end', icon: 'success',
+                                    title: genRes.message || t('Solicitud genérica enviada.'), showConfirmButton: false, timer: 1500});
+                            }
+                            saveBtn.click();
+                        }, { skipHideOnSuccess: true, skipSuccessToast: true, skipAfterSave: true });
+                        return;
                     } else {
                         const realWorkers = multiWorkers.filter((w) => String(w.worker_id) !== 'GENERICO');
                         if (!realWorkers.length) {
@@ -3018,7 +3080,7 @@ class UniversalCalendarManager {
                         this.calendar.refetchEvents();
                         this.hidePanel();
                     }
-                    if (this.callbacks.onAfterSave) this.callbacks.onAfterSave(res);
+                    if (this.callbacks.onAfterSave && !options.skipAfterSave) this.callbacks.onAfterSave(res);
                     try {
                         if (window.jQuery) {
                             window.jQuery(document).trigger('sp-calendar-assigned', [res]);

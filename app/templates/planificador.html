@@ -284,7 +284,7 @@
 <script>
 window.PLANIFICADOR_FESTIVOS = {{ (planificador_festivos|default([]))|tojson }};
 </script>
-<script src="{{ url_for('static', filename='js/universal_calendar.js') }}?v=20261130b"></script>
+<script src="{{ url_for('static', filename='js/universal_calendar.js') }}?v=20261217a"></script>
 <script src="{{ url_for('static', filename='js/etiquetas_select2.js') }}?v=20261005pick"></script>
 <script src="{{ url_for('static', filename='js/planificador.js') }}?v=20261209a"></script>
 {% if can_edit_planificador|default(false) %}
