@@ -194,6 +194,12 @@ def test_flujo_completo_con_firma_a_mano(tenant_client, session, entorno):
     reader = PdfReader(io.BytesIO(final))
     assert len(reader.pages) == 3  # 2 del contrato + página de firmas
     assert 'Página de firmas' in reader.pages[-1].extract_text()
+    # Ribete lateral en TODAS las páginas, también la de firmas.
+    for i, pagina in enumerate(reader.pages, start=1):
+        texto = pagina.extract_text()
+        assert f'Página {i} de 3' in texto, texto[-400:]
+        assert f'Ref. contrato {cf.id}' in texto and cf.original_sha256[:24] in texto
+        assert '12345678Z' in texto and 'código SMS' in texto and 'firma manuscrita' in texto
     aporte = DocumentoAporte.query.get(cf.aporte_id)
     tipo = DocumentoTipo.query.filter_by(codigo='contrato_firmado_interno').one()
     assert aporte.tipo_id == tipo.id and aporte.estado == 'validado' and aporte.vigente
@@ -266,6 +272,10 @@ def test_firma_con_certificado(tenant_client, session, entorno):
     d = tenant_client.post(f'/firma/empresa/{cf.id}/preparar', json={}).get_json()
     assert d['ok'] and d['formato'] == 'PAdES' and 'signaturePage=3' in d['params']
     pre = base64.b64decode(d['pdf_b64'])
+    from pypdf import PdfReader
+    for i, pagina in enumerate(PdfReader(io.BytesIO(pre)).pages, start=1):
+        texto = pagina.extract_text()
+        assert f'Página {i} de 3' in texto and 'certificado digital' in texto
 
     # Un PDF que no es este contrato: se rechaza.
     otro = _firmar_como_autofirma(_pdf(1))

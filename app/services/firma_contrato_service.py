@@ -420,12 +420,95 @@ def _unir(original: bytes, pagina: bytes) -> bytes:
     return out.getvalue()
 
 
+
+# ----------------------------------------------------------- ribete lateral
+# Marca en el margen izquierdo de TODAS las páginas con quién firmó y cuándo,
+# para que no se pueda colar o cambiar una página suelta sin que se note.
+
+def _pdf_texto(texto: str) -> bytes:
+    """Cadena literal PDF en WinAnsi (Helvetica estándar admite tildes y ñ)."""
+    raw = texto.encode('cp1252', 'replace')
+    raw = raw.replace(b'\\', b'\\\\').replace(b'(', b'\\(').replace(b')', b'\\)')
+    return b'(' + raw + b')'
+
+
+def _lineas_ribete(cf: ContratoFirma, *, metodo: str, firmante: str, fecha_empresa: str) -> list[str]:
+    trab = cf.trab_nombre or f'{cf.user.name or ""} {cf.user.lastname or ""}'.strip()
+    if cf.trab_dni:
+        trab = f'{trab} ({cf.trab_dni})'
+    trab_fecha = format_datetime(cf.trab_firmado_at, '%d/%m/%Y %H:%M:%S') if cf.trab_firmado_at else ''
+    forma = 'certificado digital' if metodo == 'certificado' else 'firma manuscrita'
+    return [
+        f'Documento firmado electrónicamente en SignaPlan · Ref. contrato {cf.id} · '
+        f'Huella del original (SHA-256): {(cf.original_sha256 or "")[:24]}… · Página {{n}} de {{total}}',
+        f'Trabajador: {trab}, {trab_fecha}, firma manuscrita + código SMS  |  '
+        f'Empresa: {firmante}, {fecha_empresa}, {forma}',
+    ]
+
+
+def _con_ribete(pdf: bytes, lineas: list[str]) -> bytes:
+    from pypdf import PdfReader, PdfWriter
+    from pypdf.generic import (
+        DecodedStreamObject, DictionaryObject, NameObject,
+    )
+    from pypdf._page import PageObject
+
+    reader = PdfReader(io.BytesIO(pdf))
+    writer = PdfWriter()
+    writer.append(reader)
+    total = len(writer.pages)
+    fuente = DictionaryObject({
+        NameObject('/Type'): NameObject('/Font'),
+        NameObject('/Subtype'): NameObject('/Type1'),
+        NameObject('/BaseFont'): NameObject('/Helvetica'),
+        NameObject('/Encoding'): NameObject('/WinAnsiEncoding'),
+    })
+    for n, page in enumerate(writer.pages, start=1):
+        if page.get('/Rotate'):
+            page.transfer_rotation_to_content()
+        caja = page.cropbox
+        x0, y0 = float(caja.left), float(caja.bottom)
+        ancho, alto = float(caja.width), float(caja.height)
+        tam = 7.0
+        largo_max = alto - 40
+        partes = [b'q 0.38 0.38 0.42 rg']
+        for i, linea in enumerate(lineas):
+            texto = linea.replace('{n}', str(n)).replace('{total}', str(total))
+            # Helvetica ~0.5 em por carácter: si no cabe, se reduce la letra.
+            t = min(tam, largo_max / max(len(texto) * 0.5, 1))
+            x = x0 + 10 + i * (t + 3)
+            partes.append(
+                b'BT /FRib %.2f Tf 0 1 -1 0 %.2f %.2f Tm ' % (t, x + t, y0 + 20)
+                + _pdf_texto(texto) + b' Tj ET'
+            )
+        partes.append(b'Q')
+        capa = PageObject.create_blank_page(width=ancho, height=alto)
+        stream = DecodedStreamObject()
+        stream.set_data(b'\n'.join(partes))
+        capa[NameObject('/Contents')] = writer._add_object(stream)
+        capa[NameObject('/Resources')] = DictionaryObject({
+            NameObject('/Font'): DictionaryObject({NameObject('/FRib'): fuente}),
+        })
+        if x0 or y0:
+            from pypdf import Transformation
+            page.merge_transformed_page(capa, Transformation().translate(x0, y0))
+        else:
+            page.merge_page(capa)
+    writer.add_metadata({'/Title': 'Contrato de trabajo firmado', '/Producer': 'SignaPlan'})
+    out = io.BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
 def firmar_empresa_garabato(cf: ContratoFirma, actor: User, *, firma_png: str,
                             ip: str | None, user_agent: str | None) -> None:
     _exigir_empresa(cf, actor)
     png = _decodificar_png(firma_png)
     datos = _datos_pagina(cf, metodo='garabato', firmante=actor, emp_png=png)
-    final = _unir(leer(cf.original_path), _pagina_firmas(datos))
+    final = _con_ribete(
+        _unir(leer(cf.original_path), _pagina_firmas(datos)),
+        _lineas_ribete(cf, metodo='garabato', firmante=datos['emp_firmante'], fecha_empresa=datos['emp_fecha']),
+    )
     cf.emp_metodo = 'garabato'
     cf.emp_firmante_id = actor.id
     cf.emp_firmante_nombre = datos['emp_firmante'][:200]
@@ -440,7 +523,11 @@ def preparar_certificado(cf: ContratoFirma, actor: User) -> dict:
     """PDF a firmar con AutoFirma (contrato + página de firmas) y sus parámetros."""
     _exigir_empresa(cf, actor)
     datos = _datos_pagina(cf, metodo='certificado', firmante=actor, emp_png=None)
-    pre = _unir(leer(cf.original_path), _pagina_firmas(datos))
+    # El ribete va ANTES de la firma con certificado: después la invalidaría.
+    pre = _con_ribete(
+        _unir(leer(cf.original_path), _pagina_firmas(datos)),
+        _lineas_ribete(cf, metodo='certificado', firmante=datos['emp_firmante'], fecha_empresa=datos['emp_fecha']),
+    )
     from pypdf import PdfReader
     paginas = len(PdfReader(io.BytesIO(pre)).pages)
     cf.presign_path = _guardar(pre, '.pdf')
